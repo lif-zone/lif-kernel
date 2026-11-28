@@ -12,7 +12,7 @@ let conf = {
   }},
 };
 map['/index.html'] = {path: './index.html', tr: {__CONF__: conf}};
-if (1 && process.argv.includes('--local-dev')){
+if (1 || process.argv.includes('--local-dev')){
   console.log('local dev enabled');
   map['/lif-basic'] = './lif-basic';
   map['/lif-os'] = '../lif-os';
