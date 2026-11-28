@@ -890,8 +890,7 @@ async function boot_kernel(){
     +' from '+lif_kernel_base);
   let wait = boot_kernel.wait = ewait();
   let sw = navigator.serviceWorker;
-  let controller = sw.controller;
-  if (!controller){
+  if (!sw.controller){
     clog('no sw controllier - reloading');
     window.location.reload();
     return;
@@ -913,7 +912,7 @@ async function boot_kernel(){
     }
     kernel_chan = null;
     kernel_chan = new ipc_postmessage();
-    kernel_chan.connect(controller);
+    kernel_chan.connect(sw.controller);
     kernel_chan.method('version', ()=>({version: lif_version}));
     let slow = eslow('conn_kernel chan');
     D && clog('conn_kernel chan start');
