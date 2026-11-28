@@ -14,9 +14,8 @@ let sw_boot = {
   on_message: null,
   on_fetch: null,
   version: sw_boot_version,
+  status: 'loading', // loading -> running -> terminating
 };
-
-let wait_activate = ewait();
 
 // util.js
 function ewait(){
@@ -47,8 +46,48 @@ function str_is(s, ...list){
   return list.includes(s);
 }
 
-let fetch_queue = new Set();
+// events (fetch, activate, message) wait for the kernel to load. the wait
+// always ends: by the kernel (no reason: the kernel handles the event), by
+// terminate, or by its timeout.
+const pending_timeout = 10000;
+let pending = new Set();
+async function pending_wait(){
+  if (sw_boot.status=='running')
+    return;
+  if (sw_boot.status=='terminating')
+    return 'terminate';
+  let wait = ewait();
+  let timer = setTimeout(()=>wait.return('timeout'), pending_timeout);
+  pending.add(wait);
+  let reason = await wait;
+  clearTimeout(timer);
+  pending.delete(wait);
+  return reason;
+}
+function pending_end(reason){
+  for (let wait of pending)
+    wait.return(reason);
+}
+// move all pages immediatly to this sw. by the activate event, and when the
+// kernel is loaded (an activate that ended by timeout, a restarted sw).
+let claimed;
+async function sw_claim(){
+  if (claimed)
+    return;
+  try {
+    await globalThis.clients.claim();
+  } catch(err){
+    // not the active sw yet: the activate event will claim
+    console.log('kernel claim not yet: '+err);
+    return;
+  }
+  claimed = true;
+  console.log('kernel activated', sw_boot_version);
+}
 async function _on_fetch(event){
+  // terminating: this service worker handles nothing. direct to the network.
+  if (sw_boot.status=='terminating')
+    return await fetch(event.request);
   if (sw_boot.on_fetch){
     try {
       return sw_boot.on_fetch(event);
@@ -67,26 +106,26 @@ async function _on_fetch(event){
     console.log('passed req', url);
     return await fetch(request);
   }
-  console.warn('sw pending fetch('+event.request.url+') event before inited');
-  // XXX need to add a safety 10 second timer, that dequeues them with 500
-  // if the SW module process fails, or terminated - must close these events
-  fetch_queue.add(event);
-  await wait_activate;
-  fetch_queue.delete(event);
-  console.info('sw complete fetch('+event.request.url+')');
+  console.warn('sw pending fetch('+url+') event before inited');
+  let reason = await pending_wait();
+  if (reason){
+    console.warn('sw ended fetch('+url+'): '+reason);
+    return new Response('sw '+reason,
+      {status: 500, statusText: 'sw '+reason});
+  }
+  console.info('sw complete fetch('+url+')');
   return await sw_boot.on_fetch(event);
 }
 // stop this service worker: the next page load starts a new one.
 // by message {type: 'sw_boot_terminate'}, or by url /.lif/kernel/terminate
+// the pending fetch events are ended, and new ones go direct to the network.
 let sw_boot_terminate_url = location.origin+'/.lif/kernel/terminate';
+function sw_boot_terminating(){
+  sw_boot.status = 'terminating';
+  pending_end('terminate');
+}
 async function sw_boot_terminate(){
-  fetch_queue.forEach(e=>{
-    try {
-      e.respondWith(new Response('terminate sw',
-        {status: 500, statusText: 'terminate sw'}));
-    } catch(err){}
-  });
-  await self.registration.unregister();
+  sw_boot_terminating();
 }
 function sw_boot_terminate_event(event){
   return event.respondWith((async()=>{
@@ -111,18 +150,22 @@ function sw_init_pre(){
   // @see https://developers.google.com/web/fundamentals/primers/service-workers/lifecycle#clientsclaim
   globalThis.addEventListener('activate', event=>event.waitUntil((async()=>{
     console.log('kernel activate');
-    await wait_activate;
-    console.log('kernel claim');
-    await globalThis.clients.claim(); // move all pages immediatly to new sw
-    console.log('kernel activated', sw_boot_version);
+    let reason = await pending_wait();
+    if (reason){
+      console.warn('kernel activate ended: '+reason);
+      return;
+    }
+    await sw_claim();
   })()));
   globalThis.addEventListener('message', event=>event.waitUntil((async()=>{
     if (event.data?.type=='sw_boot_terminate')
       return await sw_boot_terminate();
-    if (!sw_boot.on_message){
+    if (sw_boot.status=='loading')
       console.warn('sw message event before inited', event);
-      await wait_activate;
-      console.log('sw message event finished wait');
+    let reason = await pending_wait();
+    if (reason){
+      console.warn('sw message dropped: '+reason, event);
+      return;
     }
     sw_boot.on_message(event);
   })()));
@@ -216,19 +259,32 @@ $lif.import_module = import_module;
 
 async function kernel_boot(){
   console.log('kernel import');
-  let util = await import_module('./util.js');
-  $lif.assert = util.assert;
-  $lif.Buffer = util.Buffer;
-  let kernel = await import_module('./kernel.js');
+  let kernel;
+  try {
+    let util = await import_module('./util.js');
+    $lif.assert = util.assert;
+    $lif.Buffer = util.Buffer;
+    kernel = await import_module('./kernel.js');
+  } catch(err){
+    console.error('lif kernel failed sw import', err);
+    sw_boot_terminating();
+    return;
+  }
   console.log('kernel import end');
+  if (sw_boot.status!='loading'){
+    console.warn('lif kernel not started: sw '+sw_boot.status);
+    return;
+  }
   try {
     kernel.boot(sw_boot);
-    wait_activate.return();
+    sw_boot.status = 'running';
+    pending_end();
   } catch(err){
-    globalThis.registration.unregister();
-    wait_activate.throw('failed kernel.boot');
     console.error('lif kernel failed sw init', err);
+    sw_boot_terminating();
+    return;
   }
+  sw_claim();
 }
 
 function test_kernel(){

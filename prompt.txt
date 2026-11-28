@@ -1352,3 +1352,61 @@ worker; it throws away the new worker that waits behind it and leaves a
 half-deleted registration. Not changed: load_error() still calls
 sw_unregister(), and a failed kernel_register() reaches it through boot_sw().
 ---
+
+USER:
+sw_boot.js must not get stuck (for new installs). 1) terminate must end all
+pending events, and move to a "termination mode": new events are passed
+through to fetch() to the network. 2) pending events have a 10 second
+timeout that closes them. 3) status loading -> running -> terminating; a
+failed fetch of a resource while loading (404 on util.js...) moves loading ->
+terminating and ends all pending events.
+
+CLAUDE:
+sw_boot.js: sw_boot.status ('loading', 'running', 'terminating').
+pending (was fetch_queue): each fetch event queued while loading has its own
+wait and a 10s timer; pending_end(reason) ends them: no reason = the kernel
+handles them, 'terminate'/'timeout' = 500 "sw <reason>".
+sw_boot_terminating(): status terminating + pending_end('terminate'); called
+by sw_boot_terminate() (replaces the second respondWith, which threw and was
+swallowed) and by kernel_boot() on a failed import or a failed kernel.boot().
+_on_fetch(): in terminating, direct fetch() to the network. kernel_boot()
+does not start a kernel that finished loading after a terminate.
+Not changed (put aside): pending message events, the activate event,
+requests inside the kernel, the two unregister() calls, skipWaiting().
+Tested in the browser by a proxy that fails/delays util.js: 404 -> pending
+ends 500 "sw terminate" and next requests go to the network; 16s load ->
+pending 500 "sw timeout" at 10.0s, kernel serves after the load; terminate
+message -> pending ends at once, stays terminated after the load arrives.
+---
+
+USER:
+The activate and message events also wait on the kernel load and can get
+stuck. Do it your way: waitUntil on a wait that always ends. A message that
+arrives in terminating is dropped: yes. Claim also when the kernel reaches
+running, not only in activate: yes.
+
+CLAUDE:
+sw_boot.js: pending_wait(): one wait for the kernel load, used by fetch,
+activate and message; ends by the kernel (no reason), by terminate, or by
+the 10s timeout. wait_activate is removed.
+activate: waits by pending_wait(); on a reason it ends without a claim.
+sw_claim(): clients.claim() once; called by activate and by kernel_boot()
+when the kernel is running (so an activate that ended by timeout, or a
+restarted sw, still claims); a claim() that fails (not the active sw yet) is
+logged and left to the activate event.
+message: waits by pending_wait(); on a reason the message is dropped with a
+console warning.
+Tested: the three earlier cases again; first install from a plain page:
+util.js 404 -> activated, no claim (was: stuck activating); util.js 16s ->
+activated at 10s, page claimed when the kernel loaded; normal -> claimed.
+Not tested: a dropped message.
+---
+
+USER:
+remove the two unregister calls from sw_boot.js
+
+CLAUDE:
+sw_boot.js: removed self.registration.unregister() from sw_boot_terminate()
+and globalThis.registration.unregister() from the catch of kernel.boot() in
+kernel_boot(). Nothing else changed. Not tested.
+---
