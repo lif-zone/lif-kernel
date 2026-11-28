@@ -929,26 +929,6 @@ async function boot_kernel(){
       cerror('lif boot: kernel is not registered');
       throw Error('lif boot: kernel is not registered');
     }
-    if (0){
-      registration.update();
-      // Listen for new service worker
-      registration.addEventListener('updatefound', ()=>{
-        const newWorker = registration.installing;
-        if (!newWorker)
-          return;
-        newWorker.addEventListener('statechange', ()=>{
-          // New service worker is ready
-          if (newWorker.state=='installed')
-            clog('new worker ready');
-        });
-      });
-    }
-    registration.addEventListener('updatefound', ()=>{
-      clog('sw updatefound', event);
-    });
-    serviceWorker.addEventListener('statechange', ()=>{
-      clog('sw statechange', event);
-    });
     let slow = eslow(1000, 'sw register ready'); // this is where it gets normally stuck
     const sw = await serviceWorker.ready;
     slow.end();
