@@ -1,12 +1,12 @@
 <html>
   <head>
-    <link rel=icon href="https://cdn.jsdelivr.net/npm/lif-kernel@2026.11.25/favicon.ico">
+    <!-- no icon to avoid requests to SW before its registered and loaded -->
+    <link rel=icon href="data:,">
     <script type=module>
 
 const clog = console.log.bind(console);
 const cerror = console.error.bind(console);
 const sw = navigator.serviceWorker;
-let sw_url;
 
 // conf.lif_kernel_base: where the files of the kernel are: on this server
 // (/.lif.lif-kernel), or a url of a cdn.
@@ -16,26 +16,19 @@ let sw_url;
 let boot_js = '/.lif/npm/lif-kernel/boot.js';
 
 async function sw_unregister(){
-  if (sw.controller?.scriptURL==sw_url)
-    return;
   sw.controller?.postMessage({type: 'sw_boot_terminate'});
   let reg = await sw.getRegistrations();
-  try {
-    await Promise.all(reg.map(r=>r.update()));
-  } catch(err){
-    cerror(err);
-  }
+  await Promise.all(reg.map(r=>r.update()));
+  await Promise.all(reg.map(r=>r.unregister()));
 }
 
-function sw_url_set(conf){
+async function kernel_register(conf){
   let lif_kernel_base = new URL(conf.lif_kernel_base, location.href).href;
   let q = new URLSearchParams({lif_kernel_base});
   if (localStorage.getItem('local_dev_enable'))
     q.set('local_dev_enable', 1);
-  sw_url = new URL('/.lif.kernel_sw.js?'+q, location.href).href;
-}
-async function kernel_register(conf){
-  if (sw.controller?.scriptURL==sw_url)
+  let url = new URL('/.lif.kernel_sw.js?'+q, location.href).href;
+  if (sw.controller?.scriptURL==url)
     return 'ok';
   sw.addEventListener('statechange', ()=>{
     clog('sw statechange', event);
@@ -43,11 +36,12 @@ async function kernel_register(conf){
   sw.addEventListener('controllerchange', ()=>{
     clog('sw controllerchange', event);
   });
-  await sw.register(sw_url);
+  await sw.register(url);
   await sw.ready;
   let registration = await sw.getRegistration();
   if (!registration){
-    cerror('sw failed registration '+sw_url);
+    cerror('sw failed registration '+url);
+    await sw_unregister();
     return 'fail_register';
   }
   await registration.update();
@@ -66,17 +60,19 @@ async function kernel_register(conf){
   // at first load, or a kernel of another base: until this kernel takes the
   // page (its clients.claim())
   for (let i=0; i<5000; i+=100){
-    if (sw.controller?.scriptURL==sw_url){
-      clog('sw loaded '+sw_url);
+    if (sw.controller?.scriptURL==url){
+      clog('sw loaded '+url);
       return 'ok';
     }
     await new Promise(resolve=>setTimeout(resolve, 100));
   }
   if (!sw.controller){
     cerror('sw controller did not load');
+    await sw_unregister();
     return 'no_sw';
   }
-  cerror('sw did not change '+sw.controller.scriptURL+' -> '+sw_url);
+  cerror('sw did not change '+sw.controller.scriptURL+' -> '+url);
+  await sw_unregister();
   return 'wrong_ver';
 }
 
@@ -172,7 +168,7 @@ function progress_error(err){
     btn.disabled = true;
     try {
       await sw_unregister();
-      // await kernel_data_clear();
+      await kernel_data_clear();
     } catch(err){
       cerror('clear failed', err);
     }
@@ -188,7 +184,6 @@ function progress_error(err){
 
 /* eslint-disable-next-line no-undef */
 let conf = __CONF__;
-sw_url_set(conf);
 try {
   await boot_sw(conf);
 } catch(err){
