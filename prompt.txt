@@ -1327,3 +1327,28 @@ to tmp--n.<host>/?webapp=X (was: the webapp was booted on the root domain).
 tmp.js: webapp_conflict(): the menu for a ?webapp= that differs from the
 stored one (the names are put as text, not html).
 ---
+
+USER:
+A page of the previous kernel (base /lif-kernel) fails after a server update
+and F5 (new kernel never takes over). Add to index.html the line that stops
+the browser's own favicon.ico request. The icon of hi.js: later.
+
+CLAUDE:
+index.html: <link rel=icon href="data:,"> in the head. Without an icon link
+the browser requests /favicon.ico; a previous kernel that failed to load its
+files queues that request forever, and the new kernel stays "waiting" behind
+it. Tested on a copy: old commit 3b157fb loaded, server replaced, F5: loads
+(one tab 3 of 3, two tabs 2 of 2). Not handled: a previous kernel that holds
+other queued requests (a busy second tab).
+---
+
+USER:
+so lets remove the unregister from kernel_register
+
+CLAUDE:
+index.html kernel_register(): the three sw_unregister() calls are removed
+(fail_register, no_sw, wrong_ver). An unregister does not stop the previous
+worker; it throws away the new worker that waits behind it and leaves a
+half-deleted registration. Not changed: load_error() still calls
+sw_unregister(), and a failed kernel_register() reaches it through boot_sw().
+---

@@ -130,12 +130,17 @@ async function webapp_resolve(){
 }
 
 async function sw_unregister(){
-  if (!navigator.serviceWorker.controller)
+  let sw = navigator.serviceWorker;
+  if (!sw.controller)
     return;
   console.log('force reload - unreegister sw');
-  let reg = await navigator.serviceWorker.getRegistrations();
-  await Promise.all(reg.map(r=>r.update()));
-  await Promise.all(reg.map(r=>r.unregister()));
+  sw.controller.postMessage({type: 'sw_boot_terminate'});
+  let reg = await sw.getRegistrations();
+  try {
+    await Promise.all(reg.map(r=>r.update()));
+  } catch(err){
+    console.error(err);
+  }
 }
 
 async function wait_timeout(timeout, promise){
