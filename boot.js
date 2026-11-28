@@ -890,60 +890,53 @@ async function boot_kernel(){
     +' from '+lif_kernel_base);
   let wait = boot_kernel.wait = ewait();
   let sw = navigator.serviceWorker;
-  try {
-    const conn_kernel = async()=>{
-      clog('conn kernel');
-      if (kernel_chan){
-        clog('conn closing');
-        kernel_chan.close();
-        kernel_chan = null;
-      }
-      kernel_chan = null;
-      let controller = sw.controller;
-      if (!controller){
-        clog('no sw controllier - reloading');
-        window.location.reload();
-        return;
-      }
-      kernel_chan = new ipc_postmessage();
-      kernel_chan.connect(controller);
-      kernel_chan.method('version', ()=>({version: lif_version}));
-      let slow = eslow('conn_kernel chan');
-      D && clog('conn_kernel chan start');
-      clog('lif kernel sw version: '+
-        (await kernel_chan.call('version')).version);
-      slow.end();
-      if (0 && performance.getEntriesByType('navigation')[0].type=='reload'){
-        clog('page reload - clear kernel cache');
-        await kernel_chan.call('reload');
-      }
-      slow = eslow('boot_worker chan');
-      let res = await boot_worker_sync_connect();
-      D && clog('conn_kernel chan end');
-      slow.end();
-      wait.return();
-    };
-    let registration = await sw.getRegistration();
-    if (!registration){
-      cerror('lif boot: kernel is not registered');
-      throw Error('lif boot: kernel is not registered');
-    }
-    let slow = eslow(1000, 'sw register ready'); // this is where it gets normally stuck
-    const sw = await sw.ready;
-    slow.end();
-    // this boots the app if the SW has been installed before or
-    // immediately after registration
-    // https://developers.google.com/web/fundamentals/primers/service-workers/lifecycle#clientsclaim
-    sw.addEventListener('controllerchange', conn_kernel);
-    await conn_kernel();
-    slow = eslow('sw conn');
-    await wait;
-    slow.end();
-    return await wait;
-  } catch(err){
-    cerror('ServiceWorker registration failed', err, err.stack);
-    throw wait.throw(err);
+  let controller = sw.controller;
+  if (!controller){
+    clog('no sw controllier - reloading');
+    window.location.reload();
+    return;
   }
+  let registration = await sw.getRegistration();
+  if (!registration){
+    cerror('lif boot: kernel is not registered');
+    throw Error('lif boot: kernel is not registered');
+  }
+  let slow = eslow(1000, 'sw register ready'); // this is where it gets normally stuck
+  await sw.ready;
+  slow.end();
+  const conn_kernel = async()=>{
+    clog('conn kernel');
+    if (kernel_chan){
+      clog('conn closing');
+      kernel_chan.close();
+      kernel_chan = null;
+    }
+    kernel_chan = null;
+    kernel_chan = new ipc_postmessage();
+    kernel_chan.connect(controller);
+    kernel_chan.method('version', ()=>({version: lif_version}));
+    let slow = eslow('conn_kernel chan');
+    D && clog('conn_kernel chan start');
+    clog('lif kernel sw version: '+
+      (await kernel_chan.call('version')).version);
+    slow.end();
+    if (0 && performance.getEntriesByType('navigation')[0].type=='reload'){
+      clog('page reload - clear kernel cache');
+      await kernel_chan.call('reload');
+    }
+    slow = eslow('boot_worker chan');
+    let res = await boot_worker_sync_connect();
+    D && clog('conn_kernel chan end');
+    slow.end();
+  };
+  // this boots the app if the SW has been installed before or
+  // immediately after registration
+  // https://developers.google.com/web/fundamentals/primers/service-workers/lifecycle#clientsclaim
+  sw.addEventListener('controllerchange', conn_kernel);
+  let slow = eslow('sw conn');
+  await conn_kernel();
+  slow.end();
+  wait.return();
 }
 
 async function kernel_stats(){
