@@ -933,7 +933,7 @@ async function boot_kernel(){
   // immediately after registration
   // https://developers.google.com/web/fundamentals/primers/service-workers/lifecycle#clientsclaim
   sw.addEventListener('controllerchange', conn_kernel);
-  let slow = eslow('sw conn');
+  slow = eslow('sw conn');
   await conn_kernel();
   slow.end();
   wait.return();
