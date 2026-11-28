@@ -101,7 +101,6 @@ async function boot_worker_sync_connect(){
   let ipc = boot_worker_ipc_sync;
   ipc.read = new ipc_sync();
   ipc.write = new ipc_sync();
-  let controller = navigator.serviceWorker.controller;
   // the files of the kernel itself, by the kernel: where they are fetched
   // from (the server, a cdn) is its business. By the Worker of the browser:
   // the file as it is, not as a worker of an app
@@ -890,8 +889,8 @@ async function boot_kernel(){
   clog('lif boot version: '+lif_version+' util '+util_version
     +' from '+lif_kernel_base);
   let wait = boot_kernel.wait = ewait();
+  let sw = navigator.serviceWorker;
   try {
-    let serviceWorker = navigator.serviceWorker;
     const conn_kernel = async()=>{
       clog('conn kernel');
       if (kernel_chan){
@@ -900,7 +899,7 @@ async function boot_kernel(){
         kernel_chan = null;
       }
       kernel_chan = null;
-      let controller = serviceWorker.controller;
+      let controller = sw.controller;
       if (!controller){
         clog('no sw controllier - reloading');
         window.location.reload();
@@ -924,18 +923,18 @@ async function boot_kernel(){
       slow.end();
       wait.return();
     };
-    let registration = await serviceWorker.getRegistration();
+    let registration = await sw.getRegistration();
     if (!registration){
       cerror('lif boot: kernel is not registered');
       throw Error('lif boot: kernel is not registered');
     }
     let slow = eslow(1000, 'sw register ready'); // this is where it gets normally stuck
-    const sw = await serviceWorker.ready;
+    const sw = await sw.ready;
     slow.end();
     // this boots the app if the SW has been installed before or
     // immediately after registration
     // https://developers.google.com/web/fundamentals/primers/service-workers/lifecycle#clientsclaim
-    serviceWorker.addEventListener('controllerchange', conn_kernel);
+    sw.addEventListener('controllerchange', conn_kernel);
     await conn_kernel();
     slow = eslow('sw conn');
     await wait;
