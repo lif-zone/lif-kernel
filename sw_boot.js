@@ -98,7 +98,6 @@ async function _on_fetch(event){
       return await fetch(event.request);
     }
   }
-  let wait = ewait();
   let {request, request: {url}} = event;
   let is_doc = str_is(request.destination, 'document', 'iframe', 'frame');
   let u = new URL(url);

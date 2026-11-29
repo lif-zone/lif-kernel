@@ -1478,3 +1478,14 @@ pending request and the sw keeps working; F5 after a failed load (same url)
 loads; a new url takes over; old commit -> new loads.
 Not tested: the online event, a kernel.boot() that throws.
 ---
+USER:
+Smaller leftovers that do not cause a stuck worker: the unused let wait =
+ewait(); in _on_fetch, the doubled kernel_chan = null; and unused res in
+boot.js, hi.js icon and its reload(true). --> lets fix this first
+
+CLAUDE:
+sw_boot.js: removed the unused `let wait = ewait();` in _on_fetch().
+boot.js: conn_kernel(): removed the two extra `kernel_chan = null;` (it is
+assigned right after), and the unused `res` of boot_worker_sync_connect().
+hi.js: not changed - its icon and reload(true) need a decision.
+---

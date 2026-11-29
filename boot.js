@@ -902,9 +902,7 @@ async function _boot_kernel(){
     if (kernel_chan){
       clog('conn closing');
       kernel_chan.close();
-      kernel_chan = null;
     }
-    kernel_chan = null;
     kernel_chan = new ipc_postmessage();
     kernel_chan.connect(sw.controller);
     kernel_chan.method('version', ()=>({version: lif_version}));
@@ -918,7 +916,7 @@ async function _boot_kernel(){
       await kernel_chan.call('reload');
     }
     slow = eslow('boot_worker chan');
-    let res = await boot_worker_sync_connect();
+    await boot_worker_sync_connect();
     D && clog('conn_kernel chan end');
     slow.end();
   };
