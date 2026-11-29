@@ -99,7 +99,10 @@ async function kernel_register(conf){
 }
 
 let lif;
+// when Reload of the error page was last clicked. A reload of the browser
+// (F5) does not set it.
 let retry = +localStorage.getItem('lif.boot.retry')||0;
+let retry_again_ms = 60000;
 let in_load_error = 0;
 async function load_error(err){
   if (in_load_error)
@@ -185,25 +188,44 @@ function progress_error(err){
   let title = document.createElement('div');
   title.style.cssText = 'font-size:1.5em;color:#e74c3c';
   title.textContent = 'Load Error';
+  let btn_style = 'margin-top:12px;margin-right:8px;padding:6px 16px;'
+    +'font-size:0.875em;cursor:pointer';
   let btn = document.createElement('button');
-  btn.style.cssText = 'margin-top:12px;padding:6px 16px;font-size:0.875em;'
-    +'cursor:pointer';
-  btn.textContent = 'Clear and restart';
+  btn.style.cssText = btn_style;
+  btn.textContent = 'Reload';
   btn.onclick = async()=>{
     btn.disabled = true;
+    localStorage.setItem('lif.boot.retry', Date.now());
     try {
       await sw_unregister();
-      // await kernel_data_clear();
     } catch(err){
-      cerror('clear failed', err);
+      cerror('reload failed', err);
     }
     location.reload();
   };
+  let btns = [btn];
+  // the error is back within a minute of a Reload: offer to clear the cache
+  if (Date.now()-retry<retry_again_ms){
+    let clear = document.createElement('button');
+    clear.style.cssText = btn_style;
+    clear.textContent = 'Clear cache and reload';
+    clear.onclick = async()=>{
+      clear.disabled = true;
+      try {
+        await sw_unregister();
+        await kernel_data_clear();
+      } catch(err){
+        cerror('clear failed', err);
+      }
+      location.reload();
+    };
+    btns.push(clear);
+  }
   let pre = document.createElement('pre');
   pre.style.cssText = 'font-size:0.75em;white-space:pre-wrap;'
     +'word-break:break-word';
   pre.textContent = text;
-  elm.append(title, btn, pre);
+  elm.append(title, ...btns, pre);
   document.body.appendChild(elm);
 }
 

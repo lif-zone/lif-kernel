@@ -1498,3 +1498,19 @@ hi.js: life() starts with util.js html_favicon_set(): sets the href of the
 icon link of index.html to /.lif/npm/lif-kernel/favicon.ico. reload(true) in do_load_retry() left as is
 (forced reload).
 ---
+USER:
+Error page: retry button, "more options" with hard retry, return of
+kernel_data_clear(). -> remember in localStorage the last Date.now() that the
+error page was displayed. If it was displayed in less than 60 seconds since
+last time, add next to [Reload] button a [Clear cache and reload] button.
+The Date.now() is set to localStorage only at the Click of [Retry] (if you
+just did F5 - it does not set it).
+
+CLAUDE:
+index.html progress_error(): the button is now [Reload]: its click stores
+Date.now() in localStorage lif.boot.retry, then reloads. When the error page
+is shown less than 60 seconds after that time, a [Clear cache and reload]
+button is added next to it: kernel_data_clear() (back in use) and reload.
+F5 does not store the time. The error page of load_progress.js (hi.js) is
+not changed.
+---
