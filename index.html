@@ -16,10 +16,24 @@ let sw_url;
 // /.lif/npm/lif-kernel/. Where the kernel fetches them from is its business.
 let boot_js = '/.lif/npm/lif-kernel/boot.js';
 
+// A kernel of before 27-Nov-2026 (base /lif-kernel) answers terminate by
+// unregistering itself, which drops the kernel that waits behind it, and it
+// keeps any other message as an open event forever. So terminate is sent
+// only to a kernel of the current base.
+function sw_can_terminate(){
+  if (!sw.controller)
+    return false;
+  let u = new URL(sw.controller.scriptURL);
+  let base = u.searchParams.get('lif_kernel_base');
+  if (!base)
+    return false;
+  return base.endsWith('/.lif.lif-kernel');
+}
 async function sw_unregister(){
   if (sw.controller?.scriptURL==sw_url)
     return;
-  sw.controller?.postMessage({type: 'sw_boot_terminate'});
+  if (sw_can_terminate())
+    sw.controller.postMessage({type: 'sw_boot_terminate'});
   let reg = await sw.getRegistrations();
   try {
     await Promise.all(reg.map(r=>r.update()));

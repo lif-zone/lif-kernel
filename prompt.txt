@@ -1433,3 +1433,20 @@ progress_error(): nothing is added when a #lif-error page is already shown
 Tested: a webapp file that does not exist -> one "Load Error" page with the
 error text; a normal first visit -> wallet, no error page.
 ---
+
+USER:
+remove the terminate from load_error. Then: send terminate only if the base
+of the controller endsWith /.lif.lif-kernel.
+
+CLAUDE:
+index.html: sw_can_terminate(): true when the lif_kernel_base parameter of
+sw.controller.scriptURL ends with /.lif.lif-kernel. sw_unregister() sends
+sw_boot_terminate only then. A kernel of before 27-Nov-2026 (base
+/lif-kernel) answers terminate by unregistering itself (drops the kernel
+waiting behind it) and holds any unknown message as an open event; without
+terminate the waiting kernel takes over when the browser stops the previous
+one (measured: 300s). load_error() calls sw_unregister() as before.
+Tested: frozen previous kernel holding a request, F5 -> no terminate, our
+kernel stays waiting; new-style previous kernel that failed its load, F5
+with another url -> takeover, wallet loads; fresh first visit loads.
+---
