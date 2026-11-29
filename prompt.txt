@@ -1450,3 +1450,31 @@ Tested: frozen previous kernel holding a request, F5 -> no terminate, our
 kernel stays waiting; new-style previous kernel that failed its load, F5
 with another url -> takeover, wallet loads; fresh first visit loads.
 ---
+
+USER:
+terminate should not put the service worker into a terminating mode: it
+only ends the pending events (terminate_pending), to help a faster update.
+No terminating status: a failed load of the resources stays in loading and
+is tried again upon the network being online, or a new fetch from a page.
+load_failed: feedback that a load failed while it keeps trying. A fetch
+that gives back the status and version as JSON, for a future index.html and
+boot.js.
+
+CLAUDE:
+sw_boot.js: status is loading -> running only; sw_boot.load_failed is set by
+a failed load and cleared when running.
+kernel_boot(): one attempt at a time; a failure sets load_failed and ends
+the pending events (500 "sw load_failed"); the next attempt is started by a
+fetch event, by an event that waits (pending_wait()), or by the online
+event. A failed import is removed from import_modules, to be fetched again.
+sw_boot_terminate_pending(): pending_end('terminate_pending') only; by
+message {type: 'sw_boot_terminate_pending'} or url
+/.lif/kernel/terminate_pending (was sw_boot_terminate, /.lif/kernel/terminate).
+/.lif/kernel/status: {status, load_failed, version}, answered in any status.
+index.html, hi.js: the message type is sw_boot_terminate_pending.
+Tested: status url; failed load -> 500 and load_failed, a next request with
+the server back -> served, running; 10s timeout; terminate_pending ends a
+pending request and the sw keeps working; F5 after a failed load (same url)
+loads; a new url takes over; old commit -> new loads.
+Not tested: the online event, a kernel.boot() that throws.
+---

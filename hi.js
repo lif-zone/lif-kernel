@@ -134,7 +134,7 @@ async function sw_unregister(){
   if (!sw.controller)
     return;
   console.log('force reload - unreegister sw');
-  sw.controller.postMessage({type: 'sw_boot_terminate'});
+  sw.controller.postMessage({type: 'sw_boot_terminate_pending'});
   let reg = await sw.getRegistrations();
   try {
     await Promise.all(reg.map(r=>r.update()));

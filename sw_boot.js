@@ -14,7 +14,9 @@ let sw_boot = {
   on_message: null,
   on_fetch: null,
   version: sw_boot_version,
-  status: 'loading', // loading -> running -> terminating
+  status: 'loading', // loading -> running
+  // a load of the kernel failed. while still loading: it is tried again
+  load_failed: false,
 };
 
 const clog = console.log.bind(console);
@@ -52,14 +54,13 @@ function str_is(s, ...list){
 
 // events (fetch, activate, message) wait for the kernel to load. the wait
 // always ends: by the kernel (no reason: the kernel handles the event), by
-// terminate, or by its timeout.
+// a failed load, by terminate_pending, or by its timeout.
 const pending_timeout = 10000;
 let pending = new Set();
 async function pending_wait(){
   if (sw_boot.status=='running')
     return;
-  if (sw_boot.status=='terminating')
-    return 'terminate';
+  kernel_boot(); // a load that failed is tried again
   let wait = ewait();
   let timer = setTimeout(()=>wait.return('timeout'), pending_timeout);
   pending.add(wait);
@@ -89,9 +90,6 @@ async function sw_claim(){
   clog('kernel activated', sw_boot_version);
 }
 async function _on_fetch(event){
-  // terminating: this service worker handles nothing. direct to the network.
-  if (sw_boot.status=='terminating')
-    return await fetch(event.request);
   if (sw_boot.on_fetch){
     try {
       return sw_boot.on_fetch(event);
@@ -120,28 +118,32 @@ async function _on_fetch(event){
   console.info('sw complete fetch('+url+')');
   return await sw_boot.on_fetch(event);
 }
-// stop this service worker: the next page load starts a new one.
-// by message {type: 'sw_boot_terminate'}, or by url /.lif/kernel/terminate
-// the pending fetch events are ended, and new ones go direct to the network.
-let sw_boot_terminate_url = location.origin+'/.lif/kernel/terminate';
-function sw_boot_terminating(){
-  sw_boot.status = 'terminating';
-  pending_end('terminate');
+// end the pending events now, so that a service worker that waits behind
+// this one can take over. this service worker keeps working.
+// by message {type: 'sw_boot_terminate_pending'}, or by url
+// /.lif/kernel/terminate_pending
+let sw_boot_url = location.origin+'/.lif/kernel/';
+function sw_boot_terminate_pending(){
+  pending_end('terminate_pending');
 }
-async function sw_boot_terminate(){
-  sw_boot_terminating();
-}
-function sw_boot_terminate_event(event){
-  return event.respondWith((async()=>{
-    await sw_boot_terminate();
-    return new Response(JSON.stringify({ok: true,
-      msg: 'service worker terminated. reload the page'}),
-      {headers: {'content-type': 'application/json'}});
-  })());
+function json_response(o){
+  return new Response(JSON.stringify(o),
+    {headers: {'content-type': 'application/json'}});
 }
 function on_fetch(event){
-  if (event.request.url==sw_boot_terminate_url)
-    return sw_boot_terminate_event(event);
+  let url = event.request.url;
+  if (url==sw_boot_url+'terminate_pending'){
+    sw_boot_terminate_pending();
+    return event.respondWith(json_response({ok: true,
+      msg: 'pending events terminated'}));
+  }
+  // answered in any status, never pending
+  if (url==sw_boot_url+'status'){
+    return event.respondWith(json_response({status: sw_boot.status,
+      load_failed: sw_boot.load_failed, version: sw_boot_version}));
+  }
+  if (sw_boot.status!='running')
+    kernel_boot(); // a load that failed is tried again
   event.respondWith(_on_fetch(event));
 }
 // service worker must register handlers on first run (not async)
@@ -162,8 +164,8 @@ function sw_init_pre(){
     await sw_claim();
   })()));
   globalThis.addEventListener('message', event=>event.waitUntil((async()=>{
-    if (event.data?.type=='sw_boot_terminate')
-      return await sw_boot_terminate();
+    if (event.data?.type=='sw_boot_terminate_pending')
+      return sw_boot_terminate_pending();
     if (sw_boot.status=='loading')
       cwarn('sw message event before inited', event);
     let reason = await pending_wait();
@@ -174,6 +176,8 @@ function sw_init_pre(){
     sw_boot.on_message(event);
   })()));
   globalThis.addEventListener('fetch', on_fetch);
+  // a load that failed is tried again
+  globalThis.addEventListener('online', ()=>kernel_boot());
 }
 sw_init_pre();
 clog('pre_init');
@@ -245,6 +249,7 @@ async function import_module(url, mod_self=lif_kernel_base+'/'){
       +`//# sourceURL=${url}\n`;
   } catch(err){
     cerror('import('+url+') failed', err);
+    delete import_modules[url]; // the next load fetches it again
     throw imod.wait.throw(err);
   }
   try {
@@ -256,38 +261,40 @@ async function import_module(url, mod_self=lif_kernel_base+'/'){
     return imod.wait.return(imod.exports);
   } catch(err){
     cerror('import('+url+') failed eval', err, err?.stack);
+    delete import_modules[url]; // the next load fetches it again
     throw imod.wait.throw(err);
   }
 }
 $lif.import_module = import_module;
 
+// load the kernel. on a failure the status stays loading, load_failed is
+// set, and the pending events are ended. the load is tried again by the next
+// event (a fetch, a message), or when the network is back online.
+let kernel_loading;
 async function kernel_boot(){
+  if (kernel_loading || sw_boot.status=='running')
+    return;
+  kernel_loading = true;
+  try {
+    await _kernel_boot();
+  } catch(err){
+    cerror('lif kernel failed sw load', err);
+    sw_boot.load_failed = true;
+    pending_end('load_failed');
+  }
+  kernel_loading = false;
+}
+async function _kernel_boot(){
   clog('kernel import');
-  let kernel;
-  try {
-    let util = await import_module('./util.js');
-    $lif.assert = util.assert;
-    $lif.Buffer = util.Buffer;
-    kernel = await import_module('./kernel.js');
-  } catch(err){
-    cerror('lif kernel failed sw import', err);
-    sw_boot_terminating();
-    return;
-  }
+  let util = await import_module('./util.js');
+  $lif.assert = util.assert;
+  $lif.Buffer = util.Buffer;
+  let kernel = await import_module('./kernel.js');
   clog('kernel import end');
-  if (sw_boot.status!='loading'){
-    cwarn('lif kernel not started: sw '+sw_boot.status);
-    return;
-  }
-  try {
-    kernel.boot(sw_boot);
-    sw_boot.status = 'running';
-    pending_end();
-  } catch(err){
-    cerror('lif kernel failed sw init', err);
-    sw_boot_terminating();
-    return;
-  }
+  kernel.boot(sw_boot);
+  sw_boot.status = 'running';
+  sw_boot.load_failed = false;
+  pending_end();
   sw_claim();
 }
 

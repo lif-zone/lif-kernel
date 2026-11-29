@@ -33,7 +33,7 @@ async function sw_unregister(){
   if (sw.controller?.scriptURL==sw_url)
     return;
   if (sw_can_terminate())
-    sw.controller.postMessage({type: 'sw_boot_terminate'});
+    sw.controller.postMessage({type: 'sw_boot_terminate_pending'});
   let reg = await sw.getRegistrations();
   try {
     await Promise.all(reg.map(r=>r.update()));
