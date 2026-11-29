@@ -886,9 +886,8 @@ async function _boot_kernel(){
     +' from '+lif_kernel_base);
   let sw = navigator.serviceWorker;
   if (!sw.controller){
-    clog('no sw controllier - reloading');
-    window.location.reload();
-    return;
+    cerror('lif boot: no sw controller');
+    throw Error('lif boot: no sw controller');
   }
   let registration = await sw.getRegistration();
   if (!registration){

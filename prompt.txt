@@ -1410,3 +1410,13 @@ sw_boot.js: removed self.registration.unregister() from sw_boot_terminate()
 and globalThis.registration.unregister() from the catch of kernel.boot() in
 kernel_boot(). Nothing else changed. Not tested.
 ---
+
+USER:
+boot.js: stop silently reloading when there is no sw controller. Throw, so
+the user gets an error report and decides (F5, a retry button).
+
+CLAUDE:
+boot.js _boot_kernel(): no controller -> cerror + throw (was: a silent
+window.location.reload()). Not changed: index.html load_error() returns when
+lif is set, so this error reaches the console but no error page yet.
+---
