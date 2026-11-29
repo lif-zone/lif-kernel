@@ -1489,3 +1489,12 @@ boot.js: conn_kernel(): removed the two extra `kernel_chan = null;` (it is
 assigned right after), and the unused `res` of boot_worker_sync_connect().
 hi.js: not changed - its icon and reload(true) need a decision.
 ---
+USER:
+#1 forced reload
+#2 hi.js should set the icon
+
+CLAUDE:
+hi.js: life() starts with util.js html_favicon_set(): sets the href of the
+icon link of index.html to /.lif/npm/lif-kernel/favicon.ico. reload(true) in do_load_retry() left as is
+(forced reload).
+---

@@ -1,6 +1,6 @@
 // LICENSE_CODE JPL hi world!
 import {OE, html_elm, html_elm_frag_append, str, qs_append, qs_enc,
-  lif_domain_parse, esleep,
+  lif_domain_parse, esleep, html_favicon_set,
 } from './util.js';
 import {hosts} from './hosts.js';
 import {load_progress, load_error} from './load_progress.js';
@@ -158,7 +158,10 @@ async function do_load_retry(){
   await wait_timeout(2000, sw_unregister());
   window.location.reload(true);
 }
+// index.html has an empty icon, so that the browser does not request one
+// before the kernel is loaded. An application may replace it with its own.
 async function life(){
+  html_favicon_set('/.lif/npm/lif-kernel/favicon.ico');
   let w = await webapp_resolve();
   if (w?.error)
     return page_error(w.error);
