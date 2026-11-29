@@ -153,10 +153,13 @@ async function wait_timeout(timeout, promise){
 }
 
 async function do_load_retry(){
-  if (!await wait_timeout(2000, fetch('/.lif/kernel/cache_clear')))
-    console.log('failed /.lif/kernel/cache_clear');
   await wait_timeout(2000, sw_unregister());
   window.location.reload(true);
+}
+async function do_load_retry_clear(){
+  if (!await wait_timeout(2000, fetch('/.lif/kernel/cache_clear')))
+    console.log('failed /.lif/kernel/cache_clear');
+  await do_load_retry();
 }
 // index.html has an empty icon, so that the browser does not request one
 // before the kernel is loaded. An application may replace it with its own.
@@ -178,7 +181,8 @@ async function life(){
     return await $lif.boot.boot_app({lif: {webapp: w.site}});
   } catch(err){
     l.remove();
-    load_error(err, {title: 'Error loading', retry: do_load_retry});
+    load_error(err, {title: 'Error loading', retry: do_load_retry,
+      retry_clear: do_load_retry_clear});
   } finally {
     l.remove();
   }

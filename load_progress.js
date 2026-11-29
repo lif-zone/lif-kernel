@@ -71,12 +71,18 @@ export function load_progress(opt={}){
   return ops;
 }
 
+// when Retry of the error box was last clicked: the same key as index.html
+const retry_key = 'lif.boot.retry';
+const retry_again_ms = 60000;
+
 // Shows a fatal error in a box over the page, covering 90% of the window.
 // The content of the page is not changed.
 // Returns ops: {elm, remove()}, as load_progress() does.
 // err: an Error (its message and stack are shown) or a text
 // opt.title: default 'Error'
 // opt.retry: function. If set, a Retry button calls it
+// opt.retry_clear: function. If set, and the error is shown less than a
+//   minute after a click on Retry, a "Clear cache and retry" button calls it
 // Usage:
 //   try {
 //     await import('./app.js');
@@ -116,12 +122,24 @@ export function load_error(err, opt={}){
   pre.textContent = text;
   elm.appendChild(close);
   elm.appendChild(title);
+  let btn_style = 'margin-top:12px;margin-right:8px;padding:6px 16px;'
+    +'font-size:0.875em;cursor:pointer';
   if (opt.retry){
-    let retry = html_elm('button', {style:
-      'margin-top:12px;padding:6px 16px;font-size:0.875em;cursor:pointer'});
+    let retry = html_elm('button', {style: btn_style});
     retry.textContent = '🔄 Retry';
-    retry.onclick = ()=>opt.retry();
+    retry.onclick = ()=>{
+      // a reload of the browser (F5) does not set it
+      localStorage.setItem(retry_key, Date.now());
+      opt.retry();
+    };
     elm.appendChild(retry);
+  }
+  let last_retry = +localStorage.getItem(retry_key)||0;
+  if (opt.retry_clear && Date.now()-last_retry<retry_again_ms){
+    let clear = html_elm('button', {style: btn_style});
+    clear.textContent = 'Clear cache and retry';
+    clear.onclick = ()=>opt.retry_clear();
+    elm.appendChild(clear);
   }
   elm.appendChild(pre);
   document.body.appendChild(elm);

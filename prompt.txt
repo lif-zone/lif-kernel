@@ -1514,3 +1514,14 @@ button is added next to it: kernel_data_clear() (back in use) and reload.
 F5 does not store the time. The error page of load_progress.js (hi.js) is
 not changed.
 ---
+USER:
+#2 yes (the same two-button rule in the error page of load_progress.js)
+
+CLAUDE:
+load_progress.js load_error(): a click on Retry stores Date.now() in
+localStorage lif.boot.retry (the key of index.html). New opt.retry_clear:
+when the error is shown less than 60 seconds after that time, a
+"Clear cache and retry" button calls it.
+hi.js: do_load_retry() no longer clears the cache; do_load_retry_clear()
+(/.lif/kernel/cache_clear, then do_load_retry()) is passed as retry_clear.
+---
