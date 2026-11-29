@@ -49,7 +49,7 @@ async function kernel_register(conf){
   let registration = await sw.getRegistration();
   if (!registration){
     cerror('sw failed registration '+sw_url);
-    return 'fail_register';
+    return 'Failed to register ServiceWorker';
   }
   await registration.update();
   // Listen for new service worker
@@ -75,10 +75,13 @@ async function kernel_register(conf){
   }
   if (!sw.controller){
     cerror('sw controller did not load');
-    return 'no_sw';
+    return 'Failed to start Service Worker';
   }
   cerror('sw did not change '+sw.controller.scriptURL+' -> '+sw_url);
-  return 'wrong_ver';
+  return 'Old ServiceWorker running in other tabs.\n'
+    +'Close all open tabs of '+location.hostname+' and then reload this page.\n'
+    +'\n'
+    +'Failed updating '+sw.controller.scriptURL+' -> '+sw_url+'\n';
 }
 
 let lif;
