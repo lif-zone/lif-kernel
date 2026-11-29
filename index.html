@@ -85,7 +85,7 @@ let lif;
 let retry = +localStorage.getItem('lif.boot.retry')||0;
 let in_load_error = 0;
 async function load_error(err){
-  if (lif || in_load_error)
+  if (in_load_error)
     return;
   in_load_error = 1;
   clog('lif boot failed loading');
@@ -104,7 +104,7 @@ async function load_timeout(){
     _err = err;
   }
   function fetch_err(){
-    if (res)
+    if (res || lif)
       return;
     load_error('fetch_failed');
   }
@@ -149,6 +149,9 @@ async function kernel_data_clear(){
 // A micro version of load_progress.js:load_error(): nothing is imported,
 // since the kernel may be what failed.
 function progress_error(err){
+  // an error page is already shown (load_progress.js:load_error())
+  if (document.getElementById('lif-error'))
+    return;
   let text = err instanceof Error ? err.message : ''+err;
   let stack = err?.stack;
   if (stack)

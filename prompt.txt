@@ -1420,3 +1420,16 @@ boot.js _boot_kernel(): no controller -> cerror + throw (was: a silent
 window.location.reload()). Not changed: index.html load_error() returns when
 lif is set, so this error reaches the console but no error page yet.
 ---
+
+USER:
+An error thrown by boot_app() (after boot.js was imported) is only in the
+console and the page stays blank. Should be fixed now.
+
+CLAUDE:
+index.html: load_error() shows the error page also when lif is set (the lif
+test moved to its one user: fetch_err() of load_timeout()).
+progress_error(): nothing is added when a #lif-error page is already shown
+(by load_progress.js:load_error()).
+Tested: a webapp file that does not exist -> one "Load Error" page with the
+error text; a normal first visit -> wallet, no error page.
+---
