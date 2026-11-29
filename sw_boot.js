@@ -17,6 +17,10 @@ let sw_boot = {
   status: 'loading', // loading -> running -> terminating
 };
 
+const clog = console.log.bind(console);
+const cwarn = console.warn.bind(console);
+const cerror = console.error.bind(console);
+
 // util.js
 function ewait(){
   let _return, _throw;
@@ -34,7 +38,7 @@ function ewait(){
 function assert(ok, ...msg){
   if (ok)
     return;
-  console.error('assert FAIL:', ...msg);
+  cerror('assert FAIL:', ...msg);
   debugger; // eslint-disable-line no-debugger
   throw Error('assert FAIL');
 }
@@ -78,11 +82,11 @@ async function sw_claim(){
     await globalThis.clients.claim();
   } catch(err){
     // not the active sw yet: the activate event will claim
-    console.log('kernel claim not yet: '+err);
+    clog('kernel claim not yet: '+err);
     return;
   }
   claimed = true;
-  console.log('kernel activated', sw_boot_version);
+  clog('kernel activated', sw_boot_version);
 }
 async function _on_fetch(event){
   // terminating: this service worker handles nothing. direct to the network.
@@ -92,7 +96,7 @@ async function _on_fetch(event){
     try {
       return sw_boot.on_fetch(event);
     } catch(err){
-      console.error('lif kernel sw: '+err);
+      cerror('lif kernel sw: '+err);
       return await fetch(event.request);
     }
   }
@@ -103,13 +107,13 @@ async function _on_fetch(event){
   let external = u.origin!=location.origin;
   let path = u.pathname;
   if (external || is_doc || request.method!='GET'){
-    console.log('passed req', url);
+    clog('passed req', url);
     return await fetch(request);
   }
-  console.warn('sw pending fetch('+url+') event before inited');
+  cwarn('sw pending fetch('+url+') event before inited');
   let reason = await pending_wait();
   if (reason){
-    console.warn('sw ended fetch('+url+'): '+reason);
+    cwarn('sw ended fetch('+url+'): '+reason);
     return new Response('sw '+reason,
       {status: 500, statusText: 'sw '+reason});
   }
@@ -144,15 +148,15 @@ function on_fetch(event){
 function sw_init_pre(){
   globalThis.addEventListener('install', event=>event.waitUntil((async()=>{
     await globalThis.skipWaiting(); // force sw reload - dont wait for pages to close
-    console.log('kernel install', sw_boot_version);
+    clog('kernel install', sw_boot_version);
   })()));
   // this is needed to activate the worker immediately without reload
   // @see https://developers.google.com/web/fundamentals/primers/service-workers/lifecycle#clientsclaim
   globalThis.addEventListener('activate', event=>event.waitUntil((async()=>{
-    console.log('kernel activate');
+    clog('kernel activate');
     let reason = await pending_wait();
     if (reason){
-      console.warn('kernel activate ended: '+reason);
+      cwarn('kernel activate ended: '+reason);
       return;
     }
     await sw_claim();
@@ -161,10 +165,10 @@ function sw_init_pre(){
     if (event.data?.type=='sw_boot_terminate')
       return await sw_boot_terminate();
     if (sw_boot.status=='loading')
-      console.warn('sw message event before inited', event);
+      cwarn('sw message event before inited', event);
     let reason = await pending_wait();
     if (reason){
-      console.warn('sw message dropped: '+reason, event);
+      cwarn('sw message dropped: '+reason, event);
       return;
     }
     sw_boot.on_message(event);
@@ -172,7 +176,7 @@ function sw_init_pre(){
   globalThis.addEventListener('fetch', on_fetch);
 }
 sw_init_pre();
-console.log('pre_init');
+clog('pre_init');
 
 // service worker import() implementation
 // 0 no-cache, 1 cache registry, 2 cache http/https, 3 cache local
@@ -240,7 +244,7 @@ async function import_module(url, mod_self=lif_kernel_base+'/'){
       +`module;\n`
       +`//# sourceURL=${url}\n`;
   } catch(err){
-    console.error('import('+url+') failed', err);
+    cerror('import('+url+') failed', err);
     throw imod.wait.throw(err);
   }
   try {
@@ -251,14 +255,14 @@ async function import_module(url, mod_self=lif_kernel_base+'/'){
       imod.exports.default = imod.exports;
     return imod.wait.return(imod.exports);
   } catch(err){
-    console.error('import('+url+') failed eval', err, err?.stack);
+    cerror('import('+url+') failed eval', err, err?.stack);
     throw imod.wait.throw(err);
   }
 }
 $lif.import_module = import_module;
 
 async function kernel_boot(){
-  console.log('kernel import');
+  clog('kernel import');
   let kernel;
   try {
     let util = await import_module('./util.js');
@@ -266,13 +270,13 @@ async function kernel_boot(){
     $lif.Buffer = util.Buffer;
     kernel = await import_module('./kernel.js');
   } catch(err){
-    console.error('lif kernel failed sw import', err);
+    cerror('lif kernel failed sw import', err);
     sw_boot_terminating();
     return;
   }
-  console.log('kernel import end');
+  clog('kernel import end');
   if (sw_boot.status!='loading'){
-    console.warn('lif kernel not started: sw '+sw_boot.status);
+    cwarn('lif kernel not started: sw '+sw_boot.status);
     return;
   }
   try {
@@ -280,7 +284,7 @@ async function kernel_boot(){
     sw_boot.status = 'running';
     pending_end();
   } catch(err){
-    console.error('lif kernel failed sw init', err);
+    cerror('lif kernel failed sw init', err);
     sw_boot_terminating();
     return;
   }
