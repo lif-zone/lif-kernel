@@ -102,7 +102,6 @@ async function _on_fetch(event){
   let is_doc = str_is(request.destination, 'document', 'iframe', 'frame');
   let u = new URL(url);
   let external = u.origin!=location.origin;
-  let path = u.pathname;
   if (external || is_doc || request.method!='GET'){
     clog('passed req', url);
     return await fetch(request);
