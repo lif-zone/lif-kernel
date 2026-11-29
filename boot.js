@@ -881,14 +881,9 @@ function init_worker(){
 }
 
 let lif_kernel_base = import.meta.resolve('./x').slice(0, -2);
-async function boot_kernel(){
-  if (boot_kernel.wait){
-    clog('lif boot: waiting to complete');
-    return await boot_kernel.wait;
-  }
+async function _boot_kernel(){
   clog('lif boot version: '+lif_version+' util '+util_version
     +' from '+lif_kernel_base);
-  let wait = boot_kernel.wait = ewait();
   let sw = navigator.serviceWorker;
   if (!sw.controller){
     clog('no sw controllier - reloading');
@@ -935,7 +930,20 @@ async function boot_kernel(){
   slow = eslow('sw conn');
   await conn_kernel();
   slow.end();
-  wait.return();
+}
+
+async function boot_kernel(){
+  if (boot_kernel.wait){
+    clog('lif boot: waiting to complete');
+    return await boot_kernel.wait;
+  }
+  let wait = boot_kernel.wait = ewait();
+  try {
+    return wait.return(await _boot_kernel());
+  } catch(err){
+    cerror(err);
+    throw wait.throw(err);
+  }
 }
 
 async function kernel_stats(){
