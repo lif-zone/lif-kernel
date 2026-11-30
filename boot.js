@@ -9,7 +9,8 @@ import {ewait, eslow, assert_eq, str,
   version as util_version, T_url_parse,
 } from './util.js';
 import {
-  T_npm_to_lfile, T_npm_url_base, url_uri_type, npm_norm, imp_uri,
+  T_npm_to_lfile, T_lfile_to_npm, T_npm_url_base, url_uri_type, npm_norm,
+  imp_uri,
 } from './lpm.js';
 import {ipc_sync} from './ipc.js';
 import {ipc_postmessage} from './rpc.js';
@@ -982,6 +983,17 @@ async function boot_app(boot_pkg){
   if (res.webapp && res.webapp!=webapp){
     clog('resolved: '+webapp+' -> '+res.webapp);
     webapp = res.webapp;
+  }
+  // the file the webapp leads to (exports, alt): its type is the type of
+  // the app, and it is what is imported
+  let lfile = T_npm_to_lfile(webapp), e;
+  for (let i=0; i<8 && (e = await meta_get_async(lfile))?.redirect; i++)
+    lfile = e.redirect;
+  if (!e || e.not_exist || e.err)
+    throw Error('app not found: '+webapp);
+  if (lfile!=T_npm_to_lfile(webapp)){
+    clog('resolved: '+webapp+' -> '+T_lfile_to_npm(lfile));
+    webapp = T_lfile_to_npm(lfile);
   }
   // load app
   // TODO: add support for apps missing package.json main- > /index.html

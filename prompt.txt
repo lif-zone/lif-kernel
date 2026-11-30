@@ -1533,3 +1533,17 @@ CLAUDE:
 lif_coin.svg: restored to its content of commit ee5ab48 (22-Nov-2026, the
 tilted single L in a blue circle), in place of the "LIF" of 8942868.
 ---
+USER:
+in hosts.js 'tmp': 'lif-kernel/tmp.js' works, 'tmp': 'lif-kernel/tmp' does
+not, even though package.json:exports has ./tmp -> ./tmp.js. boot.js should
+ask the kernel to resolve the file; the identity (js, html...) should be by
+the final redirect, i.e. the final file. Re-create the problem, fix, test.
+CLAUDE:
+boot.js boot_app(): after app_pkg, the webapp is followed to its final file
+through the kernel (meta_get_async(), as the other redirect followers in
+boot.js): exports and alt apply. The type of the app (html or module) is
+chosen by the final file, and the final file is what is imported. A webapp
+that leads to no file throws 'app not found: <webapp>'.
+Tested in the browser on a scratch copy with hosts.js 'lif-kernel/tmp':
+before - "no app type found: lif-kernel/tmp"; after - the tmp page.
+---
