@@ -113,6 +113,7 @@
     "./sha1": "./sha1.js",
     "./sha256": "./sha256.js",
     "./sha256lif": "./sha256lif.js",
+    "./tmp": "./tmp.js",
     "./web/server_lib.js": "./web/server_lib.js",
     "./lifnet": "./net/lifnet.js",
     "./tcpip": "./net/tcpip.js",
