@@ -2,6 +2,6 @@
 export const hosts = {
   '': {redirect: '//start.lif'},
   'start': 'git://github.com/lif-zone/lif-start',
-  'tmp': 'lif-kernel/tmp.js',
+  'tmp': 'lif-kernel/tmp',
 };
 
