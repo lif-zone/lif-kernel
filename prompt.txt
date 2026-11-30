@@ -1525,3 +1525,11 @@ when the error is shown less than 60 seconds after that time, a
 hi.js: do_load_retry() no longer clears the cache; do_load_retry_clear()
 (/.lif/kernel/cache_clear, then do_load_retry()) is passed as retry_clear.
 ---
+USER:
+I want to change back the Lif logo to the single L that was originally
+there in lif-kernel/lif_coin.svg, and in the related files in BlueWallet-lif.
+restore the ee5ab48 (and its equivalent BlueWallet-lif)
+CLAUDE:
+lif_coin.svg: restored to its content of commit ee5ab48 (22-Nov-2026, the
+tilted single L in a blue circle), in place of the "LIF" of 8942868.
+---
