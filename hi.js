@@ -72,27 +72,10 @@ async function lif_kv_get(key){
   return kv.val;
 }
 
-// A webapp given by ?webapp= is played on a tmp domain of its own: tmp--1,
-// tmp--2... of the current origin (a separate origin, so its own
-// localStorage). The assignments are kept, so the same webapp gets the same
-// domain again.
+// A webapp given by ?webapp= is played on a tmp domain. The tmp domain
+// itself is the gateway that gives the webapp its domain (tmp.js).
 function tmp_webapp_url(webapp){
-  let t = {};
-  let s = localStorage.getItem('lif.tmp_webapps');
-  if (s){
-    try {
-      t = JSON.parse(s);
-    } catch(err){
-      console.error('invalid lif.tmp_webapps: '+s, err);
-    }
-  }
-  let n = t[webapp];
-  if (!n){
-    n = t[webapp] = Math.max(0, ...Object.values(t))+1;
-    localStorage.setItem('lif.tmp_webapps', JSON.stringify(t));
-  }
-  return location.protocol+'//tmp--'+n+'.'+location.host+'/'
-    +qs_enc({webapp});
+  return location.protocol+'//tmp.'+location.host+'/'+qs_enc({webapp});
 }
 
 async function webapp_resolve(){

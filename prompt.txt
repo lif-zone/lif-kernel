@@ -1547,3 +1547,23 @@ that leads to no file throws 'app not found: <webapp>'.
 Tested in the browser on a scratch copy with hosts.js 'lif-kernel/tmp':
 before - "no app type found: lif-kernel/tmp"; after - the tmp page.
 ---
+USER:
+tmp.localhost (without "--") should not load any 'tmp' site on it. tmp
+domain on its own is the gateway: it allocates tmp--XXX domains, redirects
+to them, asks the user to enter a temp site, but does not load it on that
+page. hi.js does not manage any tmp allocation, it just redirects to
+tmp.<host>?webapp=...; the gateway manages the allocation in its
+localStorage. After tmp--XXX receives the allocation request (?webapp=...)
+it registers its own allocation and then redirects to itself without the
+?webapp, for a clean URL.
+CLAUDE:
+hi.js: tmp_webapp_url() only redirects to tmp.<host>/?webapp=X; the
+allocation and the lif.tmp_webapps table are removed from it.
+tmp.js: tmp (no "--") is the gateway: ?webapp=X or the input box allocate
+tmp--N (table in its localStorage tmp_webapps, the same webapp gets the same
+N) and redirect to tmp--N/?webapp=X. It never calls boot_app().
+tmp--N: stores the webapp, redirects to itself without ?webapp, then runs
+it. With no webapp it redirects to the gateway. The conflict menu's
+"Change to" is replaced by "Open X on its own domain" (through the gateway):
+a tmp--N never changes its webapp.
+---

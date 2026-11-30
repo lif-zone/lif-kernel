@@ -1,4 +1,17 @@
+import {lif_domain_parse, qs_enc} from './util.js';
 let lif = globalThis.$lif;
+
+// tmp domains: a webapp played without a domain of its own.
+// tmp.<root> is the gateway: it gives each webapp a domain (tmp--1,
+// tmp--2...: a separate origin, so its own localStorage) and redirects to
+// it. It never plays a webapp itself.
+// tmp--N.<root> plays the webapp it was given. It never changes it.
+let sub = lif_domain_parse(location.hostname).sub;
+let root_host = location.host.slice(sub.length+1);
+function tmp_url(_sub, webapp){
+  return location.protocol+'//'+_sub+'.'+root_host+'/'
+    +(webapp ? qs_enc({webapp}) : '');
+}
 
 function html_elm_frag(html){
   const template = document.createElement('template');
@@ -6,7 +19,27 @@ function html_elm_frag(html){
   return template.content.children; // returns HTMLCollection
 }
 
-async function input_webapp(){
+// gateway
+// The assignments (webapp -> N) are kept, so the same webapp gets the same
+// domain again.
+function gateway_alloc(webapp){
+  let t = {};
+  let s = localStorage.getItem('tmp_webapps');
+  if (s)
+    t = JSON.parse(s);
+  let n = t[webapp];
+  if (!n){
+    n = t[webapp] = Math.max(0, ...Object.values(t))+1;
+    localStorage.setItem('tmp_webapps', JSON.stringify(t));
+  }
+  return n;
+}
+
+function gateway_go(webapp){
+  window.location = tmp_url('tmp--'+gateway_alloc(webapp), webapp);
+}
+
+function input_webapp(){
   let body = document.querySelector('body');
   const e = html_elm_frag(`
     <h1>Enter LIF site: <input><button>GO</button></h1>
@@ -23,13 +56,20 @@ async function input_webapp(){
     const val = input.value.trim();
     if (!val)
       return;
-    localStorage.setItem('tmp_webapp', val);
-    window.location.reload();
+    gateway_go(val);
   };
   btn.addEventListener('click', go);
   input.addEventListener('keydown', e=>{ if (e.key=='Enter') go(); });
 }
 
+function gateway(){
+  let webapp = new URLSearchParams(location.search).get('webapp');
+  if (webapp)
+    return gateway_go(webapp);
+  input_webapp();
+}
+
+// tmp--N
 // This tmp domain is registered to another webapp than the one asked for
 function webapp_conflict(cur, req){
   let body = document.body;
@@ -49,36 +89,38 @@ function webapp_conflict(cur, req){
     window.location = location.origin+location.pathname+(qs ? '?'+qs : '')
       +location.hash;
   };
-  add('button', 'Change to '+req).onclick = ()=>{
-    localStorage.setItem('tmp_webapp', req);
-    window.location.reload();
+  // the gateway gives it a domain
+  add('button', 'Open '+req+' on its own domain').onclick = ()=>{
+    window.location = tmp_url('tmp', req);
   };
 }
 
-let clean_url = false;
 async function tmp_webapp_resolve(){
   let q = new URLSearchParams(location.search);
-  let v, webapp;
   let ls = localStorage.getItem('tmp_webapp');
   let qs = q.get('webapp');
-  if (qs){
-    if (ls && qs!=ls)
-      return webapp_conflict(ls, qs);
-    webapp = qs;
+  if (qs && ls && qs!=ls)
+    return webapp_conflict(ls, qs);
+  let webapp = qs||ls;
+  // not given a webapp yet: the gateway asks for one
+  if (!webapp){
+    window.location = tmp_url('tmp');
+    return;
+  }
+  if (!ls)
     localStorage.setItem('tmp_webapp', webapp);
-    if (clean_url){
-      q.delete('webapp');
-      let _qs = ''+q;
-      if (_qs=='?')
-        _qs = '';
-      window.location = location.origin+location.pathname+_qs+location.hash;
-      return;
-    }
-  } else if (ls)
-    webapp = ls;
-  if (webapp)
-    return await lif.boot.boot_app({lif: {webapp}});
-  input_webapp();
+  // the webapp is registered here: on to a clean url
+  if (qs){
+    q.delete('webapp');
+    let _qs = ''+q;
+    window.location = location.origin+location.pathname+(_qs ? '?'+_qs : '')
+      +location.hash;
+    return;
+  }
+  return await lif.boot.boot_app({lif: {webapp}});
 }
-await tmp_webapp_resolve();
 
+if (sub=='tmp')
+  gateway();
+else
+  await tmp_webapp_resolve();
