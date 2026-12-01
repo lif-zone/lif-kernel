@@ -1398,6 +1398,7 @@ function test_lpm(){
   t('npm:mod/abc', 'npm:mod/abc');
   t('github:user/repo/abc', 'github:user/repo/abc');
   t = (pkg, file, v)=>assert_obj(v, pkg_exports_lookup(pkg, file));
+  t({}, '.', undefined);
   t({exports: {'.': './exp'}}, '.', './exp');
   t({exports: {'.': './exp'}}, './', './exp');
   t({exports: {'.': './exp'}}, './exp');
