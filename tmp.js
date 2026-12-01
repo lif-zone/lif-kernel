@@ -39,10 +39,21 @@ function gateway_go(webapp){
   window.location = tmp_url('tmp--'+gateway_alloc(webapp), webapp);
 }
 
+// the ending of a permanent domain: the one of the site the user is on,
+// '.pub.site' on localhost or an IP address (as the wallet: domain_ending())
+function domain_ending(){
+  let h = location.hostname.split('.');
+  let last = h.at(-1);
+  if (last=='localhost' || last==+last || h.length==1)
+    return '.pub.site';
+  return '.'+h.slice(-2).join('.');
+}
+
 function input_webapp(){
   let body = document.querySelector('body');
   const e = html_elm_frag(`
-    <h1>Enter LIF site: <input><button>GO</button></h1>
+    <h1>Enter LIF site: <input class=site><button class=go>GO</button>
+      <button class=perm>Get permanent domain name</button></h1>
     <h2>
       Examples:<br>
       <a href=#>npm:lif-basic</a><br>
@@ -52,10 +63,11 @@ function input_webapp(){
   `);
   for (let c; c = e[0];)
     body.appendChild(c);
-  const input = body.querySelector('input');
-  const btn = body.querySelector('button');
+  const input = body.querySelector('input.site');
+  const btn = body.querySelector('button.go');
+  const h2 = body.querySelector('h2');
   // an example only fills the input: GO is left to the user
-  for (let a of body.querySelectorAll('h2 a')){
+  for (let a of h2.querySelectorAll('a')){
     a.addEventListener('click', ev=>{
       ev.preventDefault();
       input.value = a.textContent;
@@ -70,6 +82,27 @@ function input_webapp(){
   };
   btn.addEventListener('click', go);
   input.addEventListener('keydown', e=>{ if (e.key=='Enter') go(); });
+  // a permanent domain: the wallet registers it. It also tells whether the
+  // domain is available.
+  body.querySelector('button.perm').addEventListener('click', ()=>{
+    h2.innerHTML = `https://<input class=domain placeholder=your-domain>`
+      +`<span></span> <button class=reg>Register domain</button>`;
+    h2.querySelector('span').textContent = domain_ending();
+    const domain = h2.querySelector('input.domain');
+    const reg = ()=>{
+      const site = input.value.trim();
+      const name = domain.value.trim().toLowerCase();
+      if (!site)
+        return input.focus();
+      if (!name)
+        return domain.focus();
+      window.location = tmp_url('wallet')
+        +qs_enc({get_domain: name+domain_ending(), site});
+    };
+    h2.querySelector('button.reg').addEventListener('click', reg);
+    domain.addEventListener('keydown', e=>{ if (e.key=='Enter') reg(); });
+    domain.focus();
+  });
 }
 
 function gateway(){

@@ -1577,3 +1577,17 @@ github:lif-zone/lif-basic and gitlab:lif-zone/lif-basic, each a link. A
 click only puts its text in the input (and focuses it); GO is left to the
 user.
 ---
+USER:
+Instead of just [Go] that allocates a tmp--XXX, add [Get permanent domain
+name]. Clicking on that removes the examples and puts a line
+https:// [input box for domain] .pub.site (as the logic in the wallet), and
+[Register domain] there links to wallet.[host]?get_domain=...&site=....
+No need to check availability: the wallet shows it.
+CLAUDE:
+tmp.js input_webapp(): a "Get permanent domain name" button next to GO. It
+replaces the examples with: https://[input]<ending> [Register domain]. The
+ending is domain_ending() (a copy of the wallet's: .pub.site on localhost
+or an IP address, else the last two labels of the host). Register domain
+goes to wallet.<root host>/?get_domain=<name><ending>&site=<site>; with an
+empty site or name it only focuses the empty field.
+---
