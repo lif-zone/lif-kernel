@@ -74,6 +74,8 @@ async function lif_kv_get(key){
 
 // A webapp given by ?webapp= is played on a tmp domain. The tmp domain
 // itself is the gateway that gives the webapp its domain (tmp.js).
+// webapp: 'github:user/repo', or the pkg given to boot_app() as JSON:
+// '{"lif": {"webapp": "github:user/repo", ...}}'
 function tmp_webapp_url(webapp){
   return location.protocol+'//tmp.'+location.host+'/'+qs_enc({webapp});
 }
@@ -90,6 +92,7 @@ async function webapp_resolve(){
     v = await lif_kv_get('dns/'+name_prefix);
     if (v?.error)
       return v;
+    // site: a webapp, or the pkg given to boot_app()
     if (v?.site)
       return {site: v.site};
     return {page: ()=>page_domain_not_found(sub)};
@@ -161,7 +164,8 @@ async function life(){
     return await w.page();
   let l = load_progress();
   try {
-    return await $lif.boot.boot_app({lif: {webapp: w.site}});
+    return await $lif.boot.boot_app(typeof w.site=='string' ?
+      {lif: {webapp: w.site}} : w.site);
   } catch(err){
     l.remove();
     load_error(err, {title: 'Error loading', retry: do_load_retry,

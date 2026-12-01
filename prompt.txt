@@ -1591,3 +1591,37 @@ or an IP address, else the last two labels of the host). Register domain
 goes to wallet.<root host>/?get_domain=<name><ending>&site=<site>; with an
 empty site or name it only focuses the empty field.
 ---
+USER:
+lif-kernel: let a package patch its own files without naming itself:
+relative lif.patches keys "./" and "./sub/dir//".
+
+CLAUDE:
+lpm.js pkg_patches_lmod(pkg, lmod_self): a key "./" is the lmod of the
+package itself; "./sub/dir//" is that lmod plus the submod. A relative key
+without lmod_self, or a submod key without //, is reported and skipped.
+kernel.js: both callers pass the lmod of the package. Tests in test_lpm():
+local, git with and without commit, npm, mixed with absolute keys.
+---
+USER:
+the Loading... in load_progress.js is OK on desktop, but too tiny on mobile
+
+CLAUDE:
+load_progress.js: font-size:14px -> clamp(18px,4vw,24px).
+---
+USER:
+a site has a short form (?webapp=github:u/r@gh-pages) and a long form: the
+pkg given to boot_app(), as JSON. In the KV, if site is an object, then it
+is the pkg: {site: {lif: {webapp: ...}}}. In the url the long form is also
+given by webapp=: a value that starts with '{' is the JSON. No sorted keys,
+no new parameter, no new localStorage entry, nothing in util.js.
+
+CLAUDE:
+hi.js: the site of the KV (dns/<name>) may be an object: boot_app() gets
+{lif: {webapp: site}} for a string, the object itself otherwise. The
+redirect of ?webapp= to the tmp gateway is not changed: it passes the value
+as it is.
+tmp.js: tmp--N boots JSON.parse(webapp) when webapp[0]=='{', else
+{lif: {webapp}}. The gateway table and tmp_webapp keep the value as given.
+Browser check on port 4230: short form and JSON form load lif-basic, each
+on its own tmp--N. Not checked: a KV site object.
+---

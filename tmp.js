@@ -6,6 +6,8 @@ let lif = globalThis.$lif;
 // tmp--2...: a separate origin, so its own localStorage) and redirects to
 // it. It never plays a webapp itself.
 // tmp--N.<root> plays the webapp it was given. It never changes it.
+// webapp: 'github:user/repo', or the pkg given to boot_app() as JSON:
+// '{"lif": {"webapp": "github:user/repo", ...}}'
 let sub = lif_domain_parse(location.hostname).sub;
 let root_host = location.host.slice(sub.length+1);
 function tmp_url(_sub, webapp){
@@ -160,7 +162,8 @@ async function tmp_webapp_resolve(){
       +location.hash;
     return;
   }
-  return await lif.boot.boot_app({lif: {webapp}});
+  return await lif.boot.boot_app(webapp[0]=='{' ? JSON.parse(webapp) :
+    {lif: {webapp}});
 }
 
 if (sub=='tmp')
