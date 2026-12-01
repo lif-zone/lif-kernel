@@ -1567,3 +1567,13 @@ it. With no webapp it redirects to the gateway. The conflict menu's
 "Change to" is replaced by "Open X on its own domain" (through the gateway):
 a tmp--N never changes its webapp.
 ---
+USER:
+(tmp gateway page) put the 3 examples, and make the examples clickable, and
+clicking on them will ONLY put their text into the edit box, but will not
+click the "Go".
+CLAUDE:
+tmp.js input_webapp(): the examples are npm:lif-basic,
+github:lif-zone/lif-basic and gitlab:lif-zone/lif-basic, each a link. A
+click only puts its text in the input (and focuses it); GO is left to the
+user.
+---

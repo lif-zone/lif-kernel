@@ -44,14 +44,24 @@ function input_webapp(){
   const e = html_elm_frag(`
     <h1>Enter LIF site: <input><button>GO</button></h1>
     <h2>
-      git example: git://github.com/lif-zone/lif-basic<br>
-      npm example: npm:lif-basic@1.3.0<br>
+      Examples:<br>
+      <a href=#>npm:lif-basic</a><br>
+      <a href=#>github:lif-zone/lif-basic</a><br>
+      <a href=#>gitlab:lif-zone/lif-basic</a><br>
     </h2>
   `);
   for (let c; c = e[0];)
     body.appendChild(c);
   const input = body.querySelector('input');
   const btn = body.querySelector('button');
+  // an example only fills the input: GO is left to the user
+  for (let a of body.querySelectorAll('h2 a')){
+    a.addEventListener('click', ev=>{
+      ev.preventDefault();
+      input.value = a.textContent;
+      input.focus();
+    });
+  }
   const go = ()=>{
     const val = input.value.trim();
     if (!val)
