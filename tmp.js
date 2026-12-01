@@ -54,7 +54,7 @@ function domain_ending(){
 function input_webapp(){
   let body = document.querySelector('body');
   const e = html_elm_frag(`
-    <h1>Enter LIF site: <input class=site><button class=go>GO</button>
+    <h1>Enter LIF webapp: <input class=webapp><button class=go>GO</button>
       <button class=perm>Get permanent domain name</button></h1>
     <h2>
       Examples:<br>
@@ -65,7 +65,7 @@ function input_webapp(){
   `);
   for (let c; c = e[0];)
     body.appendChild(c);
-  const input = body.querySelector('input.site');
+  const input = body.querySelector('input.webapp');
   const btn = body.querySelector('button.go');
   const h2 = body.querySelector('h2');
   // an example only fills the input: GO is left to the user
@@ -92,14 +92,14 @@ function input_webapp(){
     h2.querySelector('span').textContent = domain_ending();
     const domain = h2.querySelector('input.domain');
     const reg = ()=>{
-      const site = input.value.trim();
+      const webapp = input.value.trim();
       const name = domain.value.trim().toLowerCase();
-      if (!site)
+      if (!webapp)
         return input.focus();
       if (!name)
         return domain.focus();
       window.location = tmp_url('wallet')
-        +qs_enc({get_domain: name+domain_ending(), site});
+        +qs_enc({get_domain: name+domain_ending(), webapp});
     };
     h2.querySelector('button.reg').addEventListener('click', reg);
     domain.addEventListener('keydown', e=>{ if (e.key=='Enter') reg(); });
