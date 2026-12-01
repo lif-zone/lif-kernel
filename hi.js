@@ -85,16 +85,18 @@ async function webapp_resolve(){
   if (sub = lif_domain_parse(location.hostname).sub){
     let name = sub;
     if (v = hosts[name])
-      return {site: v};
+      return {webapp: v};
     let name_prefix = name.split('--')[0];
     if (v = hosts[name_prefix])
-      return {site: v};
+      return {webapp: v};
     v = await lif_kv_get('dns/'+name_prefix);
     if (v?.error)
       return v;
-    // site: a webapp, or the pkg given to boot_app()
-    if (v?.site)
-      return {site: v.site};
+    // webapp: a npm: or git: link, or the pkg given to boot_app()
+    if (v?.webapp)
+      return {webapp: v.webapp};
+    if (v?.site) // fallback backwards compat before 01-Dec-2026
+      return {webapp: v.site};
     return {page: ()=>page_domain_not_found(sub)};
   }
   // root domain: http://localhost https://lifcoin.org
@@ -158,14 +160,14 @@ async function life(){
     window.location = w.redirect;
     return;
   }
-  if (w.site=='*demo_index')
+  if (w.webapp=='*demo_index')
     w.page = ()=>demo_index();
   if (w.page)
     return await w.page();
   let l = load_progress();
   try {
-    return await $lif.boot.boot_app(typeof w.site=='string' ?
-      {lif: {webapp: w.site}} : w.site);
+    return await $lif.boot.boot_app(
+      typeof w.webapp=='string' ? {webapp: w.webapp} : w.webapp);
   } catch(err){
     l.remove();
     load_error(err, {title: 'Error loading', retry: do_load_retry,
