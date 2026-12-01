@@ -1815,7 +1815,7 @@ async function do_app_pkg(boot_pkg){
 let refrash_clear_cache = false;
 async function _do_app_pkg(boot_pkg){
   boot_pkg = json_cp(boot_pkg);
-  let lif = boot_pkg.lif ||= {};
+  boot_pkg.lif ||= {}; // is this really needed?
   let lmod_root = 'local/.lif.boot/';
   let log = {lfile: lmod_root};
   // remove previous app setup
@@ -1844,7 +1844,7 @@ async function _do_app_pkg(boot_pkg){
     return lpm_pkg;
   });
   // load webapp
-  let webapp = lif.webapp;
+  let webapp = boot_pkg.lif?.webapp || boot_pkg.webapp;
   if (!webapp){
     app_init_wait.return();
     return {ok: true};
