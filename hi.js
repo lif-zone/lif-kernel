@@ -167,7 +167,7 @@ async function life(){
   let l = load_progress();
   try {
     return await $lif.boot.boot_app(
-      typeof w.webapp=='string' ? {webapp: w.webapp} : w.webapp);
+      typeof w.webapp=='string' ? {lif: {webapp: w.webapp}} : w.webapp);
   } catch(err){
     l.remove();
     load_error(err, {title: 'Error loading', retry: do_load_retry,
