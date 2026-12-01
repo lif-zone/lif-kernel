@@ -689,6 +689,7 @@ function test_util(){
   t('abc def %2B.%0A', 'abc def +.\n');
   t('a%40%3A/.', 'a@:/.');
   t = (v, q)=>assert_eq(v, qs_enc(q));
+  t('', {});
   t('?a=1&b&c', {a: 1, b: '', c:''});
   t('?abc+def+%0A=x', {'abc def \n': 'x'});
   t('?abc+def+%0A', {'abc def \n': ''});
