@@ -711,8 +711,7 @@ export function pkg_exports_lookup(pkg, file){
     if (file=='.'){
       v = check_val(pkg.browser) ||
         check_val(pkg.module) ||
-        check_val(pkg.main) ||
-        check_val('./index.js');
+        check_val(pkg.main);
     } else
       v = parse_section(pkg.browser);
     return v;
@@ -1399,7 +1398,6 @@ function test_lpm(){
   t('npm:mod/abc', 'npm:mod/abc');
   t('github:user/repo/abc', 'github:user/repo/abc');
   t = (pkg, file, v)=>assert_obj(v, pkg_exports_lookup(pkg, file));
-  t({}, '.', './index.js');
   t({exports: {'.': './exp'}}, '.', './exp');
   t({exports: {'.': './exp'}}, './', './exp');
   t({exports: {'.': './exp'}}, './exp');
