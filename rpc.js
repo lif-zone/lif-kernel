@@ -27,7 +27,6 @@ export class rpc_base extends EventEmitter {
     if (opt.D)
       this.D = 1;
     this.pre = opt.pre||'rpc';
-    this.D && clog(this.pre+'>>connect');
     if (opt.is_json)
       this.is_json = opt.is_json;
     if (opt.is_connect!=undefined)
@@ -350,6 +349,7 @@ export class rpc_sock extends rpc_base {
   async connect(rpc, method, params){
     assert(!this.rpc, 'sock already connected/accepted');
     this.is_connect = true;
+    this.D && clog(this.pre+'>>connect');
     this.rpc = rpc;
     if (this.rpc.state=='close'){
       this.destroy();
@@ -363,6 +363,7 @@ export class rpc_sock extends rpc_base {
   accept({rpc, msg}){
     assert(!this.rpc, 'sock already connected/accepted');
     this.is_connect = false;
+    this.D && clog(this.pre+'<<accept');
     this.rpc = rpc;
     this._id = [msg.id[0]];
     this.set_events();
