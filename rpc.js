@@ -3,7 +3,7 @@ let rpc_version = '2026.8.30';
 export const version = rpc_version;
 const is_worker = !globalThis.window;
 export const is_node = globalThis.process?.versions?.node!==undefined;
-let D = 0; // Debug
+let D = globalThis.localStorage?.getItem('lif_rpc_D'); // Debug
 
 const {eslow, ewait, assert, CE, CEL, OE, str} = await import('./util.js');
 const EventEmitter = (await import(is_node ? 'events' : './compat/events.js')).default;
@@ -88,7 +88,7 @@ export class rpc_base extends EventEmitter {
     } finally {
       slow.end();
     }
-    0 && this.D && clog(
+    D && this.D && clog(
       this.pre+id+'>< '+(res.error ? 'error ' : '')+method, res);
     return res;
   }
