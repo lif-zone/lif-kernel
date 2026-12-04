@@ -1422,6 +1422,178 @@ async function fetch_pass(request, type){
   }
 }
 
+async function webapp_load({log, webapp}){
+  let lmod_webapp = T_npm_to_lfile(webapp);
+  let _lpm_app = lpm_app = T_lfile_lmod(lmod_webapp);
+  let _lpm_pkg_app;
+  let slow = eslow('app_pg lpm_get');
+  try {
+    _lpm_pkg_app = await lpm_pkg_resolve_follow({log, imp: _lpm_app});
+  } catch(err){
+    cerror('webapp_load  '+webapp, err);
+    return {err};
+  } finally {
+    slow.end();
+  }
+  if (_lpm_pkg_app.not_exist){
+    cerror('webapp_load not found: '+webapp);
+    return {err: 'app not found: '+_lpm_app};
+  }
+  lpm_pkg_app = _lpm_pkg_app;
+  let pkg = lpm_pkg_app.pkg;
+  let webapp_f = lfile_parse(lmod_webapp).path.slice(1);
+  if (!webapp_f)
+    webapp_f = pkg.lif?.webapp||pkg.webapp;
+  if (!webapp_f)
+    return {ok: true};
+  let v;
+  while (v=str.starts(webapp_f, './'))
+    webapp_f = v.rest;
+  let res = {ok: true, webapp: T_lfile_to_npm(_lpm_app+'/'+webapp_f)};
+  clog('webapp_load complete: '+res.webapp);
+  return res;
+}
+
+// builtin nodejs APIs in browser: browserify:
+// versions of npm shims
+// https://github.com/browserify/browserify/blob/master/package.json
+// mappong nodejs npm->browser npm shim
+// app_pkg persistence: the browser stops an idle service worker and starts
+// it again on the next request, which loses lpm_pkg_app/lpm_pkg_root. The
+// last app_pkg is kept in indexedDB, and restored on service worker start.
+// A loader app_pkg (lif.temp, eg. lif-kernel/hi.js) is not kept: its not the
+// final application. db_delete() (cache clear) removes it, for a fresh start.
+let app_db;
+async function app_db_open(){
+  if (app_db)
+    return app_db;
+  app_db = await idb_api.openDB('lif-kernel-app', 1, {
+    upgrade(db){
+      db_upgrade(db, 'app_pkg', {});
+    }
+  });
+  return app_db;
+}
+
+function app_db_close(){
+  app_db?.close();
+  app_db = undefined;
+}
+
+async function app_pkg_save(boot_pkg){
+  if (boot_pkg.lif?.temp)
+    return;
+  try {
+    let db = await app_db_open();
+    await db.put('app_pkg', boot_pkg, 'boot_pkg');
+  } catch(err){
+    cerror('failed saving app_pkg', err);
+  }
+}
+
+async function app_pkg_load(){
+  try {
+    let db = await app_db_open();
+    return await db.get('app_pkg', 'boot_pkg');
+  } catch(err){
+    cerror('failed loading app_pkg', err);
+  }
+}
+
+// the pkgs that an import is resolved by are layers, each the parent of the
+// next:
+// - the built-in pkg (local/.lif.kernel/): of the kernel itself, there from
+//   its start to its end. Its override of lif-kernel is where the files of
+//   the kernel are, and where /.lif/npm/lif-kernel/ leads to.
+// - the root pkg (local/.lif.boot/): what the page gave by boot_app().
+// - the app: the package.json of the webapp, and the pkgs it depends on.
+// What a pkg does not say is left to its parents (lpm_import_lookup()): a
+// root pkg with its own lif-kernel is used, one without leaves it as it is.
+let lmod_builtin = 'local/.lif.kernel/';
+let lpm_pkg_builtin;
+// lpm_pkg_t was emptied (an app is set): the built-in pkg is put back
+function builtin_pkg_set(){
+  if (!lpm_pkg_builtin){
+    // shorten http/localhost:3000/.lif.lif-kernel -> local/.lif.lif-kernel/,
+    // so its nicer visually in devtools
+    let u = T_url_parse(lif_kernel_base);
+    let base = u.origin==location.origin ? u.path : lif_kernel_base;
+    // as an entry of ecache()
+    let t = lpm_pkg_builtin = {id: lmod_builtin, tm: Date.now(),
+      wait: ewait(), wait_complete: true, lmod: lmod_builtin,
+      pkg: {lif: {overrides: {'lif-kernel': 'local:'+base+'//'}}}};
+    t.wait.return(t);
+  }
+  lpm_pkg_builtin.child = [];
+  lpm_pkg_t[lmod_builtin] = lpm_pkg_builtin;
+}
+
+// https://github.com/browserify/browserify/blob/master/lib/builtins.js
+let refrash_clear_cache = false;
+async function _do_app_pkg(boot_pkg){
+  boot_pkg = json_cp(boot_pkg);
+  boot_pkg.lif ||= {}; // is this really needed?
+  let lmod_root = 'local/.lif.boot/';
+  let log = {lfile: lmod_root};
+  // remove previous app setup
+  lpm_app = undefined;
+  lpm_pkg_app = undefined;
+  lpm_app_date = Date.now();
+  lpm_pkg_root = undefined;
+  lpm_pkg_t = {};
+  builtin_pkg_set();
+  patches_t = {};
+  if (refrash_clear_cache){
+    lpm_pkg_ver_t = {};
+    lpm_file_t = {};
+  }
+  // init root pkg: a layer above the built-in pkg
+  lpm_pkg_root = await ecache({table: lpm_pkg_t, id: lmod_root},
+    async function run(lpm_pkg)
+  {
+    lpm_pkg.lmod = lmod_root;
+    lpm_pkg.pkg = boot_pkg;
+    lpm_pkg.patches = pkg_patches_lmod(boot_pkg, lmod_root);
+    patches_add(lpm_pkg.patches);
+    lpm_pkg.child = [];
+    lpm_pkg.parent = lpm_pkg_builtin;
+    lpm_pkg_builtin.child.push(lpm_pkg);
+    return lpm_pkg;
+  });
+  // load webapp
+  let webapp = boot_pkg.lif?.webapp || boot_pkg.webapp;
+  if (!webapp){
+    app_init_wait.return();
+    return {ok: true};
+  }
+  let res = await webapp_load({log, webapp});
+  app_init_wait.return();
+  return res;
+}
+
+let app_restore_wait;
+async function app_restore(){
+  let boot_pkg = await app_pkg_load();
+  if (!boot_pkg)
+    return;
+  clog('restore app_pkg on sw start');
+  try {
+    await _do_app_pkg(boot_pkg);
+  } catch(err){
+    cerror('failed restore app_pkg', err);
+  }
+}
+
+async function do_app_pkg(boot_pkg){
+  await app_restore_wait;
+  await app_pkg_save(boot_pkg);
+  return await _do_app_pkg(boot_pkg);
+}
+
+function do_kernel_stats(){
+  return g_stats;
+}
+
 async function lif_kernel_cache_clear(){
   await db_delete();
   return {ok: true, msg: 'cache cleared'};
@@ -1722,178 +1894,6 @@ function test_kernel(){
   t('a/file.abcxyz', ['.xjs'], ['.xjs']);
 }
 test_kernel();
-
-async function webapp_load({log, webapp}){
-  let lmod_webapp = T_npm_to_lfile(webapp);
-  let _lpm_app = lpm_app = T_lfile_lmod(lmod_webapp);
-  let _lpm_pkg_app;
-  let slow = eslow('app_pg lpm_get');
-  try {
-    _lpm_pkg_app = await lpm_pkg_resolve_follow({log, imp: _lpm_app});
-  } catch(err){
-    cerror('webapp_load  '+webapp, err);
-    return {err};
-  } finally {
-    slow.end();
-  }
-  if (_lpm_pkg_app.not_exist){
-    cerror('webapp_load not found: '+webapp);
-    return {err: 'app not found: '+_lpm_app};
-  }
-  lpm_pkg_app = _lpm_pkg_app;
-  let pkg = lpm_pkg_app.pkg;
-  let webapp_f = lfile_parse(lmod_webapp).path.slice(1);
-  if (!webapp_f)
-    webapp_f = pkg.lif?.webapp||pkg.webapp;
-  if (!webapp_f)
-    return {ok: true};
-  let v;
-  while (v=str.starts(webapp_f, './'))
-    webapp_f = v.rest;
-  let res = {ok: true, webapp: T_lfile_to_npm(_lpm_app+'/'+webapp_f)};
-  clog('webapp_load complete: '+res.webapp);
-  return res;
-}
-
-// builtin nodejs APIs in browser: browserify:
-// versions of npm shims
-// https://github.com/browserify/browserify/blob/master/package.json
-// mappong nodejs npm->browser npm shim
-// app_pkg persistence: the browser stops an idle service worker and starts
-// it again on the next request, which loses lpm_pkg_app/lpm_pkg_root. The
-// last app_pkg is kept in indexedDB, and restored on service worker start.
-// A loader app_pkg (lif.temp, eg. lif-kernel/hi.js) is not kept: its not the
-// final application. db_delete() (cache clear) removes it, for a fresh start.
-let app_db;
-let app_restore_wait;
-async function app_db_open(){
-  if (app_db)
-    return app_db;
-  app_db = await idb_api.openDB('lif-kernel-app', 1, {
-    upgrade(db){
-      db_upgrade(db, 'app_pkg', {});
-    }
-  });
-  return app_db;
-}
-
-function app_db_close(){
-  app_db?.close();
-  app_db = undefined;
-}
-
-async function app_pkg_save(boot_pkg){
-  if (boot_pkg.lif?.temp)
-    return;
-  try {
-    let db = await app_db_open();
-    await db.put('app_pkg', boot_pkg, 'boot_pkg');
-  } catch(err){
-    cerror('failed saving app_pkg', err);
-  }
-}
-
-async function app_pkg_load(){
-  try {
-    let db = await app_db_open();
-    return await db.get('app_pkg', 'boot_pkg');
-  } catch(err){
-    cerror('failed loading app_pkg', err);
-  }
-}
-
-// the pkgs that an import is resolved by are layers, each the parent of the
-// next:
-// - the built-in pkg (local/.lif.kernel/): of the kernel itself, there from
-//   its start to its end. Its override of lif-kernel is where the files of
-//   the kernel are, and where /.lif/npm/lif-kernel/ leads to.
-// - the root pkg (local/.lif.boot/): what the page gave by boot_app().
-// - the app: the package.json of the webapp, and the pkgs it depends on.
-// What a pkg does not say is left to its parents (lpm_import_lookup()): a
-// root pkg with its own lif-kernel is used, one without leaves it as it is.
-let lmod_builtin = 'local/.lif.kernel/';
-let lpm_pkg_builtin;
-// lpm_pkg_t was emptied (an app is set): the built-in pkg is put back
-function builtin_pkg_set(){
-  if (!lpm_pkg_builtin){
-    // shorten http/localhost:3000/.lif.lif-kernel -> local/.lif.lif-kernel/,
-    // so its nicer visually in devtools
-    let u = T_url_parse(lif_kernel_base);
-    let base = u.origin==location.origin ? u.path : lif_kernel_base;
-    // as an entry of ecache()
-    let t = lpm_pkg_builtin = {id: lmod_builtin, tm: Date.now(),
-      wait: ewait(), wait_complete: true, lmod: lmod_builtin,
-      pkg: {lif: {overrides: {'lif-kernel': 'local:'+base+'//'}}}};
-    t.wait.return(t);
-  }
-  lpm_pkg_builtin.child = [];
-  lpm_pkg_t[lmod_builtin] = lpm_pkg_builtin;
-}
-
-async function app_restore(){
-  let boot_pkg = await app_pkg_load();
-  if (!boot_pkg)
-    return;
-  clog('restore app_pkg on sw start');
-  try {
-    await _do_app_pkg(boot_pkg);
-  } catch(err){
-    cerror('failed restore app_pkg', err);
-  }
-}
-
-async function do_app_pkg(boot_pkg){
-  await app_restore_wait;
-  await app_pkg_save(boot_pkg);
-  return await _do_app_pkg(boot_pkg);
-}
-
-// https://github.com/browserify/browserify/blob/master/lib/builtins.js
-let refrash_clear_cache = false;
-async function _do_app_pkg(boot_pkg){
-  boot_pkg = json_cp(boot_pkg);
-  boot_pkg.lif ||= {}; // is this really needed?
-  let lmod_root = 'local/.lif.boot/';
-  let log = {lfile: lmod_root};
-  // remove previous app setup
-  lpm_app = undefined;
-  lpm_pkg_app = undefined;
-  lpm_app_date = Date.now();
-  lpm_pkg_root = undefined;
-  lpm_pkg_t = {};
-  builtin_pkg_set();
-  patches_t = {};
-  if (refrash_clear_cache){
-    lpm_pkg_ver_t = {};
-    lpm_file_t = {};
-  }
-  // init root pkg: a layer above the built-in pkg
-  lpm_pkg_root = await ecache({table: lpm_pkg_t, id: lmod_root},
-    async function run(lpm_pkg)
-  {
-    lpm_pkg.lmod = lmod_root;
-    lpm_pkg.pkg = boot_pkg;
-    lpm_pkg.patches = pkg_patches_lmod(boot_pkg, lmod_root);
-    patches_add(lpm_pkg.patches);
-    lpm_pkg.child = [];
-    lpm_pkg.parent = lpm_pkg_builtin;
-    lpm_pkg_builtin.child.push(lpm_pkg);
-    return lpm_pkg;
-  });
-  // load webapp
-  let webapp = boot_pkg.lif?.webapp || boot_pkg.webapp;
-  if (!webapp){
-    app_init_wait.return();
-    return {ok: true};
-  }
-  let res = await webapp_load({log, webapp});
-  app_init_wait.return();
-  return res;
-}
-
-function do_kernel_stats(){
-  return g_stats;
-}
 
 async function fetch_fn(url, opt){
   let event = {request: new Request(url, opt)};
