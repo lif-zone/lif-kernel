@@ -157,6 +157,8 @@ function npm_imp_q(opt){
 }
 
 function npm_imp_uri_qs(uri_self, imp, opt){
+  if (str.starts(imp, 'blob:', 'data:'))
+    return imp;
   let {url: _imp, qs} = qs_split(imp);
   let uri = npm_imp_uri(uri_self, _imp);
   let q = Object.fromEntries((new URLSearchParams(qs)).entries());
@@ -1105,6 +1107,12 @@ function test(){
     '/.lif/local/mod//a/file.js?imp');
   t(null, 'lif-kernel/hi.js', {type: 'module'},
     '/.lif/npm/lif-kernel/hi.js?imp');
+  t('/.lif/npm/mod@1.2.3/x', 'blob:http://x.y/z', {worker: 1, type: 'module'},
+    'blob:http://x.y/z');
+  t('/.lif/npm/mod@1.2.3/x', 'data:text/javascript,1', {worker: 1},
+    'data:text/javascript,1');
+  t('/.lif/npm/mod@1.2.3/x', 'data:text/javascript,a?b:c', {},
+    'data:text/javascript,a?b:c');
   t = (url, v)=>assert_eq(v, npm_to_uri(url));
   t('mod/file.js', '/.lif/npm/mod/file.js');
   t('mod@4.5.6/file.js', '/.lif/npm/mod@4.5.6/file.js');

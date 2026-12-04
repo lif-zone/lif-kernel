@@ -1646,3 +1646,25 @@ loads npm:lif-basic and shows its page, on the clean url. Not checked:
 changing the webapp, an invalid webapp, a browser that blocks third-party
 storage.
 ---
+USER:
+can you add me a unit-test for npm_imp_uri_qs that breaks? (i.e. a correct unit-test that fails with current code, for this case of data:/blob:?)
+
+CLAUDE:
+boot.js test(): four tests of npm_imp_uri_qs() for blob: and data: urls
+(with {worker: 1}, with {worker: 1, type: 'module'}, and a data: url with a
+'?' in it and no options): they must come back unchanged.
+They fail with the current code, as asked: the first one stops test() with
+"assert FAIL: exp blob:http://x.y/z got blob:http://x.y/z?worker" (seen in
+the browser console). The other three did not run, since the first throws.
+npm_imp_uri_qs() itself is not changed.
+---
+USER:
+yes, fix it
+
+CLAUDE:
+boot.js npm_imp_uri_qs(): a blob: or data: url is returned as is, before the
+query string is split off and the worker/imp query is added. This was why a
+worker started from a blob url (canvas-confetti in lif-basic) never ran.
+Checked in a browser on port 1842: boot.js loads with no assert failure (the
+four new tests pass), and moving the mouse over lif-basic shows confetti.
+---
