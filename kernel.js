@@ -941,36 +941,6 @@ async function lpm_pkg_resolve({log, imp, lmod_self}){
   return lpm_pkg;
 }
 
-async function lpm_import_get({log, imp, lmod_self}){
-  D && clog('lpm_import_get', imp, lmod_self);
-  let lpm_pkg = await lpm_pkg_resolve_follow({log, imp: lmod_self});
-  if (lpm_pkg.not_exist)
-    return lpm_pkg;
-  if (lpm_pkg.redirect)
-    throw Error('lpm_import_get redirect: '+lmod_self+' -> '+lpm_pkg.redirect);
-  let v;
-  if (lpm_pkg.pkg.name && (v=path_starts(imp, lpm_pkg.pkg.name)))
-    return {redirect: lmod_self+v.rest};
-  let lfile = T_npm_to_lfile(imp);
-  let _imp = lpm_import_lookup({lpm_pkg, lfile});
-  if (!_imp)
-    _imp = lfile;
-  let ver = await lpm_ver_resolve({log, lfile: _imp});
-  if (ver){
-    if (ver.not_exist){
-      cerror('import('+lpm_pkg.lmod+') missing: '+imp);
-      return {not_exist: 'missing import'};
-    }
-    D && clog('lpm_import_get '+imp+' -> '+ver.redirect);
-    _imp = ver.redirect;
-  }
-  // lpm_pkg_resolve() needed for connecting lmod_self<->imp in module list
-  let res = await lpm_pkg_resolve({log, imp: T_lfile_lmod(_imp), lmod_self});
-  if (res.not_found)
-    return res;
-  return {redirect: _imp};
-}
-
 async function lpm_file_resolve({log, imp, alt}){
   D && clog('lpm_file_resolve', imp);
   let path = T_lfile_parse(imp).path;
@@ -1025,6 +995,36 @@ async function lpm_file_resolve_follow({log, imp, alt}){
     return f;
   }
   return {not_exist: true, err: 'max redirects'};
+}
+
+async function lpm_import_get({log, imp, lmod_self}){
+  D && clog('lpm_import_get', imp, lmod_self);
+  let lpm_pkg = await lpm_pkg_resolve_follow({log, imp: lmod_self});
+  if (lpm_pkg.not_exist)
+    return lpm_pkg;
+  if (lpm_pkg.redirect)
+    throw Error('lpm_import_get redirect: '+lmod_self+' -> '+lpm_pkg.redirect);
+  let v;
+  if (lpm_pkg.pkg.name && (v=path_starts(imp, lpm_pkg.pkg.name)))
+    return {redirect: lmod_self+v.rest};
+  let lfile = T_npm_to_lfile(imp);
+  let _imp = lpm_import_lookup({lpm_pkg, lfile});
+  if (!_imp)
+    _imp = lfile;
+  let ver = await lpm_ver_resolve({log, lfile: _imp});
+  if (ver){
+    if (ver.not_exist){
+      cerror('import('+lpm_pkg.lmod+') missing: '+imp);
+      return {not_exist: 'missing import'};
+    }
+    D && clog('lpm_import_get '+imp+' -> '+ver.redirect);
+    _imp = ver.redirect;
+  }
+  // lpm_pkg_resolve() needed for connecting lmod_self<->imp in module list
+  let res = await lpm_pkg_resolve({log, imp: T_lfile_lmod(_imp), lmod_self});
+  if (res.not_found)
+    return res;
+  return {redirect: _imp};
 }
 
 let coi_set_headers = h=>{
