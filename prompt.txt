@@ -1830,3 +1830,12 @@ kernel.js _db_open(): version 2, and the upgrade creates all the tables
 empty (del_create), with reg_ver and reg_filelist in the list. The
 per-version branches and the delete of lpm_ver are removed.
 ---
+USER:
+I meant cache_ver. Change it to 34, and leave the DB on internal version 1.
+Leave the 'versionchange' and 'blocked' code: it will just not be used yet.
+
+CLAUDE:
+kernel.js: cache_ver = 34 (a new storage: lif-bucket-v34, lif-kernel-v34).
+openDB is back on version 1. The close on 'versionchange' and the 'blocked'
+warning stay.
+---

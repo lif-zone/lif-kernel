@@ -71,7 +71,7 @@ let idb_api = {
   },
 };
 
-let cache_ver = 33;
+let cache_ver = 34;
 let storage_bucket;
 // set by db_delete() (cache clear): the storage is being deleted and opened
 // again. storage users wait for it
@@ -113,7 +113,7 @@ function db_open(){ // use storageBuckets
 
 async function _db_open(){
   let slow = eslow({force: true, ms: 1000, msg: 'openDB lif-kernel'});
-  let db = await idb_api.openDB('lif-kernel-v'+cache_ver, 2, {
+  let db = await idb_api.openDB('lif-kernel-v'+cache_ver, 1, {
     upgrade(db, old_ver, new_ver){
       let opt = {del_create: true};
       console.log('upgrade cache db '+old_ver+' -> '+new_ver);
