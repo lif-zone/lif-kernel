@@ -150,6 +150,11 @@ let reg_cdn = {
         url: u=>`https://cdn.statically.io/npm/${u.name}${u.ver}${u.submod_path}`,
         must_exist: true,
       },
+      {
+        name: 'esm.sh',
+        // https://raw.esm.sh/react@18.3.1/package.json
+        url: u=>`https://raw.esm.sh/${u.name}${u.ver}${u.submod_path}`,
+      },
     ],
     src_ver: [
       {
