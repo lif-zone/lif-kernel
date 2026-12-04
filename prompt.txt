@@ -1714,3 +1714,21 @@ Checked in a browser on port 1842, after a restart of the service worker:
 F5 on npm:lif-basic sends one version request (lif-basic), none of its
 dependencies. The git and local cases were not repeated.
 ---
+USER:
+Implement lpm_app_date as the publishing date of the webapp ("give me the
+webapp as it was on the date of publication"). Default off, by a global
+let webapp_dep_at_publish = 0; boot_pkg.dep_at_publish enables it. npm
+dependencies first, git branch dependencies later.
+
+CLAUDE:
+kernel.js: webapp_dep_at_publish (default 0), overridden by
+boot_pkg.lif.dep_at_publish or boot_pkg.dep_at_publish in _do_app_pkg().
+lpm_app_date is undefined (no limit) at page load, and when the flag is on
+webapp_load() sets it by the new webapp_date(): npm - the time of the
+resolved version in the version table; git - the date of the commit
+(git_ver_resolve() keeps it in git_date_t, git_ver_date() requests it for an
+exact commit id). ver_opt(): an npm version table older than lpm_app_date is
+fetched again. Removed the XXX comment in cache_refresh().
+reg.js: get_date of the ref sources of github and gitlab.
+Git branch dependencies are not locked (XXX).
+---

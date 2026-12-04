@@ -253,6 +253,7 @@ let reg_cdn = {
           ref: true,
           url: u=>`https://api.github.com/repos/${u.name}/commits/${u.ref}`,
           get_data: data=>data.sha,
+          get_date: data=>data.commit.committer.date,
           // its answer for a ref that does not exist
           not_exist_status: 422,
         },
@@ -337,6 +338,7 @@ let reg_cdn = {
         ref: true,
         url: u=>`https://gitlab.com/api/v4/projects/${encodeURIComponent(u.name)}/repository/commits/${u.ref}`,
         get_data: data=>data.id,
+        get_date: data=>data.committed_date,
       }],
       src_files: [{
         name: 'gitlab.com',

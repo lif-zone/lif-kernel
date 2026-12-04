@@ -234,8 +234,6 @@ function cache_refresh(hard){
     return;
   cache_opt.refresh_tm = now;
   cache_opt.no_cache = true;
-  // XXX should also update lpm_app_date?
-  // lpm_app_date = Date.now();
 }
 
 function lmod_pkg_id(lmod){
@@ -249,7 +247,13 @@ function lmod_pkg_id(lmod){
 function ver_opt(lmod){
   let is_app = lpm_app && str.starts(lpm_app, 'npm/', 'git/') &&
     lmod_pkg_id(lmod)==lmod_pkg_id(lpm_app);
-  return is_app ? cache_opt_app : cache_opt;
+  if (is_app)
+    return cache_opt_app;
+  // a version table of npm that is older than the publish of the webapp may
+  // lack versions the webapp was published with
+  if (lpm_app_date>cache_opt.refresh_tm && lmod.startsWith('npm/'))
+    return {...cache_opt, refresh_tm: lpm_app_date};
+  return cache_opt;
 }
 
 function sha256_hex(v){
@@ -263,7 +267,16 @@ function sha256_hex(v){
 // the lmod of the webapp: set before its resolved (ver_opt())
 let lpm_app;
 let lpm_pkg_app;
-let lpm_app_date = Date.now();
+// dep_at_publish: the dependencies of the webapp are as they were at the
+// date the webapp was published (lpm_app_date). 0: the latest ones.
+// dep_at_publish of the boot pkg sets it for a webapp.
+// XXX only npm dependencies. a branch of a git dependency: its latest
+let webapp_dep_at_publish = 0;
+// the date the webapp was published: an npm dependency resolves to a version
+// that existed then. undefined: no limit
+let lpm_app_date;
+// git commit (reg/host/name@commit id) -> the date of the commit
+let git_date_t = {};
 let app_init_wait = ewait();
 let lpm_pkg_root;
 let lpm_pkg_t = {};
@@ -541,20 +554,59 @@ async function git_ver_resolve({log, lmod}){
   if (!reg.blob)
     throw 'failed git ver fetch '+ver_file+': '+reg.err;
   let body = await reg.blob.text();
-  let sha;
+  let sha, date;
   try {
-    sha = reg.src_ver.get_data(JSON.parse(body));
+    let data = JSON.parse(body);
+    sha = reg.src_ver.get_data(data);
+    date = +new Date(reg.src_ver.get_date?.(data));
   } catch(err){
     throw Error('git '+reg.url+' invalid answer: '+err);
   }
   if (sha?.length!=40 && sha?.length!=64)
     throw Error('git '+reg.url+' sha invalid: '+sha);
   u.ver = '@'+sha;
+  if (date)
+    git_date_t[u.reg+'/'+u.host+'/'+u.name+u.ver] = date;
   // a stale answer (the source failed) is not kept
   if (is_c && !reg.stale && str.is(u.ver_type, 'final_commitish', 'final'))
     cache_set('lpm_ver', {lmod, ver: u.ver});
   return T_lmod_str(u);
 }); }
+
+// the date of a commit of git. lmod: with its commit id
+async function git_ver_date({log, lmod}){
+  let u = T_lmod_parse(lmod);
+  let id = u.reg+'/'+u.host+'/'+u.name+u.ver;
+  if (git_date_t[id])
+    return git_date_t[id];
+  let reg = await reg_get({log, lfile: id+'/--ver', opt: cache_opt});
+  if (!reg.blob)
+    throw Error('failed git date fetch '+id+': '+(reg.err||'not found'));
+  let date;
+  try {
+    date = +new Date(reg.src_ver.get_date(JSON.parse(await reg.blob.text())));
+  } catch(err){
+    throw Error('git '+reg.url+' invalid answer: '+err);
+  }
+  if (!date)
+    throw Error('git '+reg.url+' no date of the commit');
+  return git_date_t[id] = date;
+}
+
+// the date the webapp was published: of its version of npm, of its commit
+// of git. lmod: of the resolved webapp. a local webapp has none
+async function webapp_date({log, lmod}){
+  let u = T_lmod_parse(lmod);
+  if (u.reg=='git')
+    return await git_ver_date({log, lmod});
+  if (u.reg!='npm')
+    return;
+  let pv = await npm_ver_get({log, lmod: u.reg+'/'+u.name});
+  let date = +new Date(pv.pkg_ver?.time?.[u.ver.slice(1)]);
+  if (!date)
+    throw Error('no publish date of '+lmod);
+  return date;
+}
 
 async function lpm_ver_resolve({log, lfile}){
   let u = T_lfile_parse(lfile);
@@ -1393,7 +1445,7 @@ async function fetch_pass(request, type){
   }
 }
 
-async function webapp_load({log, webapp}){
+async function webapp_load({log, webapp, dep_at_publish}){
   let lmod_webapp = T_npm_to_lfile(webapp);
   let _lpm_app = lpm_app = T_lfile_lmod(lmod_webapp);
   let _lpm_pkg_app;
@@ -1409,6 +1461,14 @@ async function webapp_load({log, webapp}){
   if (_lpm_pkg_app.not_exist){
     cerror('webapp_load not found: '+webapp);
     return {err: 'app not found: '+_lpm_app};
+  }
+  if (dep_at_publish){
+    try {
+      lpm_app_date = await webapp_date({log, lmod: _lpm_pkg_app.lmod});
+    } catch(err){
+      cerror('webapp_load date '+webapp, err);
+      return {err};
+    }
   }
   lpm_pkg_app = _lpm_pkg_app;
   let pkg = lpm_pkg_app.pkg;
@@ -1509,7 +1569,7 @@ async function _do_app_pkg(boot_pkg){
   // remove previous app setup
   lpm_app = undefined;
   lpm_pkg_app = undefined;
-  lpm_app_date = Date.now();
+  lpm_app_date = undefined;
   lpm_pkg_root = undefined;
   lpm_pkg_t = {};
   builtin_pkg_set();
@@ -1537,7 +1597,9 @@ async function _do_app_pkg(boot_pkg){
     app_init_wait.return();
     return {ok: true};
   }
-  let res = await webapp_load({log, webapp});
+  let dep_at_publish = boot_pkg.lif.dep_at_publish ??
+    boot_pkg.dep_at_publish ?? webapp_dep_at_publish;
+  let res = await webapp_load({log, webapp, dep_at_publish});
   app_init_wait.return();
   return res;
 }
