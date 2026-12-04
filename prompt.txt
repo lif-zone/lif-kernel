@@ -1794,3 +1794,11 @@ ping_tm). reg_ver_t is no longer exported.
 hi.js: Retry (do_load_retry()) calls /.lif/kernel/memory_clear before the
 reload; kernel_admin() and load_reload() shared with do_load_retry_clear().
 ---
+USER:
+Rename in the error page of load_progress.js: Retry -> Reload.
+
+CLAUDE:
+load_progress.js: the buttons are "Reload" and "Clear cache and reload" (as
+in index.html); comments updated. hi.js: comments updated. The names in the
+code (opt.retry, do_load_retry()) are unchanged.
+---

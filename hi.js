@@ -148,12 +148,12 @@ async function load_reload(){
   await wait_timeout(2000, sw_unregister());
   window.location.reload(true);
 }
-// Retry: as a restart of the kernel. its memory caches are cleared
+// Reload: as a restart of the kernel. its memory caches are cleared
 async function do_load_retry(){
   await kernel_admin('memory_clear');
   await load_reload();
 }
-// Clear cache and retry: also what the kernel stored is deleted
+// Clear cache and reload: also what the kernel stored is deleted
 async function do_load_retry_clear(){
   await kernel_admin('cache_clear');
   await load_reload();
