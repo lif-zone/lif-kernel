@@ -7,10 +7,10 @@ let D = 0; // Debug
 let in_test = 0;
 
 // Promise with return() and throw()
-export function ewait(ms, arg){
+export function ewait(ms, msg){
   let slow;
   if (ms)
-    slow = eslow(ms, arg);
+    slow = eslow(ms, msg);
   let _return, _throw;
   let promise = new Promise((resolve, reject)=>{
     _return = ret=>{ slow?.end(); resolve(ret); return ret; };
@@ -29,29 +29,29 @@ export function esleep(ms){
 }
 
 // negative ms is forced esleep even if disabled
-export function eslow(ms, arg){
+export function eslow(ms, msg){
   let enable; // = 1 to enable, or = 0 just to trace active tasks, no print
   if (enable==undefined && !ms?.force)
     return {end: ()=>{}};
   if (typeof ms=='object'){
     enable ||= ms.force;
-    arg = ms.arg;
+    msg = ms.msg;
     ms = ms.ms;
   }
   eslow.seq ||= 0;
   let seq = eslow.seq++;
   let done, timeout, at_end;
   if (typeof ms!='number'){
-    arg = ms;
+    msg = ms;
     ms = 1000;
   }
-  if (!Array.isArray(arg))
-    arg = [arg];
+  if (!Array.isArray(msg))
+    msg = [msg];
   let p = (async()=>{
     await esleep(ms);
     timeout = true;
     if (!done)
-      enable && console.warn('slow('+seq+') '+ms, ...arg, p.err);
+      enable && console.warn('slow('+seq+') '+ms, ...msg, p.err);
   })();
   eslow.set.add(p);
   p.now = Date.now();
@@ -62,11 +62,11 @@ export function eslow(ms, arg){
     at_end = Date.now();
     eslow.set.delete(p);
     if (timeout && !done)
-      enable && console.warn('slow completed '+(Date.now()-p.now)+'>'+ms, ...arg);
+      enable && console.warn('slow completed '+(Date.now()-p.now)+'>'+ms, ...msg);
     done = true;
   };
   p.print = ()=>console.log('slow('+seq+') '+(done?'completed ':'')+ms
-    +' passed '+((at_end||Date.now())-p.now), ...arg);
+    +' passed '+((at_end||Date.now())-p.now), ...msg);
   return p;
 }
 

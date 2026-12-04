@@ -109,7 +109,8 @@ function db_open(){ // use storageBuckets
 }
 
 async function _db_open(){
-  return await idb_api.openDB('lif-kernel-v'+cache_ver, 1, {
+  let slow = eslow({force: true, ms: 1000, msg: 'openDB lif-kernel'});
+  let db = await idb_api.openDB('lif-kernel-v'+cache_ver, 1, {
     upgrade(db, old_ver, new_ver){
       let opt = {del_create: true};
       console.log('upgrade cache db '+old_ver+' -> '+new_ver);
@@ -123,6 +124,8 @@ async function _db_open(){
       db_upgrade(db, 'reg_git_sha256', {keyPath: ['git_sha256'], ...opt});
     }
   });
+  slow.end();
+  return db;
 }
 
 // indexedDB does not delete a database that has an open connection: the
@@ -1412,11 +1415,13 @@ let app_db;
 async function app_db_open(){
   if (app_db)
     return app_db;
+  let slow = eslow({force: true, ms: 1000, msg: 'openDB lif-kernel-app'});
   app_db = await idb_api.openDB('lif-kernel-app', 1, {
     upgrade(db){
       db_upgrade(db, 'app_pkg', {});
     }
   });
+  slow.end();
   return app_db;
 }
 
