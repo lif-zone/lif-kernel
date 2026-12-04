@@ -1080,6 +1080,7 @@ function test(){
   t('/.lif/npm/mod@1.2.3/x', 'https://x.y/z', 'https://x.y/z');
   t('/.lif/npm/mod@1.2.3/x', 'blob:abcd', 'blob:abcd');
   t('/.lif/npm/mod@1.2.3/x', 'blob:http://x.y/z', 'blob:http://x.y/z');
+  t('/.lif/npm/mod@1.2.3/x', 'data:abcd', 'data:abcd');
   t('/.lif/npm/mod@1.2.3/x', 'node:util',
     '/.lif/npm/mod@1.2.3/.lif.imp/node:util');
   t(null, 'node:util', '/.lif/npm/node:util');
