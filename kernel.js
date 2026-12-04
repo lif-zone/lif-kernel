@@ -13,7 +13,7 @@ const {ipc_postmessage} = await import('./rpc.js');
 const {lfile_ver_from_base, lfile_to_sw_passthrough, lpm_in_test,
   file_ctype, ctype_get,
   url_uri_type, T_npm_to_lfile, T_lfile_to_npm, lfile_imp_rel,
-  lfile_parse, npm_parse, T_lfile_lmod,
+  lfile_parse, npm_parse, T_lfile_lmod, lmod_str,
   T_lfile_parse, T_lmod_parse, T_lfile_str, T_lmod_str,
   lfile_ver_missing, lfile_ver_final,
   pkg_import_lookup, pkg_exports_lookup, pkg_web_exports_lookup,
@@ -219,11 +219,37 @@ async function cache_set(table, v, k){
 
 reg_db_init({get: cache_get, set: cache_set});
 
+// reload F5: webapp (npm/git version recheck) and local files are reloaded
+// hard reload: webapp and all deps are reloaded (npm/git  version recheck)
+// refresh_tm: what is older than it is asked again.
+// no_cache: from the source, not from the http cache of the browser.
+// cache_opt: of a hard reload, and of the start of the worker
 let cache_opt = {refresh_tm: Date.now()};
-function cache_refresh(){
-  cache_opt.refresh_tm = Date.now();
+let cache_opt_app = {refresh_tm: Date.now(), no_cache: true};
+let cache_opt_local = {refresh_tm: Date.now()};
+function cache_refresh(hard){
+  let now = Date.now();
+  cache_opt_app.refresh_tm = cache_opt_local.refresh_tm = now;
+  if (!hard)
+    return;
+  cache_opt.refresh_tm = now;
+  cache_opt.no_cache = true;
   // XXX should also update lpm_app_date?
   // lpm_app_date = +new Date();
+}
+
+function lmod_pkg_id(lmod){
+  let u = T_lmod_parse(lmod);
+  u.submod = u.ver = '';
+  return lmod_str(u);
+}
+
+// the refresh of the version of an npm/git lmod: of the webapp, or of a
+// dependency
+function ver_opt(lmod){
+  let is_app = lpm_app && str.starts(lpm_app, 'npm/', 'git/') &&
+    lmod_pkg_id(lmod)==lmod_pkg_id(lpm_app);
+  return is_app ? cache_opt_app : cache_opt;
 }
 
 function sha256_hex(v){
@@ -234,6 +260,7 @@ function sha256_hex(v){
   return sha256.digest(v).toHex();
 }
 
+// the lmod of the webapp: set before its resolved (ver_opt())
 let lpm_app;
 let lpm_pkg_app;
 let lpm_app_date = +new Date();
@@ -446,14 +473,15 @@ function assert_lmod(lmod){
 }
 
 async function npm_ver_get({log, lmod}){
-  return await ecache({table: lpm_pkg_ver_t, id: lmod, opt: cache_opt},
+  let opt = ver_opt(lmod);
+  return await ecache({table: lpm_pkg_ver_t, id: lmod, opt},
     async function run(pv)
 {
   D && clog('npm_ver_get '+lmod);
   pv.lmod = lmod;
   pv.log = log;
   let ver_file = pv.lmod+'/--ver';
-  let get = await reg_get({log, lfile: ver_file});
+  let get = await reg_get({log, lfile: ver_file, opt});
   if (get.not_exist)
     return get;
   if (get.err)
@@ -484,7 +512,8 @@ async function npm_ver_resolve({log, lmod}){
 }
 
 async function git_ver_resolve({log, lmod}){
-  return await ecache({table: lpm_pkg_ver_t, id: lmod, opt: cache_opt},
+  let opt = ver_opt(lmod);
+  return await ecache({table: lpm_pkg_ver_t, id: lmod, opt},
     async function run(pv)
 {
   let u = T_lmod_parse(lmod);
@@ -509,7 +538,7 @@ async function git_ver_resolve({log, lmod}){
     assert(0, 'invalid ver_type');
   // the commit of the ref, from reg.js (src_ver of reg_cdn)
   let ver_file = u.reg+'/'+u.host+'/'+u.name+'@'+ref+'/--ver';
-  let reg = await reg_get({log, lfile: ver_file, opt: cache_opt});
+  let reg = await reg_get({log, lfile: ver_file, opt});
   if (reg.not_exist)
     return reg;
   if (!reg.blob)
@@ -558,6 +587,9 @@ async function lpm_file_get({log, lfile, opt={}}){
   let is_c = opt.cache!='pass' && cache_lmod(lfile);
   if (is_c)
     opt = {...opt, ...cache_opt};
+  // a local file has no version: a reload fetches it again
+  else if (opt.cache!='pass' && lfile.startsWith('local/'))
+    opt = {...opt, ...cache_opt_local};
   return await ecache({table: lpm_file_t, id: lfile, opt},
     async function run(lpm_file)
 {
@@ -1444,6 +1476,11 @@ async function lif_kernel_admin(request, path, client_id){
     res = do_kernel_stats();
   else if (path=='/.lif/kernel/cache_clear') // manual clear cache
     res = await lif_kernel_cache_clear();
+  else if (path=='/.lif/kernel/refresh_hard'){
+    // a hard reload: the page is to be reloaded after it
+    cache_refresh(true);
+    res = {ok: true, msg: 'hard refresh set'};
+  }
   else if (path=='/.lif/kernel/modules') // show loaded modules
     res = lif_kernel_modules();
   else
@@ -1688,7 +1725,7 @@ test_kernel();
 
 async function webapp_load({log, webapp}){
   let lmod_webapp = T_npm_to_lfile(webapp);
-  let _lpm_app = T_lfile_lmod(lmod_webapp);
+  let _lpm_app = lpm_app = T_lfile_lmod(lmod_webapp);
   let _lpm_pkg_app;
   let slow = eslow('app_pg lpm_get');
   try {
@@ -1703,7 +1740,6 @@ async function webapp_load({log, webapp}){
     cerror('webapp_load not found: '+webapp);
     return {err: 'app not found: '+_lpm_app};
   }
-  lpm_app = _lpm_app;
   lpm_pkg_app = _lpm_pkg_app;
   let pkg = lpm_pkg_app.pkg;
   let webapp_f = lfile_parse(lmod_webapp).path.slice(1);

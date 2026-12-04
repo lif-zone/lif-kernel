@@ -1668,3 +1668,49 @@ worker started from a blob url (canvas-confetti in lif-basic) never ran.
 Checked in a browser on port 1842: boot.js loads with no assert failure (the
 four new tests pass), and moving the mouse over lif-basic shows confetti.
 ---
+USER:
+fix F5 while the service worker is loaded. Normal reload (F5): only the webapp is refreshed (npm/git: only the version of the webapp is asked again, not of its dependencies), and local files are fetched again, also of dependencies (local is for development). Hard reload: also the dependencies; implement its level now, its trigger later. "Empty cache and hard reload" exists (cache_clear).
+ok, implement it
+
+CLAUDE:
+kernel.js: two refresh levels.
+- cache_refresh(hard): a normal reload sets the refresh time of
+  cache_opt_app (the version of the webapp, asked from the source: no_cache)
+  and of cache_opt_local (local files). A hard one also of cache_opt (the
+  versions of the dependencies), with no_cache.
+- ver_opt(lmod): cache_opt_app for the package of the webapp
+  (lpm_app_pkg_id, set in webapp_load(), by lmod_pkg_id()), else cache_opt.
+  Used by npm_ver_get() (now also passed to its reg_get(), which had no
+  refresh at all) and git_ver_resolve() (which refreshed every git package
+  on F5).
+- lpm_file_get(): a local file gets cache_opt_local: F5 fetches it again.
+- /.lif/kernel/refresh_hard: sets the hard level, for testing, until a hard
+  reload has a trigger. The page is to be reloaded after it.
+Checked in a browser on port 1842, by the requests the service worker sends
+on a normal reload (CDP Page.reload):
+- npm webapp (npm:lif-basic): one version request (registry lif-basic),
+  none of its dependencies. After refresh_hard: also react, react-dom,
+  scheduler. A normal reload after it: lif-basic only again.
+- git webapp (github:lif-zone/lif-wallet): one request (github
+  commits/HEAD), none of the npm dependencies.
+- local webapp (local:/lif-wallet//): its 16 files and the local kernel files
+  are requested again, no version request.
+Not checked: that a changed source is shown after one F5 (an edited local
+file, a new commit, a new npm version); that the version request bypasses
+the http cache (the cache mode is not visible in the request headers); the
+requests of before the change were not measured, they are known from the
+code only.
+---
+USER:
+Why needed lpm_app_pkg_id? cant it be calculated upon demand? ... yes, change it
+
+CLAUDE:
+kernel.js: lpm_app_pkg_id removed. webapp_load() sets lpm_app at its top,
+before the webapp is resolved (it was set after), and ver_opt() computes the
+package of the webapp from lpm_app on demand. When the webapp is not found
+lpm_app now keeps its lmod (it was undefined); its only reader
+(_kernel_fetch()) runs only when lpm_pkg_app is set.
+Checked in a browser on port 1842, after a restart of the service worker:
+F5 on npm:lif-basic sends one version request (lif-basic), none of its
+dependencies. The git and local cases were not repeated.
+---
