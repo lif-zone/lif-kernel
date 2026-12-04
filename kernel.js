@@ -1595,8 +1595,7 @@ async function lif_kernel_admin(request, path, client_id){
     // a hard reload: the page is to be reloaded after it
     cache_refresh(true);
     res = {ok: true, msg: 'hard refresh set'};
-  }
-  else if (path=='/.lif/kernel/modules') // show loaded modules
+  } else if (path=='/.lif/kernel/modules') // show loaded modules
     res = lif_kernel_modules();
   else
     return do_err('lif_kernel_admin path not found '+path);
