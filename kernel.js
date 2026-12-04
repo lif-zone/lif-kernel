@@ -235,7 +235,7 @@ function cache_refresh(hard){
   cache_opt.refresh_tm = now;
   cache_opt.no_cache = true;
   // XXX should also update lpm_app_date?
-  // lpm_app_date = +new Date();
+  // lpm_app_date = Date.now();
 }
 
 function lmod_pkg_id(lmod){
@@ -263,7 +263,7 @@ function sha256_hex(v){
 // the lmod of the webapp: set before its resolved (ver_opt())
 let lpm_app;
 let lpm_pkg_app;
-let lpm_app_date = +new Date();
+let lpm_app_date = Date.now();
 let app_init_wait = ewait();
 let lpm_pkg_root;
 let lpm_pkg_t = {};
