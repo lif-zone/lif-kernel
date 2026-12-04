@@ -28,10 +28,16 @@ export function esleep(ms){
   return p;
 }
 
+// negative ms is forced esleep even if disabled
 export function eslow(ms, arg){
   let enable; // = 1 to enable, or = 0 just to trace active tasks, no print
-  if (enable==undefined)
+  if (enable==undefined && !ms?.force)
     return {end: ()=>{}};
+  if (typeof ms=='object'){
+    enable ||= ms.force;
+    arg = ms.arg;
+    ms = ms.ms;
+  }
   eslow.seq ||= 0;
   let seq = eslow.seq++;
   let done, timeout, at_end;
