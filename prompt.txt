@@ -1732,3 +1732,23 @@ fetched again. Removed the XXX comment in cache_refresh().
 reg.js: get_date of the ref sources of github and gitlab.
 Git branch dependencies are not locked (XXX).
 ---
+USER:
+git_date_t exists since git does not cache the date as npm does. The fix is
+to have git also cache the dates. Change it.
+
+CLAUDE:
+kernel.js: git_ver_resolve() returns its cache entry: lmod (with the commit
+id) and date (of the commit), and saves the date also in the lpm_ver store
+(an entry stored with no date is asked again). git_date_t and git_ver_date()
+removed. webapp_date() reads the date from the entry the webapp was resolved
+by (lpm_app), or from the entry of the commit itself if the webapp was
+redirected. lpm_ver_resolve() takes v.lmod.
+---
+USER:
+The request for the date should be on the resolved webapp (the commit), not
+on the name the webapp was asked by. Change it.
+
+CLAUDE:
+kernel.js webapp_date(): for git, the date is of
+git_ver_resolve({lmod: the resolved webapp}). lpm_app is not used there.
+---

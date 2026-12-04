@@ -275,8 +275,6 @@ let webapp_dep_at_publish = 0;
 // the date the webapp was published: an npm dependency resolves to a version
 // that existed then. undefined: no limit
 let lpm_app_date;
-// git commit (reg/host/name@commit id) -> the date of the commit
-let git_date_t = {};
 let app_init_wait = ewait();
 let lpm_pkg_root;
 let lpm_pkg_t = {};
@@ -521,6 +519,8 @@ async function npm_ver_resolve({log, lmod}){
   return T_lmod_str(u);
 }
 
+// the commit of an lmod of git. returns its cache entry: lmod (with the
+// commit id), date (of the commit)
 async function git_ver_resolve({log, lmod}){
   let opt = ver_opt(lmod);
   return await ecache({table: lpm_pkg_ver_t, id: lmod, opt},
@@ -535,9 +535,12 @@ async function git_ver_resolve({log, lmod}){
     ref = 'HEAD';
   else if (str.is(u.ver_type, 'final_commitish',  'final')){
     ref = _ver;
-    if (is_c && (v=await cache_get('lpm_ver', [lmod]))){
+    // with no date: it was stored before the date was kept. asked again
+    if (is_c && (v=await cache_get('lpm_ver', [lmod])) && v.date){
       u.ver = v.ver;
-      return T_lmod_str(u);
+      pv.lmod = T_lmod_str(u);
+      pv.date = v.date;
+      return pv;
     }
   } else if (u.ver_type=='tag')
     ref = _ver;
@@ -565,44 +568,26 @@ async function git_ver_resolve({log, lmod}){
   if (sha?.length!=40 && sha?.length!=64)
     throw Error('git '+reg.url+' sha invalid: '+sha);
   u.ver = '@'+sha;
-  if (date)
-    git_date_t[u.reg+'/'+u.host+'/'+u.name+u.ver] = date;
+  pv.lmod = T_lmod_str(u);
+  pv.date = date||undefined;
   // a stale answer (the source failed) is not kept
   if (is_c && !reg.stale && str.is(u.ver_type, 'final_commitish', 'final'))
-    cache_set('lpm_ver', {lmod, ver: u.ver});
-  return T_lmod_str(u);
+    cache_set('lpm_ver', {lmod, ver: u.ver, date: pv.date});
+  return pv;
 }); }
-
-// the date of a commit of git. lmod: with its commit id
-async function git_ver_date({log, lmod}){
-  let u = T_lmod_parse(lmod);
-  let id = u.reg+'/'+u.host+'/'+u.name+u.ver;
-  if (git_date_t[id])
-    return git_date_t[id];
-  let reg = await reg_get({log, lfile: id+'/--ver', opt: cache_opt});
-  if (!reg.blob)
-    throw Error('failed git date fetch '+id+': '+(reg.err||'not found'));
-  let date;
-  try {
-    date = +new Date(reg.src_ver.get_date(JSON.parse(await reg.blob.text())));
-  } catch(err){
-    throw Error('git '+reg.url+' invalid answer: '+err);
-  }
-  if (!date)
-    throw Error('git '+reg.url+' no date of the commit');
-  return git_date_t[id] = date;
-}
 
 // the date the webapp was published: of its version of npm, of its commit
 // of git. lmod: of the resolved webapp. a local webapp has none
 async function webapp_date({log, lmod}){
   let u = T_lmod_parse(lmod);
+  let date;
   if (u.reg=='git')
-    return await git_ver_date({log, lmod});
-  if (u.reg!='npm')
+    date = (await git_ver_resolve({log, lmod})).date;
+  else if (u.reg=='npm'){
+    let pv = await npm_ver_get({log, lmod: u.reg+'/'+u.name});
+    date = +new Date(pv.pkg_ver?.time?.[u.ver.slice(1)]);
+  } else
     return;
-  let pv = await npm_ver_get({log, lmod: u.reg+'/'+u.name});
-  let date = +new Date(pv.pkg_ver?.time?.[u.ver.slice(1)]);
   if (!date)
     throw Error('no publish date of '+lmod);
   return date;
@@ -620,6 +605,8 @@ async function lpm_ver_resolve({log, lfile}){
     if (u.ver_type=='final')
       return;
     v = await git_ver_resolve({log, lmod});
+    if (!v.not_exist)
+      v = v.lmod;
   } else
     return;
   if (v.not_exist){
