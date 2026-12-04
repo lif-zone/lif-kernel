@@ -1242,6 +1242,18 @@ async function fetch_lpm_follow({log, imp, qs}){
   return f;
 }
 
+async function meta_require({log, lfile_self, imp, lfiles, sent}){
+  let v = str.starts(imp_uri('/.lif/'+lfile_self, imp), '/.lif/');
+  if (!v)
+    return;
+  try {
+    await meta_lfile({log, lfile: v.rest, lfiles, sent});
+  } catch(err){
+    // not sent: boot.js requests it, and gets the error
+    D && clog('meta '+lfile_self+' require('+imp+'): '+err);
+  }
+}
+
 // ?meta: the lfile of a CJS/AMD require and the lfiles its requires
 // lead to, in one JSON: {lfiles: {lfile: entry}}. entry:
 // {redirect: lfile} | {meta, text} | {not_exist: true} | {err}
@@ -1275,18 +1287,6 @@ async function meta_file({log, lfile, f, e, lfiles, sent}){
       lfiles, sent}));
   }
   await Promise.all(wait);
-}
-
-async function meta_require({log, lfile_self, imp, lfiles, sent}){
-  let v = str.starts(imp_uri('/.lif/'+lfile_self, imp), '/.lif/');
-  if (!v)
-    return;
-  try {
-    await meta_lfile({log, lfile: v.rest, lfiles, sent});
-  } catch(err){
-    // not sent: boot.js requests it, and gets the error
-    D && clog('meta '+lfile_self+' require('+imp+'): '+err);
-  }
 }
 
 async function meta_lfile({log, lfile, lfiles, sent, force}){
