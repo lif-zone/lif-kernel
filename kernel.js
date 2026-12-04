@@ -58,6 +58,9 @@ let idb_api = {
     const {upgrade} = callbacks;
     await storage_wait;
     const request = g_indexedDB.open(name, version);
+    // an upgrade waits until the other connections to the db are closed
+    request.addEventListener('blocked', ()=>
+      cwarn('openDB '+name+' v'+version+': blocked by an open connection'));
     if (upgrade){
       request.addEventListener('upgradeneeded', event=>{
         upgrade(request.result, event.oldVersion, event.newVersion,
@@ -86,7 +89,7 @@ async function storage_bucket_init(){
 }
 await storage_bucket_init();
 
-let db_wait;
+let db_wait, db_cur;
 function db_upgrade(db, table, opt){
   let exist = db.objectStoreNames.contains(table);
   if (opt.del){
@@ -110,22 +113,32 @@ function db_open(){ // use storageBuckets
 
 async function _db_open(){
   let slow = eslow({force: true, ms: 1000, msg: 'openDB lif-kernel'});
-  let db = await idb_api.openDB('lif-kernel-v'+cache_ver, 1, {
+  let db = await idb_api.openDB('lif-kernel-v'+cache_ver, 2, {
     upgrade(db, old_ver, new_ver){
       let opt = {del_create: true};
       console.log('upgrade cache db '+old_ver+' -> '+new_ver);
+      // its a cache: a new version of the db starts with empty tables
       db_upgrade(db, 'js_to_meta', {keyPath: ['h_js'], ...opt});
       db_upgrade(db, 'tsx_to_js', {keyPath: ['h_tsx'], ...opt});
       db_upgrade(db, 'lpm_file', {keyPath: ['lfile'], ...opt});
-      db_upgrade(db, 'lpm_ver', {keyPath: ['lmod'], ...opt});
-      // the hash table of reg.js
+      // the tables of reg.js: the hashes, the versions, the filelists
       db_upgrade(db, 'reg_hash', {keyPath: ['sha256'], ...opt});
       db_upgrade(db, 'reg_git_sha1', {keyPath: ['git_sha1'], ...opt});
       db_upgrade(db, 'reg_git_sha256', {keyPath: ['git_sha256'], ...opt});
+      db_upgrade(db, 'reg_ver', {keyPath: ['lmod'], ...opt});
+      db_upgrade(db, 'reg_filelist', {keyPath: ['lmod'], ...opt});
     }
   });
   slow.end();
-  return db;
+  // another connection asks to upgrade the db (a newer kernel), or to
+  // delete it: it waits until this one is closed
+  db.addEventListener('versionchange', ()=>{
+    cwarn('db lif-kernel versionchange: closing it');
+    db.close();
+    if (db_cur==db)
+      db_wait = db_cur = undefined;
+  });
+  return db_cur = db;
 }
 
 // indexedDB does not delete a database that has an open connection: the

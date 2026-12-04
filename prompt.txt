@@ -1802,3 +1802,31 @@ load_progress.js: the buttons are "Reload" and "Clear cache and reload" (as
 in index.html); comments updated. hi.js: comments updated. The names in the
 code (opt.retry, do_load_retry()) are unchanged.
 ---
+USER:
+File lists into the DB: do option 1 (the DB upgrade: new tables
+reg_filelist and reg_ver, the existing tables kept) and test it.
+
+CLAUDE:
+kernel.js: the db lif-kernel is version 2. The upgrade keeps the tables of
+version 1, deletes lpm_ver, and creates reg_ver and reg_filelist (keyPath
+lmod). openDB logs a warning on 'blocked'. The connection is closed on
+'versionchange' (a newer kernel that upgrades, a delete), so a future
+upgrade does not wait for this worker.
+reg.js: the version rows are in the table reg_ver. The filelist of a package
+is kept in the table reg_filelist: {lmod, src (name of the source), walk,
+dirs}. reg_filelist_get(): memory, then the db, then the source. A full list
+is stored when its complete; a walk source (git) is stored again with every
+directory listed, and goes on only with the source it started with.
+Tested: upgrade 1 -> 2 on a worker restart (stored files kept); a new worker
+arriving while a worker of the old kernel is alive with the db open (no
+block); a new db (0 -> 2) after cache_clear; filelists stored.
+---
+USER:
+No need to upgrade old versions of the db: its all cache. Simplify: just
+update the version of the DB.
+
+CLAUDE:
+kernel.js _db_open(): version 2, and the upgrade creates all the tables
+empty (del_create), with reg_ver and reg_filelist in the list. The
+per-version branches and the delete of lpm_ver are removed.
+---

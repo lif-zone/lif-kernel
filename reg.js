@@ -579,6 +579,16 @@ export async function reg_http_get({log, url, cache, retry}){
   return {blob, ctype};
 }
 let reg_filelist_t = {};
+// The filelist of a package is forever (its of a perm lfile): its kept in
+// the db, the table reg_filelist, a row per package: {lmod, src (the name
+// of its source), walk, dirs}. A walk source: the row is stored again with
+// every directory that is listed
+async function filelist_db_set(t, list){
+  if (!cache_enable)
+    return;
+  await reg_db.set('reg_filelist', {lmod: t.lmod, src: list[t.src].name,
+    walk: !!t.walk, dirs: t.dirs});
+}
 // filelist of a package: {dir: {name: {type: 'file'|'dir', size, sha256,
 // git_sha1}}}. dir: '/', '/cjs/'. The hashes: those the source gives.
 // sha256: of the content of the file, in hex.
@@ -746,7 +756,18 @@ async function reg_filelist_get({log, lfile, opt}){
   // the sources, by their order in src_files: the first that works is
   // used. t.src: its index
   let err = 'no_src';
-  let list = reg_get_cdn(lfile).src_files||[];
+  let list = t.list = reg_get_cdn(lfile).src_files||[];
+  let row = cache_enable && await reg_db.get('reg_filelist', [pkg_lmod]);
+  if (row){
+    let i = list.findIndex(src=>src.name==row.src);
+    // a walk goes on with the source it started with
+    if (!row.walk || list[i]?.url && list[i].walk){
+      t.src = i;
+      t.dirs = row.dirs;
+      t.walk = row.walk ? {} : null;
+      return do_ret();
+    }
+  }
   for (let src of src_collect(list)){
     let i = list.indexOf(src);
     t.src = i;
@@ -764,8 +785,12 @@ async function reg_filelist_get({log, lfile, opt}){
             t.dirs[dir] = {...t.dirs[dir], ...d};
         }});
     }
-    if (!err)
+    if (!err){
+      // a walk source: stored by filelist_dir_get()
+      if (!src.walk)
+        await filelist_db_set(t, list);
       return do_ret();
+    }
     cwarn('reg_filelist '+pkg_lmod+' source '+src.name+': '+err);
   }
   t.dirs = null;
@@ -783,8 +808,10 @@ async function filelist_dir_get({log, opt, t, dir, hash}){
     on_data: data=>Object.assign(d, data)});
   if (err)
     cwarn('reg_filelist dir fetch failed '+t.lmod+dir+': '+err);
-  else
+  else {
     t.dirs[dir] = d;
+    await filelist_db_set(t, t.list);
+  }
   return err;
 }
 
@@ -1104,7 +1131,7 @@ export function reg_memory_clear(){
   reg_cdn_fail_clear(reg_cdn);
 }
 
-// reg_ver: the versions of the packages, kept in the db: the table lpm_ver,
+// reg_ver: the versions of the packages, kept in the db: the table reg_ver,
 // a row per package, by its lmod with no version.
 // What was received of a version is forever: its not asked again.
 // What may change (the table of npm gets new versions, a ref of git moves)
@@ -1122,7 +1149,7 @@ async function reg_ver_run(id, fn){
   let prev = t.wait;
   let wait = t.wait = (async()=>{
     try { await prev; } catch(err){}
-    t.row ||= cache_enable && await reg_db.get('lpm_ver', [id]) ||
+    t.row ||= cache_enable && await reg_db.get('reg_ver', [id]) ||
       {lmod: id};
     return await fn(t.row);
   })();
@@ -1131,7 +1158,7 @@ async function reg_ver_run(id, fn){
 
 async function reg_ver_set(row){
   if (cache_enable)
-    await reg_db.set('lpm_ver', row);
+    await reg_db.set('reg_ver', row);
 }
 
 // the version table of a package of npm (lmod: npm/<name>): its row.
