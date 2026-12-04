@@ -140,14 +140,23 @@ async function wait_timeout(timeout, promise){
   return ret;
 }
 
-async function do_load_retry(){
+async function kernel_admin(cmd){
+  if (!await wait_timeout(2000, fetch('/.lif/kernel/'+cmd)))
+    console.log('failed /.lif/kernel/'+cmd);
+}
+async function load_reload(){
   await wait_timeout(2000, sw_unregister());
   window.location.reload(true);
 }
+// Retry: as a restart of the kernel. its memory caches are cleared
+async function do_load_retry(){
+  await kernel_admin('memory_clear');
+  await load_reload();
+}
+// Clear cache and retry: also what the kernel stored is deleted
 async function do_load_retry_clear(){
-  if (!await wait_timeout(2000, fetch('/.lif/kernel/cache_clear')))
-    console.log('failed /.lif/kernel/cache_clear');
-  await do_load_retry();
+  await kernel_admin('cache_clear');
+  await load_reload();
 }
 // index.html has an empty icon, so that the browser does not request one
 // before the kernel is loaded. An application may replace it with its own.

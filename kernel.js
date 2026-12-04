@@ -20,8 +20,8 @@ const {lfile_ver_from_base, lfile_to_sw_passthrough, lpm_in_test,
   pkg_patches_lmod, patch_replace_line, patches_lfiles, patches_has,
   pkg_transform_type, npm_ver_lookup, patch_json, lfile_is_perm, imp_uri,
 } = await import('./lpm.js');
-const {reg_cache_enable, gh_ver, reg_get, reg_http_get, reg_file_t,
-  reg_db_init, reg_ver_npm, reg_ver_git, reg_ver_t,
+const {reg_cache_enable, gh_ver, reg_get, reg_http_get,
+  reg_db_init, reg_ver_npm, reg_ver_git, reg_memory_clear,
 } = await import('./reg.js');
 const {tr_tsx_to_js, tr_js_to_meta} = await import('./ast.js');
 const {qw} = str;
@@ -137,17 +137,19 @@ async function db_close(){
   } catch(err){}
 }
 
-function ecache_delete(del_all){
+// the memory caches are emptied, as at a start of the worker. The db is not
+// touched. The page is to be reloaded after it
+function memory_clear(){
   function cc(table){
-    for (let [k, v] of OE(table)){
-      if (del_all || str.starts(k, 'local/'))
-        delete table[k];
-    }
+    for (let k in table)
+      delete table[k];
   }
   cc(lpm_pkg_t);
-  cc(reg_ver_t);
   cc(lpm_file_t);
-  cc(reg_file_t);
+  cc(meta_sent_t);
+  reg_memory_clear();
+  cache_opt.refresh_tm = cache_opt_app.refresh_tm =
+    cache_opt_local.refresh_tm = Date.now();
 }
 
 async function caches_delete_all() {
@@ -157,7 +159,7 @@ async function caches_delete_all() {
 }
 
 function db_delete(){
-  ecache_delete(true);
+  memory_clear();
   return storage_wait = storage_delete(storage_wait);
 }
 
@@ -1591,10 +1593,15 @@ async function lif_kernel_admin(request, path, client_id){
     res = do_kernel_stats();
   else if (path=='/.lif/kernel/cache_clear') // manual clear cache
     res = await lif_kernel_cache_clear();
-  else if (path=='/.lif/kernel/refresh_hard'){
-    // a hard reload: the page is to be reloaded after it
+  else if (path=='/.lif/kernel/memory_clear'){
+    // as a restart of the worker: the page is to be reloaded after it
+    memory_clear();
+    res = {ok: true, msg: 'memory cleared'};
+  } else if (path=='/.lif/kernel/ver_refresh'){
+    // the versions of the dependencies are asked again: the page is to be
+    // reloaded after it
     cache_refresh(true);
-    res = {ok: true, msg: 'hard refresh set'};
+    res = {ok: true, msg: 'versions refresh set'};
   } else if (path=='/.lif/kernel/modules') // show loaded modules
     res = lif_kernel_modules();
   else

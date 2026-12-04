@@ -1773,3 +1773,24 @@ reg_ver_npm()/reg_ver_git(). New cache_opt_ver {refresh_tm: 0} for the
 versions of the dependencies: set by a hard reload only. The version of the
 webapp is still asked at the start of the worker and on F5.
 ---
+USER:
+The Reload button of the Error/progress page is to do the equivalent of a
+restart of the service worker: clear all the memory caches. Rename
+/.lif/kernel/refresh_hard to /.lif/kernel/ver_refresh (not used by the code:
+for debugging). Add /.lif/kernel/memory_clear: clears every memory cache, as
+a restart of the worker; does not delete the DBs. A subset of
+/.lif/kernel/cache_clear.
+
+CLAUDE:
+kernel.js: /.lif/kernel/ver_refresh in place of refresh_hard.
+/.lif/kernel/memory_clear -> memory_clear() (in place of ecache_delete()):
+empties lpm_pkg_t, lpm_file_t, meta_sent_t, calls reg_memory_clear(), and
+sets the refresh times as at a start of the worker (not of the versions of
+the dependencies: the stored ones are used). db_delete() (cache_clear) calls
+memory_clear() first. patches_t is not emptied: its set by the app pkg.
+reg.js: reg_memory_clear(): empties reg_file_t, reg_filelist_t, reg_ver_t,
+and the marks of the sources that failed (cdn_fail, cdn_fail_reset_tm,
+ping_tm). reg_ver_t is no longer exported.
+hi.js: Retry (do_load_retry()) calls /.lif/kernel/memory_clear before the
+reload; kernel_admin() and load_reload() shared with do_load_retry_clear().
+---

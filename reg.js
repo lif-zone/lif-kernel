@@ -1084,6 +1084,26 @@ export async function reg_get({log, lfile, opt}){
   return reg;
 }); }
 
+// the memory caches of reg.js are emptied, as at a start of the worker: the
+// files, the filelists, the versions, and the marks of the sources that
+// failed. The db is not touched
+function reg_cdn_fail_clear(o){
+  if (!o || typeof o!='object')
+    return;
+  delete o.cdn_fail;
+  delete o.cdn_fail_reset_tm;
+  delete o.ping_tm;
+  for (let v of Object.values(o))
+    reg_cdn_fail_clear(v);
+}
+export function reg_memory_clear(){
+  for (let table of [reg_file_t, reg_filelist_t, reg_ver_t]){
+    for (let k in table)
+      delete table[k];
+  }
+  reg_cdn_fail_clear(reg_cdn);
+}
+
 // reg_ver: the versions of the packages, kept in the db: the table lpm_ver,
 // a row per package, by its lmod with no version.
 // What was received of a version is forever: its not asked again.
@@ -1094,7 +1114,7 @@ export async function reg_get({log, lfile, opt}){
 // git: {lmod, commits: {commit id: date}, short: {short commit id: commit
 // id}, refs: {ref: {sha, tm}}}
 // XXX to be moved to reg_ver.js
-export const reg_ver_t = {}; // lmod -> {wait, row}
+let reg_ver_t = {}; // lmod -> {wait, row}
 
 // fn(row), one at a time per package. the row: from the db, once
 async function reg_ver_run(id, fn){
