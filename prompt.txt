@@ -1625,3 +1625,24 @@ tmp.js: tmp--N boots JSON.parse(webapp) when webapp[0]=='{', else
 Browser check on port 4230: short form and JSON form load lif-basic, each
 on its own tmp--N. Not checked: a KV site object.
 ---
+USER:
+I want to add in the bottom part of the tmp.js page, a "preview" IFRAME. where when you type in the webapp on top - it waits 1 seconds (to see if you are still typing more), and then loads that IFRAME
+(source of the preview: one fixed domain) lets start from #2. give it some fixed name, such as: tmp--preview
+
+CLAUDE:
+tmp.js: the gateway page has an iframe (class preview) below the examples.
+One second after the last change of the webapp input (also after a click on
+an example) it loads tmp--preview.<root>/?webapp=<webapp>; an empty input
+hides it. New sub domain tmp--preview: preview_play() plays the webapp it is
+given, kept in sessionStorage only, on a clean url. webapp_boot() is shared
+with tmp--N.
+The iframe has allow=cross-origin-isolated: without it the framed kernel
+has no SharedArrayBuffer.
+The user added the header cross-origin-resource-policy: cross-origin in
+kernel.js and web/server_lib.js: without it the browser refuses to show
+tmp--preview inside the cross-origin isolated gateway page.
+Checked in a browser on port 1842: one second after the last key the iframe
+loads npm:lif-basic and shows its page, on the clean url. Not checked:
+changing the webapp, an invalid webapp, a browser that blocks third-party
+storage.
+---

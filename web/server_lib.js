@@ -110,6 +110,7 @@ function headers_set({h, ctype}){
   if (coi_enable){
     h['cross-origin-embedder-policy'] = 'require-corp';
     h['cross-origin-opener-policy'] = 'same-origin';
+    h['cross-origin-resource-policy'] = 'cross-origin';
   }
   if (cors_enable){
     h['access-control-allow-headers'] = '*';

@@ -6,6 +6,8 @@ let lif = globalThis.$lif;
 // tmp--2...: a separate origin, so its own localStorage) and redirects to
 // it. It never plays a webapp itself.
 // tmp--N.<root> plays the webapp it was given. It never changes it.
+// tmp--preview.<root> plays any webapp it is given, for the preview of the
+// gateway. All the previewed webapps share this one origin.
 // webapp: 'github:user/repo', or the pkg given to boot_app() as JSON:
 // '{"lif": {"webapp": "github:user/repo", ...}}'
 let sub = lif_domain_parse(location.hostname).sub;
@@ -62,18 +64,37 @@ function input_webapp(){
       <a href=#>github:lif-zone/lif-basic</a><br>
       <a href=#>gitlab:lif-zone/lif-basic</a><br>
     </h2>
+    <iframe class=preview hidden allow=cross-origin-isolated
+      style="width: 100%; height: 70vh"></iframe>
   `);
   for (let c; c = e[0];)
     body.appendChild(c);
   const input = body.querySelector('input.webapp');
   const btn = body.querySelector('button.go');
   const h2 = body.querySelector('h2');
+  // preview: the webapp typed is played in the iframe, once the typing
+  // stopped for a second
+  const preview = body.querySelector('iframe.preview');
+  let preview_timer, preview_webapp = '';
+  const preview_set = ()=>{
+    clearTimeout(preview_timer);
+    preview_timer = setTimeout(()=>{
+      const val = input.value.trim();
+      if (val==preview_webapp)
+        return;
+      preview_webapp = val;
+      preview.hidden = !val;
+      preview.src = val ? tmp_url('tmp--preview', val) : 'about:blank';
+    }, 1000);
+  };
+  input.addEventListener('input', preview_set);
   // an example only fills the input: GO is left to the user
   for (let a of h2.querySelectorAll('a')){
     a.addEventListener('click', ev=>{
       ev.preventDefault();
       input.value = a.textContent;
       input.focus();
+      preview_set();
     });
   }
   const go = ()=>{
@@ -162,11 +183,36 @@ async function tmp_webapp_resolve(){
       +location.hash;
     return;
   }
+  return await webapp_boot(webapp);
+}
+
+async function webapp_boot(webapp){
   return await lif.boot.boot_app(webapp[0]=='{' ? JSON.parse(webapp) :
     {lif: {webapp}});
 }
 
+// tmp--preview
+// The webapp is kept only for this tab (sessionStorage), so the previewed
+// webapp can reload and move between its pages, on a clean url.
+async function preview_play(){
+  let q = new URLSearchParams(location.search);
+  let webapp = q.get('webapp');
+  if (webapp){
+    sessionStorage.setItem('tmp_webapp', webapp);
+    q.delete('webapp');
+    let qs = ''+q;
+    history.replaceState(null, '', location.pathname+(qs ? '?'+qs : '')
+      +location.hash);
+  }
+  webapp ||= sessionStorage.getItem('tmp_webapp');
+  if (!webapp)
+    return;
+  return await webapp_boot(webapp);
+}
+
 if (sub=='tmp')
   gateway();
+else if (sub=='tmp--preview')
+  await preview_play();
 else
   await tmp_webapp_resolve();

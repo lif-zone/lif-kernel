@@ -1002,6 +1002,7 @@ let coi_set_headers = h=>{
   // COI: Cross-Origin-Isolation, required for SharedArrayBuffer
   h['cross-origin-embedder-policy'] = 'require-corp';
   h['cross-origin-opener-policy'] = 'same-origin';
+  h['cross-origin-resource-policy'] = 'cross-origin';
 };
 
 // fetch event.request.destination strings:
