@@ -330,10 +330,7 @@ function lpm_import_lookup({lpm_pkg, lfile}){
 }
 
 function tr_import_lpm({imp, imported, lfile_self, pkg}){
-  let v = passthrough_lfile({pkg, lfile: T_npm_to_lfile(imp)});
-  if (v)
-    return v;
-  v = lfile_imp_rel(imp, lfile_self);
+  let v = lfile_imp_rel(imp, lfile_self);
   let q = {};
   q.imp = imported?.join(',') || '';
   v += qs_enc(q);
@@ -1123,29 +1120,6 @@ function lpm_redirect({f, qs, lfile}){
   return {redirect};
 }
 
-function passthrough_lfile({pkg, lfile}){
-  return; // XXX is this needed?
-  // quick hack for lif-kernel/boot.js lif-kernel/util.js to not use /.lif/
-  // URL to avoid them double loading:
-  // http://localhost:3000/lif-kernel/boot.js
-  // http://localhost:3000/.lif/http/localhost:3000/lif-kernel//boot.js
-  let pass = pkg.lif?.passthrough;
-  if (!pass)
-    return;
-  let u = lfile_parse(lfile);
-  if (!str.is(u.reg, 'local', 'http', 'https'))
-    return;
-  let pass_url = lfile_to_sw_passthrough(lfile);
-  let file = u.path.slice(1);
-  let v;
-  for (let p of pass){
-    while (v=str.starts(p, './'))
-      p = v.rest;
-    if (p==file)
-      return pass_url;
-  }
-}
-
 async function tr_tsx_to_js_cache({tsx, type, h_tsx}){
   h_tsx ||= sha256_hex(tsx);
   let c = await cache_get('tsx_to_js', [h_tsx]);
@@ -1221,9 +1195,6 @@ async function responce_tr_send({f, qs, lfile}){
   let meta = await file_js_to_meta(f);
   if (meta.err)
     return {body: f.blob, ext, err: 'meta err: '+meta.err};
-  // XXX is passthrough for /.lif.lif-kernel/boot.js still needed?
-  if (v=passthrough_lfile({pkg: f.lpm_pkg.pkg, lfile}))
-    return {body: mjs_import_mjs(meta.export_default, v), ext};
   let type = meta.type;
   let worker = q.has('worker');
   // mjs - mjs importing an mjs module
