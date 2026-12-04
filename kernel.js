@@ -21,7 +21,7 @@ const {lfile_ver_from_base, lfile_to_sw_passthrough, lpm_in_test,
   pkg_transform_type, npm_ver_lookup, patch_json, lfile_is_perm, imp_uri,
 } = await import('./lpm.js');
 const {reg_cache_enable, gh_ver, reg_get, reg_http_get, reg_file_t,
-  reg_db_init,
+  reg_db_init, reg_ver_npm, reg_ver_git, reg_ver_t,
 } = await import('./reg.js');
 const {tr_tsx_to_js, tr_js_to_meta} = await import('./ast.js');
 const {qw} = str;
@@ -145,7 +145,7 @@ function ecache_delete(del_all){
     }
   }
   cc(lpm_pkg_t);
-  cc(lpm_pkg_ver_t);
+  cc(reg_ver_t);
   cc(lpm_file_t);
   cc(reg_file_t);
 }
@@ -225,6 +225,11 @@ reg_db_init({get: cache_get, set: cache_set});
 // no_cache: from the source, not from the http cache of the browser.
 // cache_opt: of a hard reload, and of the start of the worker
 let cache_opt = {refresh_tm: Date.now()};
+// the versions of the dependencies: they are kept in the db (reg_ver of
+// reg.js), and are asked again only by a hard reload, not by the start of
+// the worker
+let cache_opt_ver = {refresh_tm: 0};
+// the version of the webapp: asked again also at the start of the worker
 let cache_opt_app = {refresh_tm: Date.now(), no_cache: true};
 let cache_opt_local = {refresh_tm: Date.now()};
 function cache_refresh(hard){
@@ -232,8 +237,8 @@ function cache_refresh(hard){
   cache_opt_app.refresh_tm = cache_opt_local.refresh_tm = now;
   if (!hard)
     return;
-  cache_opt.refresh_tm = now;
-  cache_opt.no_cache = true;
+  cache_opt.refresh_tm = cache_opt_ver.refresh_tm = now;
+  cache_opt.no_cache = cache_opt_ver.no_cache = true;
 }
 
 function lmod_pkg_id(lmod){
@@ -251,9 +256,9 @@ function ver_opt(lmod){
     return cache_opt_app;
   // a version table of npm that is older than the publish of the webapp may
   // lack versions the webapp was published with
-  if (lpm_app_date>cache_opt.refresh_tm && lmod.startsWith('npm/'))
-    return {...cache_opt, refresh_tm: lpm_app_date};
-  return cache_opt;
+  if (lpm_app_date>cache_opt_ver.refresh_tm && lmod.startsWith('npm/'))
+    return {...cache_opt_ver, refresh_tm: lpm_app_date};
+  return cache_opt_ver;
 }
 
 function sha256_hex(v){
@@ -278,7 +283,6 @@ let lpm_app_date;
 let app_init_wait = ewait();
 let lpm_pkg_root;
 let lpm_pkg_t = {};
-let lpm_pkg_ver_t = {};
 let lpm_file_t = {};
 
 // an override of lfile: of the pkg itself, or of the nearest parent
@@ -480,38 +484,15 @@ function assert_lmod(lmod){
   T_lmod_parse(lmod);
 }
 
-async function npm_ver_get({log, lmod}){
-  let opt = ver_opt(lmod);
-  return await ecache({table: lpm_pkg_ver_t, id: lmod, opt},
-    async function run(pv)
-{
-  D && clog('npm_ver_get '+lmod);
-  pv.lmod = lmod;
-  pv.log = log;
-  let ver_file = pv.lmod+'/--ver';
-  let get = await reg_get({log, lfile: ver_file, opt});
-  if (get.not_exist)
-    return get;
-  if (get.err)
-    throw get.err;
-  let body = await get.blob.text();
-  try {
-    pv.pkg_ver = JSON.parse(body);
-    pv.src_ver = get.src_ver;
-    return pv;
-  } catch(err){
-    throw Error('invalid package.json parse '+ver_file);
-  }
-}); }
-
 async function npm_ver_resolve({log, lmod}){
   let u = T_lmod_parse(lmod);
   assert(!lfile_ver_final(u));
   assert(u.reg=='npm');
-  let pv = await npm_ver_get({log, lmod: u.reg+'/'+u.name});
+  let pv = await reg_ver_npm({log, lmod: u.reg+'/'+u.name,
+    opt: ver_opt(lmod)});
   if (pv.not_exist)
     return pv;
-  let ver = npm_ver_lookup({pkg_ver: pv.pkg_ver, date: lpm_app_date,
+  let ver = npm_ver_lookup({pkg_ver: pv, date: lpm_app_date,
     range: u.ver.slice(1)});
   if (!ver)
     throw Error('failed lmod '+u.lmod+' getting pkg_ver list');
@@ -519,73 +500,17 @@ async function npm_ver_resolve({log, lmod}){
   return T_lmod_str(u);
 }
 
-// the commit of an lmod of git. returns its cache entry: lmod (with the
-// commit id), date (of the commit)
-async function git_ver_resolve({log, lmod}){
-  let opt = ver_opt(lmod);
-  return await ecache({table: lpm_pkg_ver_t, id: lmod, opt},
-    async function run(pv)
-{
-  let u = T_lmod_parse(lmod);
-  let ref, v;
-  // XXX add support for getting branch+date lpm_app_date
-  let _ver = u.ver.slice(1);
-  let is_c = cache_enable>=1;
-  if (!u.ver || _ver=='latest')
-    ref = 'HEAD';
-  else if (str.is(u.ver_type, 'final_commitish',  'final')){
-    ref = _ver;
-    // with no date: it was stored before the date was kept. asked again
-    if (is_c && (v=await cache_get('lpm_ver', [lmod])) && v.date){
-      u.ver = v.ver;
-      pv.lmod = T_lmod_str(u);
-      pv.date = v.date;
-      return pv;
-    }
-  } else if (u.ver_type=='tag')
-    ref = _ver;
-  else if (u.ver_type=='semver'){
-    // XXX need proper semver handling: by the version table of reg.js
-    ref = 'v'+_ver.replace(/^.*semver:[=^~]?/, '');
-  } else
-    assert(0, 'invalid ver_type');
-  // the commit of the ref, from reg.js (src_ver of reg_cdn)
-  let ver_file = u.reg+'/'+u.host+'/'+u.name+'@'+ref+'/--ver';
-  let reg = await reg_get({log, lfile: ver_file, opt});
-  if (reg.not_exist)
-    return reg;
-  if (!reg.blob)
-    throw 'failed git ver fetch '+ver_file+': '+reg.err;
-  let body = await reg.blob.text();
-  let sha, date;
-  try {
-    let data = JSON.parse(body);
-    sha = reg.src_ver.get_data(data);
-    date = +new Date(reg.src_ver.get_date?.(data));
-  } catch(err){
-    throw Error('git '+reg.url+' invalid answer: '+err);
-  }
-  if (sha?.length!=40 && sha?.length!=64)
-    throw Error('git '+reg.url+' sha invalid: '+sha);
-  u.ver = '@'+sha;
-  pv.lmod = T_lmod_str(u);
-  pv.date = date||undefined;
-  // a stale answer (the source failed) is not kept
-  if (is_c && !reg.stale && str.is(u.ver_type, 'final_commitish', 'final'))
-    cache_set('lpm_ver', {lmod, ver: u.ver, date: pv.date});
-  return pv;
-}); }
-
 // the date the webapp was published: of its version of npm, of its commit
 // of git. lmod: of the resolved webapp. a local webapp has none
 async function webapp_date({log, lmod}){
   let u = T_lmod_parse(lmod);
   let date;
   if (u.reg=='git')
-    date = (await git_ver_resolve({log, lmod})).date;
+    date = (await reg_ver_git({log, lmod, opt: ver_opt(lmod)})).date;
   else if (u.reg=='npm'){
-    let pv = await npm_ver_get({log, lmod: u.reg+'/'+u.name});
-    date = +new Date(pv.pkg_ver?.time?.[u.ver.slice(1)]);
+    let pv = await reg_ver_npm({log, lmod: u.reg+'/'+u.name,
+      opt: ver_opt(lmod)});
+    date = +new Date(pv.time?.[u.ver.slice(1)]);
   } else
     return;
   if (!date)
@@ -604,7 +529,7 @@ async function lpm_ver_resolve({log, lfile}){
   } else if (u.reg=='git'){
     if (u.ver_type=='final')
       return;
-    v = await git_ver_resolve({log, lmod});
+    v = await reg_ver_git({log, lmod, opt: ver_opt(lmod)});
     if (!v.not_exist)
       v = v.lmod;
   } else
@@ -862,7 +787,7 @@ async function lpm_pkg_get({log, lmod, lmod_self}){
       cerror('lpm_pkg_get('+pkg_json+') not found');
       return lpm_pkg;
     }
-    let v = await git_ver_resolve({log, lmod});
+    let v = await reg_ver_git({log, lmod, opt: ver_opt(lmod)});
     if (!v){
       lpm_pkg.not_exist = true;
       cerror('lpm_pkg_get('+lmod+' raw) not found');
@@ -1561,10 +1486,8 @@ async function _do_app_pkg(boot_pkg){
   lpm_pkg_t = {};
   builtin_pkg_set();
   patches_t = {};
-  if (refrash_clear_cache){
-    lpm_pkg_ver_t = {};
+  if (refrash_clear_cache)
     lpm_file_t = {};
-  }
   // init root pkg: a layer above the built-in pkg
   lpm_pkg_root = await ecache({table: lpm_pkg_t, id: lmod_root},
     async function run(lpm_pkg)

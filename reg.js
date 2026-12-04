@@ -7,8 +7,8 @@ const {str, assert, OE, ecache, eslow, ewait, str_to_buf,
   } = await import('./util.js');
 const sha256 = await import('./sha256.js');
 const sha1 = await import('./sha1.js');
-const {T_lfile_parse, lfile_ver_missing, lfile_is_perm
-  } = await import('./lpm.js');
+const {T_lfile_parse, lfile_ver_missing, lfile_is_perm, T_lmod_parse,
+  T_lmod_str} = await import('./lpm.js');
 const clog = console.log.bind(console);
 const cerror = console.error.bind(console);
 const cwarn = console.warn.bind(console);
@@ -1084,3 +1084,125 @@ export async function reg_get({log, lfile, opt}){
   return reg;
 }); }
 
+// reg_ver: the versions of the packages, kept in the db: the table lpm_ver,
+// a row per package, by its lmod with no version.
+// What was received of a version is forever: its not asked again.
+// What may change (the table of npm gets new versions, a ref of git moves)
+// is kept with the time it was received (tm), and is asked again when
+// opt.refresh_tm is after it.
+// npm: {lmod, time: {ver: publish date}, tm}
+// git: {lmod, commits: {commit id: date}, short: {short commit id: commit
+// id}, refs: {ref: {sha, tm}}}
+// XXX to be moved to reg_ver.js
+export const reg_ver_t = {}; // lmod -> {wait, row}
+
+// fn(row), one at a time per package. the row: from the db, once
+async function reg_ver_run(id, fn){
+  let t = reg_ver_t[id] ||= {};
+  let prev = t.wait;
+  let wait = t.wait = (async()=>{
+    try { await prev; } catch(err){}
+    t.row ||= cache_enable && await reg_db.get('lpm_ver', [id]) ||
+      {lmod: id};
+    return await fn(t.row);
+  })();
+  return await wait;
+}
+
+async function reg_ver_set(row){
+  if (cache_enable)
+    await reg_db.set('lpm_ver', row);
+}
+
+// the version table of a package of npm (lmod: npm/<name>): its row.
+// time: of every version that was ever received. tm: when the table was
+// received: what was published before it, is there
+export async function reg_ver_npm({log, lmod, opt}){
+  return await reg_ver_run(lmod, async row=>{
+    if (row.tm && !(opt?.refresh_tm>row.tm))
+      return row;
+    D && clog('reg_ver_npm '+lmod);
+    let ver_file = lmod+'/--ver';
+    let reg = await reg_get({log, lfile: ver_file, opt});
+    if (reg.not_exist)
+      return reg;
+    if (reg.err)
+      throw reg.err;
+    let time;
+    try {
+      time = JSON.parse(await reg.blob.text()).time;
+    } catch(err){
+      throw Error('invalid version table '+ver_file+': '+err);
+    }
+    if (!time)
+      throw Error('version table with no time '+ver_file);
+    row.time = {...row.time, ...time};
+    // a stale answer (the source failed): its versions are kept. its not
+    // the table of now
+    if (!reg.stale)
+      row.tm = reg.tm||Date.now();
+    await reg_ver_set(row);
+    return row;
+  });
+}
+
+// the commit of an lmod of git: {lmod (with the commit id), date (of the
+// commit)}.
+// A commit id (full, or short), and the date of a commit: forever.
+// A ref (HEAD, a branch, a tag) moves: its asked again when
+// opt.refresh_tm is after the time it was received.
+// XXX the commit of a branch at a date (lpm_app_date of the kernel)
+export async function reg_ver_git({log, lmod, opt}){
+  let u = T_lmod_parse(lmod);
+  let id = u.reg+'/'+u.host+'/'+u.name;
+  let ref, _ver = u.ver.slice(1);
+  let is_commit = !!u.ver &&
+    str.is(u.ver_type, 'final_commitish', 'final');
+  if (!u.ver || _ver=='latest')
+    ref = 'HEAD';
+  else if (is_commit || u.ver_type=='tag')
+    ref = _ver;
+  else if (u.ver_type=='semver'){
+    // XXX need proper semver handling: by the version table
+    ref = 'v'+_ver.replace(/^.*semver:[=^~]?/, '');
+  } else
+    assert(0, 'invalid ver_type');
+  return await reg_ver_run(id, async row=>{
+    let commits = row.commits ||= {}, short = row.short ||= {};
+    let refs = row.refs ||= {};
+    let sha;
+    if (is_commit)
+      sha = commits[ref]!=null ? ref : short[ref];
+    else if (refs[ref] && !(opt?.refresh_tm>refs[ref].tm))
+      sha = refs[ref].sha;
+    if (sha==null || commits[sha]==null){
+      // the commit of the ref, from the source (src_ver of reg_cdn)
+      let ver_file = id+'@'+ref+'/--ver';
+      let reg = await reg_get({log, lfile: ver_file, opt});
+      if (reg.not_exist)
+        return reg;
+      if (!reg.blob)
+        throw 'failed git ver fetch '+ver_file+': '+reg.err;
+      let date;
+      try {
+        let data = JSON.parse(await reg.blob.text());
+        sha = reg.src_ver.get_data(data);
+        date = +new Date(reg.src_ver.get_date?.(data));
+      } catch(err){
+        throw Error('git '+reg.url+' invalid answer: '+err);
+      }
+      if (sha?.length!=40 && sha?.length!=64)
+        throw Error('git '+reg.url+' sha invalid: '+sha);
+      commits[sha] = date||0;
+      // a stale answer (the source failed): only the date of the commit is
+      // kept
+      if (!reg.stale && !is_commit)
+        refs[ref] = {sha, tm: reg.tm||Date.now()};
+      else if (!reg.stale && ref!=sha)
+        short[ref] = sha;
+      await reg_ver_set(row);
+    }
+    u.ver = '@'+sha;
+    return {lmod: T_lmod_str(u), date: commits[sha]||undefined};
+  });
+}

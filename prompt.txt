@@ -1752,3 +1752,24 @@ CLAUDE:
 kernel.js webapp_date(): for git, the date is of
 git_ver_resolve({lmod: the resolved webapp}). lpm_app is not used there.
 ---
+USER:
+Store the version info of npm and git permanently, at a layer just above
+reg.js. For now at the end of reg.js, with external APIs of prefix
+reg_ver_XXX() (to be moved to reg_ver.js). After a worker restart the
+versions of the dependencies are asked again only on a hard reload.
+
+CLAUDE:
+reg.js (at its end): reg_ver_npm({log, lmod, opt}) - the version table of an
+npm package: the row {lmod, time: {ver: date}, tm}; a new answer is merged
+in. reg_ver_git({log, lmod, opt}) - the commit of a git lmod and its date:
+the row {lmod, commits: {commit id: date}, short: {short id: commit id},
+refs: {ref: {sha, tm}}}. Rows are kept in the db table lpm_ver (no schema
+change), by the lmod of the package with no version, and in memory
+(reg_ver_t). What may change (the npm table, a git ref) is asked again when
+opt.refresh_tm is after its tm. One request at a time per package.
+kernel.js: npm_ver_get(), git_ver_resolve() and lpm_pkg_ver_t removed;
+npm_ver_resolve(), webapp_date(), lpm_ver_resolve() and lpm_pkg_get() call
+reg_ver_npm()/reg_ver_git(). New cache_opt_ver {refresh_tm: 0} for the
+versions of the dependencies: set by a hard reload only. The version of the
+webapp is still asked at the start of the worker and on F5.
+---
