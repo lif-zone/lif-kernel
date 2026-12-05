@@ -1839,3 +1839,20 @@ kernel.js: cache_ver = 34 (a new storage: lif-bucket-v34, lif-kernel-v34).
 openDB is back on version 1. The close on 'versionchange' and the 'blocked'
 warning stay.
 ---
+USER:
+The kernel needs to know if a git name is a branch or a tag. If the name is
+100% in semver format (with an optional v at the beginning) its considered a
+tag; otherwise its considered a branch, and the branches are queried first.
+
+CLAUDE:
+reg.js: reg_ver_git() returns also kind: 'commit', 'head', 'tag', 'branch'
+('unknown': a host with no branch source), and keeps it with the ref in the
+row (refs: {ref: {sha, tm, kind}}; a ref stored with no kind is asked
+again). A name that semver_parse() accepts (after an optional v) is a tag:
+one request, as before. Any other name is asked as a branch first, by the
+new lfile <lmod>@<name>/--branch and the new 'branch: true' sources of
+github (branches/NAME) and gitlab (repository/branches/NAME), which give
+the commit and its date: found - a branch, in one request; not found - a
+tag, and the commit request follows. kernel.js is not changed: the kind is
+not used yet.
+---

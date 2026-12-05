@@ -9,6 +9,7 @@ const sha256 = await import('./sha256.js');
 const sha1 = await import('./sha1.js');
 const {T_lfile_parse, lfile_ver_missing, lfile_is_perm, T_lmod_parse,
   T_lmod_str} = await import('./lpm.js');
+const {semver_parse} = await import('./semver.js');
 const clog = console.log.bind(console);
 const cerror = console.error.bind(console);
 const cwarn = console.warn.bind(console);
@@ -258,6 +259,15 @@ let reg_cdn = {
           not_exist_status: 422,
         },
         {
+          // branch: the commit of the branch u.ref. 404: its not a branch
+          // https://api.github.com/repos/lif-zone/lif-kernel/branches/main
+          name: 'api.github.com',
+          branch: true,
+          url: u=>`https://api.github.com/repos/${u.name}/branches/${u.ref}`,
+          get_data: data=>data.commit.sha,
+          get_date: data=>data.commit.commit.committer.date,
+        },
+        {
           // off: its answer holds also the whole filelist
           name: 'ungh.cc',
           ref: true,
@@ -339,6 +349,14 @@ let reg_cdn = {
         url: u=>`https://gitlab.com/api/v4/projects/${encodeURIComponent(u.name)}/repository/commits/${u.ref}`,
         get_data: data=>data.id,
         get_date: data=>data.committed_date,
+      }, {
+        name: "gitlab.com",
+        // branch: the commit of the branch u.ref. 404: its not a branch
+        // https://gitlab.com/api/v4/projects/gitlab-org%2Fgitlab/repository/branches/master
+        branch: true,
+        url: u=>`https://gitlab.com/api/v4/projects/${encodeURIComponent(u.name)}/repository/branches/${encodeURIComponent(u.ref)}`,
+        get_data: data=>data.commit.id,
+        get_date: data=>data.commit.committed_date,
       }],
       src_files: [{
         name: 'gitlab.com',
@@ -993,7 +1011,15 @@ export async function reg_get({log, lfile, opt}){
     get_ver = true;
     u.ref = u.ver ? u.ver.slice(1) : undefined;
     list = reg.cdn.src_ver||[];
-    filter = _src=>!!_src.ref==!!u.ref;
+    filter = _src=>!_src.branch && !!_src.ref==!!u.ref;
+    u.submod = '';
+    u.path = '';
+  } else if (u.path=='/--branch'){
+    // the commit of the branch of this name. not_exist: its not a branch
+    get_ver = true;
+    u.ref = u.ver.slice(1);
+    list = reg.cdn.src_ver||[];
+    filter = _src=>!!_src.branch;
     u.submod = '';
     u.path = '';
   } else if (v=str.starts(u.path, '/--dir/')){
@@ -1139,7 +1165,7 @@ export function reg_memory_clear(){
 // opt.refresh_tm is after it.
 // npm: {lmod, time: {ver: publish date}, tm}
 // git: {lmod, commits: {commit id: date}, short: {short commit id: commit
-// id}, refs: {ref: {sha, tm}}}
+// id}, refs: {ref: {sha, tm, kind}}}
 // XXX to be moved to reg_ver.js
 let reg_ver_t = {}; // lmod -> {wait, row}
 
@@ -1194,7 +1220,12 @@ export async function reg_ver_npm({log, lmod, opt}){
 }
 
 // the commit of an lmod of git: {lmod (with the commit id), date (of the
-// commit)}.
+// commit), kind}.
+// kind: 'commit' (a commit id), 'head' (no ref), and of a name: 'tag' or
+// 'branch'. A name that is a full version (1.2.3, v1.2.3) is a tag. Any
+// other name is asked from the source as a branch first: its a branch if
+// the source has it as one, and a tag if not ('unknown': a source that
+// cannot tell)
 // A commit id (full, or short), and the date of a commit: forever.
 // A ref (HEAD, a branch, a tag) moves: its asked again when
 // opt.refresh_tm is after the time it was received.
@@ -1214,18 +1245,32 @@ export async function reg_ver_git({log, lmod, opt}){
     ref = 'v'+_ver.replace(/^.*semver:[=^~]?/, '');
   } else
     assert(0, 'invalid ver_type');
+  let kind = is_commit ? 'commit' : ref=='HEAD' ? 'head' :
+    semver_parse(ref.replace(/^v/, '')) ? 'tag' : undefined;
   return await reg_ver_run(id, async row=>{
     let commits = row.commits ||= {}, short = row.short ||= {};
     let refs = row.refs ||= {};
-    let sha;
+    let sha, r = refs[ref];
     if (is_commit)
       sha = commits[ref]!=null ? ref : short[ref];
-    else if (refs[ref] && !(opt?.refresh_tm>refs[ref].tm))
-      sha = refs[ref].sha;
+    else if (r?.kind && !(opt?.refresh_tm>r.tm)){
+      sha = r.sha;
+      kind = r.kind;
+    }
     if (sha==null || commits[sha]==null){
+      let ver_file, reg;
+      // a name that may be a branch: asked as a branch
+      if (!kind && (reg_get_cdn(u).src_ver||[]).some(src=>src.branch)){
+        ver_file = id+'@'+ref+'/--branch';
+        reg = await reg_get({log, lfile: ver_file, opt});
+        kind = reg.not_exist ? 'tag' : 'branch';
+      }
+      kind ||= 'unknown';
       // the commit of the ref, from the source (src_ver of reg_cdn)
-      let ver_file = id+'@'+ref+'/--ver';
-      let reg = await reg_get({log, lfile: ver_file, opt});
+      if (kind!='branch'){
+        ver_file = id+'@'+ref+'/--ver';
+        reg = await reg_get({log, lfile: ver_file, opt});
+      }
       if (reg.not_exist)
         return reg;
       if (!reg.blob)
@@ -1244,12 +1289,12 @@ export async function reg_ver_git({log, lmod, opt}){
       // a stale answer (the source failed): only the date of the commit is
       // kept
       if (!reg.stale && !is_commit)
-        refs[ref] = {sha, tm: reg.tm||Date.now()};
+        refs[ref] = {sha, tm: reg.tm||Date.now(), kind};
       else if (!reg.stale && ref!=sha)
         short[ref] = sha;
       await reg_ver_set(row);
     }
     u.ver = '@'+sha;
-    return {lmod: T_lmod_str(u), date: commits[sha]||undefined};
+    return {lmod: T_lmod_str(u), date: commits[sha]||undefined, kind};
   });
 }
