@@ -680,8 +680,7 @@ function filelist_git(files, id){
     if (f.type=='tree'){
       dirs[dir][name] = {type: 'dir', ...hash};
       dirs[dir+name+'/'] ||= {};
-    }
-    else if (f.type=='blob')
+    } else if (f.type=='blob')
       dirs[dir][name] = {type: 'file', size: f.size, ...hash};
     // 'commit': a submodule. a dir that is not listed: not known
     else
@@ -905,7 +904,8 @@ async function reg_filelist_has({log, lfile, opt}){
 //   reg_git_sha1: git_sha1 -> {git_sha1, sha256}
 //   reg_git_sha256: git_sha256 -> {git_sha256, sha256} (no source gives it)
 // They are tables of the db of the kernel, which hands its access:
-// reg_db_init({get(table, key), set(table, val)})
+// reg_db_init({get(table, key), set(table, val), first(table, key): the
+// first row with a key that is not before key})
 let reg_db;
 export function reg_db_init(db){
   reg_db = db;
@@ -1102,8 +1102,7 @@ export async function reg_get({log, lfile, opt}){
       reg.url = h.url;
       reg.hash_lfile = h.lfile;
       src = [];
-    }
-    else
+    } else
       ret = undefined;
   }
   src ||= src_collect(list, _src=>(!filter || filter(_src)) &&
@@ -1192,10 +1191,10 @@ export function reg_memory_clear(){
 // is kept with the time it was received (tm), and is asked again when
 // opt.refresh_tm is after it.
 // npm: {lmod, time: {ver: publish date}, tm}
-// git: {lmod, commits: {commit id: date}, short: {short commit id: commit
-// id}, refs: {ref: {sha, tm, kind}}}
+// git: {lmod, refs: {ref: {sha, tm, kind}}, at: {ref: {date: sha}}}. Its
+// commits: the table reg_ver_commit, a row per commit
 // XXX to be moved to reg_ver.js
-let reg_ver_t = {}; // lmod -> {wait, row}
+let reg_ver_t = {}; // lmod -> {wait, row, commits}
 
 // fn(row), one at a time per package. the row: from the db, once
 async function reg_ver_run(id, fn){
@@ -1213,6 +1212,32 @@ async function reg_ver_run(id, fn){
 async function reg_ver_set(row){
   if (cache_enable)
     await reg_db.set('reg_ver', row);
+}
+
+// a commit of git: {lmod, sha, date}, a row of the table reg_ver_commit of
+// the db, by [lmod, sha]. Its forever: what was read or written is also
+// kept in memory, by its full commit id.
+// ref: a full commit id, or a short one: the first commit id of the db that
+// starts with it
+async function reg_commit_get(id, ref){
+  let mem = (reg_ver_t[id] ||= {}).commits ||= {};
+  if (mem[ref]!=null)
+    return {sha: ref, date: mem[ref]};
+  if (!cache_enable)
+    return;
+  let c = ref.length==40 || ref.length==64 ?
+    await reg_db.get('reg_ver_commit', [id, ref]) :
+    await reg_db.first('reg_ver_commit', [id, ref]);
+  if (!c || c.lmod!=id || !c.sha.startsWith(ref))
+    return;
+  mem[c.sha] = c.date;
+  return {sha: c.sha, date: c.date};
+}
+
+async function reg_commit_set(id, sha, date){
+  ((reg_ver_t[id] ||= {}).commits ||= {})[sha] = date;
+  if (cache_enable)
+    await reg_db.set('reg_ver_commit', {lmod: id, sha, date});
 }
 
 // the version table of a package of npm (lmod: npm/<name>): its row.
@@ -1272,7 +1297,7 @@ async function reg_ver_git_parse(reg, none){
 // other name is asked from the source as a branch first: its a branch if
 // the source has it as one, and a tag if not ('unknown': a source that
 // cannot tell)
-// A commit id (full, or short), and the date of a commit: forever.
+// A commit id, and the date of a commit: forever (reg_commit_get()).
 // A ref (HEAD, a branch, a tag) moves: its asked again when
 // opt.refresh_tm is after the time it was received.
 // date: a 'head' or a 'branch' gives its last commit that is not after
@@ -1296,16 +1321,17 @@ export async function reg_ver_git({log, lmod, opt, date}){
   let kind = is_commit ? 'commit' : ref=='HEAD' ? 'head' :
     semver_parse(ref.replace(/^v/, '')) ? 'tag' : undefined;
   return await reg_ver_run(id, async row=>{
-    let commits = row.commits ||= {}, short = row.short ||= {};
     let refs = row.refs ||= {};
-    let sha, r = refs[ref];
+    let sha, c, r = refs[ref];
     if (is_commit)
-      sha = commits[ref]!=null ? ref : short[ref];
+      sha = ref;
     else if (r?.kind && !(opt?.refresh_tm>r.tm)){
       sha = r.sha;
       kind = r.kind;
     }
-    if (sha==null || commits[sha]==null){
+    if (sha)
+      c = await reg_commit_get(id, sha);
+    if (!c){
       let ver_file, reg;
       // a name that may be a branch: asked as a branch
       if (!kind && (reg_get_cdn(u).src_ver||[]).some(src=>src.branch)){
@@ -1324,18 +1350,16 @@ export async function reg_ver_git({log, lmod, opt, date}){
       if (!reg.blob)
         throw 'failed git ver fetch '+ver_file+': '+reg.err;
       let v = await reg_ver_git_parse(reg);
-      sha = v.sha;
-      commits[sha] = v.date||0;
-      // a stale answer (the source failed): only the date of the commit is
-      // kept
-      if (!reg.stale && !is_commit)
-        refs[ref] = {sha, tm: reg.tm||Date.now(), kind};
-      else if (!reg.stale && ref!=sha)
-        short[ref] = sha;
-      await reg_ver_set(row);
+      c = {sha: v.sha, date: v.date||0};
+      await reg_commit_set(id, c.sha, c.date);
+      // a stale answer (the source failed): only the commit is kept
+      if (!reg.stale && !is_commit){
+        refs[ref] = {sha: c.sha, tm: reg.tm||Date.now(), kind};
+        await reg_ver_set(row);
+      }
     }
     // the commit at the date: the latest commit is after it
-    let need_at = date && commits[sha]>date && str.is(kind, 'head', 'branch');
+    let need_at = date && c.date>date && str.is(kind, 'head', 'branch');
     if (need_at && !(reg_get_cdn(u).src_ver||[]).some(src=>src.at)){
       cwarn(id+'@'+ref+': no source of a commit at a date, '+
         'using its latest');
@@ -1349,22 +1373,23 @@ export async function reg_ver_git({log, lmod, opt, date}){
           throw 'failed git ver fetch '+ver_file+': '+reg.err;
         let v = await reg_ver_git_parse(reg, true);
         if (v.sha)
-          commits[v.sha] = v.date||0;
+          await reg_commit_set(id, v.sha, v.date||0);
         // '': no commit at the date
-        if (!reg.stale)
+        if (!reg.stale){
           at[date] = v.sha||'';
-        await reg_ver_set(row);
-        if (reg.stale && v.sha)
-          sha = v.sha;
+          await reg_ver_set(row);
+        }
+        else if (v.sha)
+          c = {sha: v.sha, date: v.date||0};
       }
       if (at[date])
-        sha = at[date];
+        c = await reg_commit_get(id, at[date]) || {sha: at[date]};
       else if (at[date]==''){
         cwarn(id+'@'+ref+': no commit at '+
           new Date(date).toISOString()+', using its latest');
       }
     }
-    u.ver = '@'+sha;
-    return {lmod: T_lmod_str(u), date: commits[sha]||undefined, kind};
+    u.ver = '@'+c.sha;
+    return {lmod: T_lmod_str(u), date: c.date||undefined, kind};
   });
 }

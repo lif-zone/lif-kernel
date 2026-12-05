@@ -51,6 +51,10 @@ function idb_wrap_db(raw_db){
   raw_db.put = (table, val, key)=>
     idb_wrap(raw_db.transaction(table, 'readwrite')
       .objectStore(table).put(val, key));
+  // the first row with a key that is not before key
+  raw_db.first = async(table, key)=>(await idb_wrap(
+    raw_db.transaction(table).objectStore(table)
+    .openCursor(IDBKeyRange.lowerBound(key))))?.value;
   return raw_db;
 }
 let idb_api = {
@@ -71,7 +75,7 @@ let idb_api = {
   },
 };
 
-let cache_ver = 34;
+let cache_ver = 35;
 let storage_bucket;
 // set by db_delete() (cache clear): the storage is being deleted and opened
 // again. storage users wait for it
@@ -126,6 +130,7 @@ async function _db_open(){
       db_upgrade(db, 'reg_git_sha1', {keyPath: ['git_sha1'], ...opt});
       db_upgrade(db, 'reg_git_sha256', {keyPath: ['git_sha256'], ...opt});
       db_upgrade(db, 'reg_ver', {keyPath: ['lmod'], ...opt});
+      db_upgrade(db, 'reg_ver_commit', {keyPath: ['lmod', 'sha'], ...opt});
       db_upgrade(db, 'reg_filelist', {keyPath: ['lmod'], ...opt});
     }
   });
@@ -235,7 +240,12 @@ async function cache_set(table, v, k){
   await db.put(table, {...v, cache_tm: Date.now()}, k);
 }
 
-reg_db_init({get: cache_get, set: cache_set});
+async function cache_first(table, k){
+  let db = await db_open();
+  return await db.first(table, k);
+}
+
+reg_db_init({get: cache_get, set: cache_set, first: cache_first});
 
 // reload F5: webapp (npm/git version recheck) and local files are reloaded
 // hard reload: webapp and all deps are reloaded (npm/git  version recheck)

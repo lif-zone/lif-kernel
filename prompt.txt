@@ -1934,3 +1934,40 @@ CLAUDE:
 kernel.js: removed the variable lif_imp_cache_fix. responce_tr_send() always
 gives cache 0 (no-cache) to the answer of a .lif.imp/... request.
 ---
+USER:
+in GIT the commit-ist -> commitid: is that stored as commitist->commitid, of
+just the info on the commitid, and the lookup is for the prefix ("find
+first", and then see if the result shares the same prefix)? It should be the
+latter. [two stored ids with the same prefix:] they should take the first
+
+CLAUDE:
+reg.js reg_ver_git(): removed the map short: {short commit id: commit id} of
+the reg_ver row. A short commit id is looked up as a prefix in commits: the
+first stored commit id that starts with it. Not stored: asked from the
+source as before, and its full commit id is stored in commits.
+An old row keeps its short map, unused.
+Node test (octocat/Hello-World): @7fd1a60 1 request, then @7fd1a60b01, the
+full id and @7fd1a60 again: 0 requests.
+---
+USER:
+[the short commit id lookup scans the memory, with no index. It should be a
+DB lookup: find first, then check the prefix] yes, do it this way. build on
+it. [a map in memory of the commits:] no problem for this map (cache). this
+data on commit id is permanent, so its can never be invalidated.
+
+CLAUDE:
+kernel.js: cache_ver 35. New table reg_ver_commit, keyPath [lmod, sha]: a row
+per commit {lmod, sha, date}. New db call first(table, key): the first row
+with a key that is not before key (IDBKeyRange.lowerBound cursor).
+cache_first(), passed to reg_db_init() as first.
+reg.js: the commits left the reg_ver row (now {lmod, refs, at}).
+reg_commit_get(id, ref): a full commit id by reg_db.get(), a short one by
+reg_db.first() and a check that the row is of this lmod and its sha starts
+with ref. reg_commit_set(id, sha, date). What was read or written is kept in
+memory per package ({full commit id: date}, exact key only).
+reg_ver_git() uses them in place of commits[...].
+Node test (octocat/Hello-World, gitlab-runner): short id 1 request then 0
+(one db first each), full id 0, after reg_memory_clear() 0 requests, a short
+id of another package not found, commit at a date as before.
+Browser (bluewallet.localhost:4303): reg_ver_commit holds 7 commits.
+---
