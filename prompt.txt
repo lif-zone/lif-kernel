@@ -1971,3 +1971,20 @@ Node test (octocat/Hello-World, gitlab-runner): short id 1 request then 0
 id of another package not found, commit at a date as before.
 Browser (bluewallet.localhost:4303): reg_ver_commit holds 7 commits.
 ---
+USER:
+[the "Load Error / fetch_failed" page over a working app, when the service
+worker starts slowly]
+1) improve the error message: Service Worker did not complete loading
+2) If after the error page appear it loads: immediatly close it.
+
+CLAUDE:
+index.html: load_timeout() reports 'Service Worker did not complete loading'
+(was 'fetch_failed'). progress_error() returns the error page it added,
+load_error() keeps it (load_error_elm). boot_sw(): when the import of boot.js
+completes after the error page was shown, that page is removed and
+in_load_error is back to 0 (a later failure of boot_app() shows its own
+error).
+Test (tmp--preview.localhost:1842, a temporary 8s sleep at the start of the
+worker, removed): the error page with the new text at about 6s, closed at
+about 9.5s when boot.js loaded, the app shown at 11.2s. Twice.
+---

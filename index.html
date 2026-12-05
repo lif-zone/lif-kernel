@@ -103,14 +103,14 @@ let lif;
 // (F5) does not set it.
 let retry = +localStorage.getItem('lif.boot.retry')||0;
 let retry_again_ms = 60000;
-let in_load_error = 0;
+let in_load_error = 0, load_error_elm;
 async function load_error(err){
   if (in_load_error)
     return;
   in_load_error = 1;
   clog('lif boot failed loading');
   sw_unregister();
-  progress_error(err);
+  load_error_elm = progress_error(err);
 }
 
 async function load_timeout(){
@@ -126,7 +126,7 @@ async function load_timeout(){
   function fetch_err(){
     if (res || lif)
       return;
-    load_error('fetch_failed');
+    load_error('Service Worker did not complete loading');
   }
 }
 
@@ -141,6 +141,12 @@ async function boot_sw(conf){
     cerror('index.html boot failed', err);
     await load_error(err);
     throw err;
+  }
+  // the error page of load_timeout(): the load completed after it
+  if (in_load_error){
+    clog('lif boot loaded after the error page: closing it');
+    load_error_elm?.remove();
+    in_load_error = 0;
   }
   await lif.boot.boot_app(conf.boot_pkg);
 }
@@ -167,7 +173,7 @@ async function kernel_data_clear(){
 }
 
 // A micro version of load_progress.js:load_error(): nothing is imported,
-// since the kernel may be what failed.
+// since the kernel may be what failed. Returns the error page it added
 function progress_error(err){
   // an error page is already shown (load_progress.js:load_error())
   if (document.getElementById('lif-error'))
@@ -227,6 +233,7 @@ function progress_error(err){
   pre.textContent = text;
   elm.append(title, ...btns, pre);
   document.body.appendChild(elm);
+  return elm;
 }
 
 /* eslint-disable-next-line no-undef */
