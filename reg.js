@@ -268,6 +268,16 @@ let reg_cdn = {
           get_date: data=>data.commit.commit.committer.date,
         },
         {
+          // at: the last commit of u.ref (a branch, HEAD) that is not after
+          // the date u.at. []: it has none
+          // https://api.github.com/repos/lif-zone/lif-kernel/commits?per_page=1&until=2025-12-19T19:49:17Z&sha=main
+          name: 'api.github.com',
+          at: true,
+          url: u=>`https://api.github.com/repos/${u.name}/commits?per_page=1&until=${u.at}&sha=${encodeURIComponent(u.ref)}`,
+          get_data: data=>data[0]?.sha,
+          get_date: data=>data[0]?.commit.committer.date,
+        },
+        {
           // off: its answer holds also the whole filelist
           name: 'ungh.cc',
           ref: true,
@@ -357,6 +367,15 @@ let reg_cdn = {
         url: u=>`https://gitlab.com/api/v4/projects/${encodeURIComponent(u.name)}/repository/branches/${encodeURIComponent(u.ref)}`,
         get_data: data=>data.commit.id,
         get_date: data=>data.commit.committed_date,
+      }, {
+        name: "gitlab.com",
+        // at: the last commit of u.ref (a branch, HEAD) that is not after
+        // the date u.at. []: it has none
+        // https://gitlab.com/api/v4/projects/gitlab-org%2Fgitlab-runner/repository/commits?per_page=1&until=2024-01-01T00:00:00Z&ref_name=main
+        at: true,
+        url: u=>`https://gitlab.com/api/v4/projects/${encodeURIComponent(u.name)}/repository/commits?per_page=1&until=${u.at}&ref_name=${encodeURIComponent(u.ref)}`,
+        get_data: data=>data[0]?.id,
+        get_date: data=>data[0]?.committed_date,
       }],
       src_files: [{
         name: 'gitlab.com',
@@ -1011,7 +1030,7 @@ export async function reg_get({log, lfile, opt}){
     get_ver = true;
     u.ref = u.ver ? u.ver.slice(1) : undefined;
     list = reg.cdn.src_ver||[];
-    filter = _src=>!_src.branch && !!_src.ref==!!u.ref;
+    filter = _src=>!_src.branch && !_src.at && !!_src.ref==!!u.ref;
     u.submod = '';
     u.path = '';
   } else if (u.path=='/--branch'){
@@ -1020,6 +1039,15 @@ export async function reg_get({log, lfile, opt}){
     u.ref = u.ver.slice(1);
     list = reg.cdn.src_ver||[];
     filter = _src=>!!_src.branch;
+    u.submod = '';
+    u.path = '';
+  } else if (v=str.starts(u.path, '/--at/')){
+    // the last commit of a branch that is not after a date: --at/<date>
+    get_ver = true;
+    u.ref = u.ver.slice(1);
+    u.at = v.rest;
+    list = reg.cdn.src_ver||[];
+    filter = _src=>!!_src.at;
     u.submod = '';
     u.path = '';
   } else if (v=str.starts(u.path, '/--dir/')){
@@ -1219,6 +1247,24 @@ export async function reg_ver_npm({log, lmod, opt}){
   });
 }
 
+// the commit of an answer of a version source: {sha, date}. none: an
+// answer with no commit is accepted
+async function reg_ver_git_parse(reg, none){
+  let sha, date;
+  try {
+    let data = JSON.parse(await reg.blob.text());
+    sha = reg.src_ver.get_data(data);
+    date = +new Date(reg.src_ver.get_date?.(data));
+  } catch(err){
+    throw Error('git '+reg.url+' invalid answer: '+err);
+  }
+  if (none && sha==null)
+    return {};
+  if (sha?.length!=40 && sha?.length!=64)
+    throw Error('git '+reg.url+' sha invalid: '+sha);
+  return {sha, date};
+}
+
 // the commit of an lmod of git: {lmod (with the commit id), date (of the
 // commit), kind}.
 // kind: 'commit' (a commit id), 'head' (no ref), and of a name: 'tag' or
@@ -1229,8 +1275,10 @@ export async function reg_ver_npm({log, lmod, opt}){
 // A commit id (full, or short), and the date of a commit: forever.
 // A ref (HEAD, a branch, a tag) moves: its asked again when
 // opt.refresh_tm is after the time it was received.
-// XXX the commit of a branch at a date (lpm_app_date of the kernel)
-export async function reg_ver_git({log, lmod, opt}){
+// date: a 'head' or a 'branch' gives its last commit that is not after
+// this date (forever). It has none: its latest commit, with a warning.
+// A 'tag' and a 'commit' are not changed by it.
+export async function reg_ver_git({log, lmod, opt, date}){
   let u = T_lmod_parse(lmod);
   let id = u.reg+'/'+u.host+'/'+u.name;
   let ref, _ver = u.ver.slice(1);
@@ -1275,17 +1323,9 @@ export async function reg_ver_git({log, lmod, opt}){
         return reg;
       if (!reg.blob)
         throw 'failed git ver fetch '+ver_file+': '+reg.err;
-      let date;
-      try {
-        let data = JSON.parse(await reg.blob.text());
-        sha = reg.src_ver.get_data(data);
-        date = +new Date(reg.src_ver.get_date?.(data));
-      } catch(err){
-        throw Error('git '+reg.url+' invalid answer: '+err);
-      }
-      if (sha?.length!=40 && sha?.length!=64)
-        throw Error('git '+reg.url+' sha invalid: '+sha);
-      commits[sha] = date||0;
+      let v = await reg_ver_git_parse(reg);
+      sha = v.sha;
+      commits[sha] = v.date||0;
       // a stale answer (the source failed): only the date of the commit is
       // kept
       if (!reg.stale && !is_commit)
@@ -1293,6 +1333,36 @@ export async function reg_ver_git({log, lmod, opt}){
       else if (!reg.stale && ref!=sha)
         short[ref] = sha;
       await reg_ver_set(row);
+    }
+    // the commit at the date: the latest commit is after it
+    let need_at = date && commits[sha]>date && str.is(kind, 'head', 'branch');
+    if (need_at && !(reg_get_cdn(u).src_ver||[]).some(src=>src.at)){
+      cwarn(id+'@'+ref+': no source of a commit at a date, '+
+        'using its latest');
+    }
+    else if (need_at){
+      let at = (row.at ||= {})[ref] ||= {};
+      if (at[date]==null){
+        let ver_file = id+'@'+ref+'/--at/'+new Date(date).toISOString();
+        let reg = await reg_get({log, lfile: ver_file, opt});
+        if (!reg.blob)
+          throw 'failed git ver fetch '+ver_file+': '+reg.err;
+        let v = await reg_ver_git_parse(reg, true);
+        if (v.sha)
+          commits[v.sha] = v.date||0;
+        // '': no commit at the date
+        if (!reg.stale)
+          at[date] = v.sha||'';
+        await reg_ver_set(row);
+        if (reg.stale && v.sha)
+          sha = v.sha;
+      }
+      if (at[date])
+        sha = at[date];
+      else if (at[date]==''){
+        cwarn(id+'@'+ref+': no commit at '+
+          new Date(date).toISOString()+', using its latest');
+      }
     }
     u.ver = '@'+sha;
     return {lmod: T_lmod_str(u), date: commits[sha]||undefined, kind};
