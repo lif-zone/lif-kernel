@@ -1927,3 +1927,10 @@ Wallets screen: fix=0 avg 10.6s, fix=1 avg 10.9s.
 Answers from Chrome's memory cache per F5: about 1200 with fix=0, about 1060
 with fix=1.
 ---
+USER:
+so now remove this and make it default
+
+CLAUDE:
+kernel.js: removed the variable lif_imp_cache_fix. responce_tr_send() always
+gives cache 0 (no-cache) to the answer of a .lif.imp/... request.
+---
