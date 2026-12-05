@@ -1,5 +1,6 @@
 <html>
   <head>
+    <meta charset=utf-8>
     <!-- no icon to avoid requests to SW before its registered and loaded -->
     <link rel=icon href="data:,">
     <script type=module>
@@ -101,8 +102,10 @@ async function kernel_register(conf){
 let lif;
 // when Reload of the error page was last clicked. A reload of the browser
 // (F5) does not set it.
-let retry = +localStorage.getItem('lif.boot.retry')||0;
-let retry_again_ms = 60000;
+// the same key as load_progress.js
+const retry_key = 'lif.boot.retry';
+const retry_again_ms = 60000;
+let retry = +localStorage.getItem(retry_key)||0;
 let in_load_error = 0, load_error_elm;
 async function load_error(err){
   if (in_load_error)
@@ -186,10 +189,12 @@ function progress_error(err){
   // a phone shows a page without a viewport meta smaller: enlarge the text
   let w = screen.width;
   let scale = w && innerWidth>w ? innerWidth/w : 1;
+  // the styles and the texts: identical to load_progress.js:load_error()
   // back: all the window, to get the clicks outside of the page
   let back = document.createElement('div');
   back.id = 'lif-error';
-  back.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;'
+  back.style.cssText =
+    'position:fixed;top:0;left:0;width:100%;height:100%;'
     +'z-index:2147483647';
   let close = ()=>{
     back.remove();
@@ -200,15 +205,18 @@ function progress_error(err){
       close();
   };
   let elm = document.createElement('div');
-  elm.style.cssText = 'position:absolute;top:5%;left:5%;width:90%;height:90%;'
-    +'box-sizing:border-box;padding:24px;overflow:auto;'
-    +'background:#fff;color:#222;border:1px solid #e74c3c;border-radius:8px;'
-    +'font-family:sans-serif;font-size:'+16*scale+'px';
+  elm.style.cssText =
+    'position:absolute;top:5%;left:5%;width:90%;height:90%;'
+    +'box-sizing:border-box;padding:24px;overflow:auto;background:#fff;'
+    +'color:#222;border:1px solid #e74c3c;border-radius:8px;'
+    +'box-shadow:0 4px 24px rgba(0,0,0,0.3);font-family:sans-serif';
+  elm.style.fontSize = 16*scale+'px';
   let x = document.createElement('div');
   x.title = 'Close';
-  x.style.cssText = 'float:left;margin-right:12px;cursor:pointer;'
-    +'font-size:1.5em;line-height:1;color:#888';
-  x.textContent = '\u00d7';
+  x.style.cssText =
+    'float:left;margin-right:12px;cursor:pointer;font-size:1.5em;'
+    +'line-height:1;color:#888';
+  x.textContent = '×';
   x.onclick = close;
   let title = document.createElement('div');
   title.style.cssText = 'font-size:1.5em;color:#e74c3c';
@@ -217,10 +225,10 @@ function progress_error(err){
     +'font-size:0.875em;cursor:pointer';
   let btn = document.createElement('button');
   btn.style.cssText = btn_style;
-  btn.textContent = 'Reload';
+  btn.textContent = '🔄 Reload';
   btn.onclick = async()=>{
     btn.disabled = true;
-    localStorage.setItem('lif.boot.retry', Date.now());
+    localStorage.setItem(retry_key, Date.now());
     try {
       await sw_unregister();
     } catch(err){
@@ -247,8 +255,8 @@ function progress_error(err){
     btns.push(clear);
   }
   let pre = document.createElement('pre');
-  pre.style.cssText = 'font-size:0.75em;white-space:pre-wrap;'
-    +'word-break:break-word';
+  pre.style.cssText =
+    'font-size:0.75em;white-space:pre-wrap;word-break:break-word';
   pre.textContent = text;
   elm.append(x, title, ...btns, pre);
   back.appendChild(elm);

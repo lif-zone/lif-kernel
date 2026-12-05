@@ -2013,3 +2013,23 @@ of the box, and a click on the div outside of the box calls ops.remove().
 Test (tmp--preview.localhost:1842/?webapp=npm:no-such-pkg-lif-test-zz, real
 mouse clicks): on the x: closed. Outside of the box: closed. Inside: stays.
 ---
+USER:
+there are some functions in index.html that are "similar" to functions in
+util.js and load_progress.js. Can you make them 100% identical, with a
+comment in index.html from where to copy them?
+[the full copies of the functions made index.html a mess: undone] #2 [the
+page's own short progress_error(), only the small pieces identical] and keep
+meta
+
+CLAUDE:
+index.html: <meta charset=utf-8>.
+progress_error(): its styles and texts are identical to those of
+load_progress.js:load_error() (a comment says so): the same strings with the
+same line breaks, the box has the box-shadow, its font size is set on its
+own line, the x is the character itself, the button is "🔄 Reload".
+retry_key and retry_again_ms: consts, as in load_progress.js.
+No function was copied: the structure of progress_error() is as it was.
+Test (tmp--preview.localhost:1842, a temporary 8s sleep at the start of the
+worker, removed): the error page is shown with the right characters, and
+closes when boot.js loads, by the x, and by a click outside.
+---
