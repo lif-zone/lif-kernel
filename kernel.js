@@ -1150,9 +1150,13 @@ async function file_js_to_meta(f){
   return f.meta;
 }
 
+// 1: the answer of a .lif.imp/... request is not cached: it depends on the
+// version that the import resolved to, which is not final
+let lif_imp_cache_fix = 0;
 async function responce_tr_send({f, qs, lfile}){
   if (f.not_exist)
     return {not_exist: true};
+  let is_imp = lfile.includes('/.lif.imp/');
   let ext = _path_ext(lfile);
   let q = new URLSearchParams(qs);
   if (f.redirect){
@@ -1168,7 +1172,7 @@ async function responce_tr_send({f, qs, lfile}){
   if (q.has('json'))
     ext = 'json';
   // a patched file (lpm_patch_file) is not cached
-  let cache = f.cache===false ? 0 : 1;
+  let cache = f.cache===false || lif_imp_cache_fix && is_imp ? 0 : 1;
   if (!q.has('mjs') && !q.has('imp') && !q.has('cjs') && !q.has('amd'))
     return {body: f.blob, ext, cache};
   if (str.is(ext, 'json', 'css', 'wasm', 'text'))
@@ -1697,7 +1701,8 @@ async function _kernel_fetch(event){
     if (res.err)
       cerror('req '+url+': '+res.err);
     let response = await send_res({...res, path});
-    if (res.cache)
+    // only what is read back from it (above): a perm lfile
+    if (res.cache && lfile_is_perm(lfile))
       cache_store_set(request, response); // background: no need to await
     return response;
   }

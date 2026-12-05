@@ -1883,3 +1883,31 @@ with dep_at_publish a branch (or no name) of a git dependency resolves to
 its last commit at the date of the webapp. Updated the comment of
 webapp_dep_at_publish.
 ---
+USER:
+yes - drop the useless write. after it is tested and committed - we will
+continue with the bug
+
+CLAUDE:
+kernel.js _kernel_fetch(): the answer of a request is written to the
+response cache (cache_store_set()) only for a perm lfile, the only kind
+that is read back from it. The answers of .lif.imp/... were written and
+never read.
+---
+USER:
+so set cache to 0 for .lif.imp answers - do it with a variable let
+lif_imp_cache_fix = 0/1; and test it with 0 on bluewallet.localhost:1842
+and do 3 times regular F5 (after it loaded), and check timing, and then set
+to 1, and check 3 times regular F5 to see load time. (do complete cache and
+DB clean between tests).
+
+CLAUDE:
+kernel.js: let lif_imp_cache_fix = 0; in responce_tr_send(): with 1, the
+answer of a .lif.imp/... request gets cache 0 (cache-control: no-cache).
+Left at 0.
+Measured on bluewallet.localhost:1842 (cache_clear + worker stop before
+each value; first load, then 3 F5):
+fix=0: first 100.6s, F5 22.0s 18.1s 20.9s
+fix=1: first 89.6s, F5 27.1s 18.7s 17.3s
+No difference beyond the noise. The memory cache of Chrome was not cleared
+between the values: with fix=1, 103 import answers still came from it.
+---
