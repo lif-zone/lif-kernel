@@ -1152,7 +1152,7 @@ async function file_js_to_meta(f){
 
 // 1: the answer of a .lif.imp/... request is not cached: it depends on the
 // version that the import resolved to, which is not final
-let lif_imp_cache_fix = 0;
+let lif_imp_cache_fix = 1;
 async function responce_tr_send({f, qs, lfile}){
   if (f.not_exist)
     return {not_exist: true};

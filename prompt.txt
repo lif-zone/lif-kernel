@@ -1911,3 +1911,19 @@ fix=1: first 89.6s, F5 27.1s 18.7s 17.3s
 No difference beyond the noise. The memory cache of Chrome was not cleared
 between the values: with fix=1, 103 import answers still came from it.
 ---
+USER:
+so before we handle this bug, lets finish the lif_imp_cache_fix: Can you set
+it to 1, and do the same test to see there is no perf degradation?
+
+CLAUDE:
+kernel.js: lif_imp_cache_fix = 1 (the answer of a .lif.imp/... request goes
+out as no-cache).
+Test: bluewallet.localhost, fresh server and fresh tab per run, 5 F5 after a
+full load, two rounds each, time until "Loading..." is done:
+- fix=0 (db61482): 7.2/6.4/10.2/6.1/6.4 and 7.6/7.2/7.1/5.1/5.2 (avg 6.9s)
+- fix=1 (working copy): 9.0/9.1/9.0/6.3/6.9 and 6.0/6.6/7.4/6.5/5.9
+  (avg 7.3s)
+Wallets screen: fix=0 avg 10.6s, fix=1 avg 10.9s.
+Answers from Chrome's memory cache per F5: about 1200 with fix=0, about 1060
+with fix=1.
+---
