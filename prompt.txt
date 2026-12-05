@@ -1874,3 +1874,12 @@ reg.js (kernel.js was open in vim: not changed yet):
   id ('' when there is none).
 - reg_ver_git_parse(): the parsing of an answer, shared by both requests.
 ---
+USER:
+closed vim
+
+CLAUDE:
+kernel.js: lpm_ver_resolve() passes date: lpm_app_date to reg_ver_git(), so
+with dep_at_publish a branch (or no name) of a git dependency resolves to
+its last commit at the date of the webapp. Updated the comment of
+webapp_dep_at_publish.
+---

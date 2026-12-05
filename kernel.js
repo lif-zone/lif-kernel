@@ -293,7 +293,8 @@ let lpm_pkg_app;
 // dep_at_publish: the dependencies of the webapp are as they were at the
 // date the webapp was published (lpm_app_date). 0: the latest ones.
 // dep_at_publish of the boot pkg sets it for a webapp.
-// XXX only npm dependencies. a branch of a git dependency: its latest
+// npm: the version that existed then. git: the last commit then of a
+// branch (or of no name). A tag and a commit id of git are not changed.
 let webapp_dep_at_publish = 0;
 // the date the webapp was published: an npm dependency resolves to a version
 // that existed then. undefined: no limit
@@ -547,7 +548,8 @@ async function lpm_ver_resolve({log, lfile}){
   } else if (u.reg=='git'){
     if (u.ver_type=='final')
       return;
-    v = await reg_ver_git({log, lmod, opt: ver_opt(lmod)});
+    v = await reg_ver_git({log, lmod, opt: ver_opt(lmod),
+      date: lpm_app_date});
     if (!v.not_exist)
       v = v.lmod;
   } else
