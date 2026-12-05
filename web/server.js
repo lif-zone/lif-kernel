@@ -12,16 +12,6 @@ let conf = {
   }},
 };
 map['/index.html'] = {path: './index.html', tr: {__CONF__: conf}};
-if (1 || process.argv.includes('--local-dev')){
-  console.log('local dev enabled');
-  map['/lif-basic'] = './lif-basic';
-  map['/lif-os'] = '../lif-os';
-  map['/lif-coin'] = '../lif-coin';
-  map['/lif-net'] = '../lif-net';
-  map['/lif-wallet'] = '../lif-wallet';
-  map['/lif-explorer'] = '../lif-explorer';
-  map['/lif-start'] = '../lif-start';
-}
 let peers = [
   'https://lifnet.net/.lif.net',
   'https://zon.life/.lif.net',

@@ -380,8 +380,7 @@ async function run(opt){
     } else if (a=='--peer'){
       let peer_url = argv.shift();
       g_opt.peers = [...(g_opt.peers||[]), peer_url];
-    } else if (a=='--local-dev'); // handled elsewhere
-    else
+    } else
       throw 'invalid arg '+a;
   }
   if (argv.length)
