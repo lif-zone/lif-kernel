@@ -77,6 +77,7 @@ const retry_again_ms = 60000;
 
 // Shows a fatal error in a box over the page, covering 90% of the window.
 // The content of the page is not changed.
+// The x of the box, and a click outside of it, close it.
 // Returns ops: {elm, remove()}, as load_progress() does.
 // err: an Error (its message and stack are shown) or a text
 // opt.title: default 'Error'
@@ -95,25 +96,34 @@ export function load_error(err, opt={}){
   let stack = err?.stack;
   if (stack)
     text = stack.includes(text) ? stack : text+'\n'+stack;
-  let elm = html_elm('div', {id: 'lif-error', style:
-    'position:fixed;top:5%;left:5%;width:90%;height:90%;z-index:2147483647;'
+  // back: all the window, to get the clicks outside of the box
+  let back = html_elm('div', {id: 'lif-error', style:
+    'position:fixed;top:0;left:0;width:100%;height:100%;'
+    +'z-index:2147483647'});
+  back.onclick = event=>{
+    if (event.target==back)
+      ops.remove();
+  };
+  let elm = html_elm('div', {style:
+    'position:absolute;top:5%;left:5%;width:90%;height:90%;'
     +'box-sizing:border-box;padding:24px;overflow:auto;background:#fff;'
     +'color:#222;border:1px solid #e74c3c;border-radius:8px;'
     +'box-shadow:0 4px 24px rgba(0,0,0,0.3);font-family:sans-serif'});
   // the sizes of the texts in the box are in em of this size
   let font = font_scale_watch(elm, scale=>16*scale+'px');
   let ops = {
-    elm,
+    elm: back,
     remove: function(){
       if (ops.removed)
         return;
       ops.removed = true;
       font.stop();
-      elm.remove();
+      back.remove();
     },
   };
   let close = html_elm('div', {title: 'Close', style:
-    'float:right;cursor:pointer;font-size:1.5em;line-height:1;color:#888'});
+    'float:left;margin-right:12px;cursor:pointer;font-size:1.5em;'
+    +'line-height:1;color:#888'});
   close.textContent = '×';
   close.onclick = ()=>ops.remove();
   let title = html_elm('div', {style: 'font-size:1.5em;color:#e74c3c'});
@@ -143,6 +153,7 @@ export function load_error(err, opt={}){
     elm.appendChild(clear);
   }
   elm.appendChild(pre);
-  document.body.appendChild(elm);
+  back.appendChild(elm);
+  document.body.appendChild(back);
   return ops;
 }

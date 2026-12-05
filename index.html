@@ -173,7 +173,8 @@ async function kernel_data_clear(){
 }
 
 // A micro version of load_progress.js:load_error(): nothing is imported,
-// since the kernel may be what failed. Returns the error page it added
+// since the kernel may be what failed. Returns the error page it added.
+// The x of the page, and a click outside of it, close it.
 function progress_error(err){
   // an error page is already shown (load_progress.js:load_error())
   if (document.getElementById('lif-error'))
@@ -185,12 +186,30 @@ function progress_error(err){
   // a phone shows a page without a viewport meta smaller: enlarge the text
   let w = screen.width;
   let scale = w && innerWidth>w ? innerWidth/w : 1;
+  // back: all the window, to get the clicks outside of the page
+  let back = document.createElement('div');
+  back.id = 'lif-error';
+  back.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;'
+    +'z-index:2147483647';
+  let close = ()=>{
+    back.remove();
+    in_load_error = 0;
+  };
+  back.onclick = event=>{
+    if (event.target==back)
+      close();
+  };
   let elm = document.createElement('div');
-  elm.id = 'lif-error';
-  elm.style.cssText = 'position:fixed;top:5%;left:5%;width:90%;height:90%;'
-    +'z-index:2147483647;box-sizing:border-box;padding:24px;overflow:auto;'
+  elm.style.cssText = 'position:absolute;top:5%;left:5%;width:90%;height:90%;'
+    +'box-sizing:border-box;padding:24px;overflow:auto;'
     +'background:#fff;color:#222;border:1px solid #e74c3c;border-radius:8px;'
     +'font-family:sans-serif;font-size:'+16*scale+'px';
+  let x = document.createElement('div');
+  x.title = 'Close';
+  x.style.cssText = 'float:left;margin-right:12px;cursor:pointer;'
+    +'font-size:1.5em;line-height:1;color:#888';
+  x.textContent = '\u00d7';
+  x.onclick = close;
   let title = document.createElement('div');
   title.style.cssText = 'font-size:1.5em;color:#e74c3c';
   title.textContent = 'Load Error';
@@ -231,9 +250,10 @@ function progress_error(err){
   pre.style.cssText = 'font-size:0.75em;white-space:pre-wrap;'
     +'word-break:break-word';
   pre.textContent = text;
-  elm.append(title, ...btns, pre);
-  document.body.appendChild(elm);
-  return elm;
+  elm.append(x, title, ...btns, pre);
+  back.appendChild(elm);
+  document.body.appendChild(back);
+  return back;
 }
 
 /* eslint-disable-next-line no-undef */

@@ -1988,3 +1988,28 @@ Test (tmp--preview.localhost:1842, a temporary 8s sleep at the start of the
 worker, removed): the error page with the new text at about 6s, closed at
 about 9.5s when boot.js loaded, the app shown at 11.2s. Twice.
 ---
+USER:
+The error page needs and 'X' to close it on the top left corner of it, and
+also clicking outside of it should close it.
+
+CLAUDE:
+index.html progress_error(): the error page is inside a div that covers the
+window (it has the id lif-error, and is what is returned). An x at the top
+left of the page, and a click on the div outside of the page, remove it and
+set in_load_error back to 0.
+Test (tmp--preview.localhost:1842, a temporary 8s sleep at the start of the
+worker, removed), real mouse clicks: on the x: closed. Outside of the page:
+closed. Inside of the page: stays (and closes when boot.js loads).
+load_progress.js load_error() was not changed: it has an x at the top right,
+and no close by a click outside.
+---
+USER:
+the same should be in load_progress.js
+
+CLAUDE:
+load_progress.js load_error(): the error box is inside a div that covers the
+window (it has the id lif-error, and is ops.elm). The x moved to the top left
+of the box, and a click on the div outside of the box calls ops.remove().
+Test (tmp--preview.localhost:1842/?webapp=npm:no-such-pkg-lif-test-zz, real
+mouse clicks): on the x: closed. Outside of the box: closed. Inside: stays.
+---
