@@ -1596,6 +1596,7 @@ function lif_kernel_modules(){
 async function lif_kernel_admin(request, path, client_id){
   if (!path.startsWith('/.lif/kernel/'))
     return;
+  g_stats.fetch.admin++;
   function do_err(err){
     return send_res({body: json({error: err}), ext: 'json', path});
   }
@@ -1613,18 +1614,23 @@ async function lif_kernel_admin(request, path, client_id){
   let res;
   if (path=='/.lif/kernel/version')
     res = {version: lif_version, client_id};
-  else if (path=='/.lif/kernel/status')
-    res = {version: lif_version, status: 'loading/loaded'};
-  else if (path=='/.lif/kernel/app_pkg'){
+  else if (path=='/.lif/kernel/status'){
+    // index.html watches it, until boot.js is loaded. Before the kernel
+    // runs, sw_boot.js answers it (module: 'sw_boot').
+    res = {module: 'kernel', status: 'running', version: lif_version,
+      progress: g_stats.fetch.done-g_stats.fetch.admin};
+  } else if (path=='/.lif/kernel/app_pkg'){
     if (!args)
       return do_err('pkg_app missing args');
     res = await do_app_pkg(args);
   } else if (path=='/.lif/kernel/stats')
     res = do_kernel_stats();
-  else if (path=='/.lif/kernel/cache_clear') // manual clear cache
+  else if (path=='/.lif/kernel/cache_clear'){ // manual clear cache
+    await app_restore_wait;
     res = await lif_kernel_cache_clear();
-  else if (path=='/.lif/kernel/memory_clear'){
+  } else if (path=='/.lif/kernel/memory_clear'){
     // as a restart of the worker: the page is to be reloaded after it
+    await app_restore_wait;
     memory_clear();
     res = {ok: true, msg: 'memory cleared'};
   } else if (path=='/.lif/kernel/ver_refresh'){
@@ -1644,6 +1650,8 @@ let g_stats = {
     all: 0,
     lif: 0,
     pass: 0,
+    admin: 0,
+    done: 0, // answered (all of them)
   },
 };
 async function _kernel_fetch(event){
@@ -1672,6 +1680,8 @@ async function _kernel_fetch(event){
     return v;
   if (request.method!='GET' && request.method!='HEAD')
     return fetch_pass(request, 'non-get');
+  // the app that was restored on the start of the service worker
+  await app_restore_wait;
   g_stats.fetch.lif++;
   log.imp = path;
   // chrome linux: F5 gives cache==no-cache for root document only.
@@ -1749,8 +1759,8 @@ async function kernel_fetch(event){
   let url = event.request.url;
   try {
     slow = eslow(15000, '_kernel_fetch '+url);
-    await app_restore_wait;
     let res = await _kernel_fetch(event);
+    g_stats.fetch.done++;
     return res;
   } catch(err){
     cerror('kernel_fetch err '+url, err);

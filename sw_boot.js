@@ -17,6 +17,10 @@ let sw_boot = {
   status: 'loading', // loading -> running
   // a load of the kernel failed. while still loading: it is tried again
   load_failed: false,
+  // the resources of the kernel that were loaded so far
+  progress: 0,
+  // the error of the load that failed
+  error: undefined,
 };
 
 const clog = console.log.bind(console);
@@ -106,6 +110,8 @@ async function _on_fetch(event){
     clog('passed req', url);
     return await fetch(request);
   }
+  if (u.pathname=='/.lif/kernel/status')
+    return sw_boot_fetch('status');
   cwarn('sw pending fetch('+url+') event before inited');
   let reason = await pending_wait();
   if (reason){
@@ -119,26 +125,39 @@ async function _on_fetch(event){
 // end the pending events now, so that a service worker that waits behind
 // this one can take over. this service worker keeps working.
 // by message {type: 'sw_boot_terminate_pending'}, or by url
-// /.lif/kernel/terminate_pending
-let sw_boot_url = location.origin+'/.lif/kernel/';
+// /.lif/sw_boot/terminate_pending
 function sw_boot_terminate_pending(){
   pending_end('terminate_pending');
 }
-function json_response(o){
+function json_response(o, status){
   return new Response(JSON.stringify(o),
-    {headers: {'content-type': 'application/json'}});
+    {status: status||200, headers: {'content-type': 'application/json'}});
+}
+// The requests to sw_boot.js itself: /.lif/sw_boot/<cmd>
+// answered at once, never pending, before and after the kernel runs.
+// (/.lif/kernel/<cmd> are requests to the kernel: they wait for it, as
+// any other request)
+let sw_boot_url = location.origin+'/.lif/sw_boot/';
+function sw_boot_fetch(cmd){
+  if (cmd=='terminate_pending'){
+    sw_boot_terminate_pending();
+    return json_response({ok: true, msg: 'pending events terminated'});
+  }
+  // the status of the load of the kernel (index.html watches it).
+  // progress: it moves as long as the load goes on. error: the load failed.
+  // status 'running': the kernel runs, and answers /.lif/kernel/status
+  if (cmd=='status'){
+    return json_response({module: 'sw_boot', status: sw_boot.status,
+      progress: sw_boot.progress, error: sw_boot.error, claimed: !!claimed,
+      load_failed: sw_boot.load_failed, version: sw_boot_version});
+  }
+  return json_response({error: 'no such sw_boot command: '+cmd}, 404);
 }
 function on_fetch(event){
   let url = event.request.url;
-  if (url==sw_boot_url+'terminate_pending'){
-    sw_boot_terminate_pending();
-    return event.respondWith(json_response({ok: true,
-      msg: 'pending events terminated'}));
-  }
-  // answered in any status, never pending
-  if (url==sw_boot_url+'status'){
-    return event.respondWith(json_response({status: sw_boot.status,
-      load_failed: sw_boot.load_failed, version: sw_boot_version}));
+  if (url.startsWith(sw_boot_url)){
+    return event.respondWith(
+      sw_boot_fetch(url.slice(sw_boot_url.length)));
   }
   if (sw_boot.status!='running')
     kernel_boot(); // a load that failed is tried again
@@ -234,6 +253,7 @@ async function import_module(url, mod_self=lif_kernel_base+'/'){
     if (response.status!=200)
       throw Error('sw import_module('+url+') failed fetch');
     let body = await response.text();
+    sw_boot.progress++;
     let tr = esm_kernel_tr(body);
     imod.script = 
       `'use strict'; `
@@ -278,6 +298,7 @@ async function kernel_boot(){
   } catch(err){
     cerror('lif kernel failed sw load', err);
     sw_boot.load_failed = true;
+    sw_boot.error = 'failed loading the kernel: '+(err?.message||err);
     pending_end('load_failed');
   }
   kernel_loading = false;
@@ -292,6 +313,7 @@ async function _kernel_boot(){
   kernel.boot(sw_boot);
   sw_boot.status = 'running';
   sw_boot.load_failed = false;
+  sw_boot.error = undefined;
   pending_end();
   sw_claim();
 }

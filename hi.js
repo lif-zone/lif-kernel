@@ -117,7 +117,7 @@ async function webapp_resolve(){
   return {redirect: ''+u};
 }
 
-async function sw_unregister(){
+async function sw_update_refresh(){
   let sw = navigator.serviceWorker;
   if (!sw.controller)
     return;
@@ -145,7 +145,7 @@ async function kernel_admin(cmd){
     console.log('failed /.lif/kernel/'+cmd);
 }
 async function load_reload(){
-  await wait_timeout(2000, sw_unregister());
+  await wait_timeout(2000, sw_update_refresh());
   window.location.reload(true);
 }
 // Reload: as a restart of the kernel. its memory caches are cleared

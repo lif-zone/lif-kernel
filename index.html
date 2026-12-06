@@ -30,7 +30,7 @@ function sw_can_terminate(){
     return false;
   return base.endsWith('/.lif.lif-kernel');
 }
-async function sw_unregister(){
+async function sw_update_refresh(){
   if (sw.controller?.scriptURL==sw_url)
     return;
   if (sw_can_terminate())
@@ -106,30 +106,75 @@ let lif;
 const retry_key = 'lif.boot.retry';
 const retry_again_ms = 60000;
 let retry = +localStorage.getItem(retry_key)||0;
-let in_load_error = 0, load_error_elm;
-async function load_error(err){
-  if (in_load_error)
+// The error page. progress: the error of a load that does not move
+// (load_watch()): its page is closed when the load moves again. Any other
+// error is fatal: its page stays, and it replaces the page of a progress
+// error.
+let in_load_error = 0, load_error_elm, load_error_progress;
+async function load_error(err, progress){
+  if (in_load_error && !(load_error_progress && !progress))
     return;
+  load_error_elm?.remove();
   in_load_error = 1;
-  clog('lif boot failed loading');
-  sw_unregister();
+  load_error_progress = !!progress;
+  clog('lif boot failed loading'+(progress ? ' (progress)' : ''));
+  sw_update_refresh();
   load_error_elm = progress_error(err);
 }
-
-async function load_timeout(){
-  if (lif)
+function load_error_progress_close(){
+  if (!in_load_error || !load_error_progress)
     return;
-  let res, _err;
-  setTimeout(()=>fetch_err(), 2000);
+  clog('lif boot load moves again: closing the error page');
+  load_error_elm?.remove();
+  in_load_error = 0;
+}
+
+// the status of the load of the kernel, from the service worker:
+// {module: 'sw_boot'|'kernel', progress, error}. undefined: no answer
+// within 2000ms.
+// sw_boot.js answers it until the kernel runs, and then the kernel. An old
+// sw_boot.js answers it too, without module and progress.
+async function status_get(){
   try {
-    res = await fetch(boot_js);
-  } catch(err){
-    _err = err;
-  }
-  function fetch_err(){
-    if (res || lif)
+    let res = await fetch('/.lif/kernel/status',
+      {signal: AbortSignal.timeout(2000)});
+    if (res.status!=200)
       return;
-    load_error('Service Worker did not complete loading');
+    return await res.json();
+  } catch(err){}
+}
+// Watches the load of the kernel, until boot.js is loaded.
+// error in the status: a fatal error, shown at once.
+// no answer, or the progress did not move for 5000ms: a progress error. Its
+// page is closed when the progress moves again. The change of the module
+// (sw_boot -> kernel: the kernel is loaded) is a move too.
+async function load_watch(){
+  // shown: the page of this stop of the progress was shown (the user may
+  // have closed it: its not shown again)
+  let key, tm = Date.now(), shown;
+  while (!lif){
+    let st = await status_get();
+    if (lif)
+      return;
+    if (st?.error)
+      return load_error(st.error);
+    let _key = st && st.module+' '+st.progress;
+    let err;
+    if (st && _key!=key){
+      key = _key;
+      tm = Date.now();
+      shown = false;
+      load_error_progress_close();
+    }
+    else if (!st)
+      err = 'Service Worker does not answer';
+    else if (Date.now()-tm>=5000)
+      err = 'Service Worker did not complete loading';
+    if (err && !shown){
+      shown = true;
+      load_error(err, true);
+    }
+    await new Promise(resolve=>setTimeout(resolve, 500));
   }
 }
 
@@ -137,7 +182,7 @@ async function boot_sw(conf){
   let res = await kernel_register(conf);
   if (res!='ok')
     throw res;
-  setTimeout(()=>load_timeout(), 2000);
+  load_watch();
   try {
     lif = (await import(boot_js)).default;
   } catch(err){
@@ -145,12 +190,8 @@ async function boot_sw(conf){
     await load_error(err);
     throw err;
   }
-  // the error page of load_timeout(): the load completed after it
-  if (in_load_error){
-    clog('lif boot loaded after the error page: closing it');
-    load_error_elm?.remove();
-    in_load_error = 0;
-  }
+  // the page of a progress error: the load completed after it
+  load_error_progress_close();
   await lif.boot.boot_app(conf.boot_pkg);
 }
 
@@ -230,7 +271,7 @@ function progress_error(err){
     btn.disabled = true;
     localStorage.setItem(retry_key, Date.now());
     try {
-      await sw_unregister();
+      await sw_update_refresh();
     } catch(err){
       cerror('reload failed', err);
     }
@@ -245,7 +286,7 @@ function progress_error(err){
     clear.onclick = async()=>{
       clear.disabled = true;
       try {
-        await sw_unregister();
+        await sw_update_refresh();
         await kernel_data_clear();
       } catch(err){
         cerror('clear failed', err);

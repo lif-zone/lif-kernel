@@ -2033,3 +2033,83 @@ Test (tmp--preview.localhost:1842, a temporary 8s sleep at the start of the
 worker, removed): the error page is shown with the right characters, and
 closes when boot.js loads, by the x, and by a click outside.
 ---
+USER:
+The load of boot.js is not a good test. we need a 'progress test'. a request
+from the SW to tell us the progress. If there is an error - then IMMEDIATLY
+show the error page. if there is progress, then show the error only if for 5
+seconds no change in last progress. [decided in the discussion:] no answer
+for 2000ms is a progress error. A progress error page closes at once when
+there is progress; a fatal error (error in the status) stays. One status
+URL: answered by sw_boot.js, and once the kernel is loaded by the kernel
+(module: 'sw_boot' | 'kernel'), each with its own progress. Poll: 500ms.
+
+CLAUDE:
+sw_boot.js: sw_boot.progress (the resources of the kernel loaded so far),
+sw_boot.error (the load failed). /.lif/kernel/status, while the kernel does
+not run: {module: 'sw_boot', status, progress, error, claimed, load_failed,
+version}. Once it runs the request goes to the kernel.
+kernel.js: kernel_fetch() answers /.lif/kernel/status at once, before any
+wait: kernel_status() = {module: 'kernel', status: 'running', progress,
+version}. progress: the requests received + answered (g_stats.fetch.done is
+new). The old status line of lif_kernel_admin() is removed.
+index.html: load_timeout() (the fetch of boot.js) is replaced by
+load_watch(): polls the status every 500ms until boot.js is loaded. error: a
+fatal error page at once. No answer in 2000ms, or module+progress the same
+for 5000ms: a progress error page, once per stop; closed when the progress
+moves or the load completes. load_error(err, progress): a fatal error
+replaces the page of a progress error.
+Not changed: pending_timeout (10s) of sw_boot.js.
+Test (tmp--preview.localhost:1842, temporary switches in sw_boot.js for that
+domain only, removed): a stop of 8s: the page at 6.2s, closed at 9.6s. A
+slow load that moves (10.8s): no page. A failed load: the fatal page at
+1.9s, stays (its text came from the failed import of boot.js, which was
+first). A status that does not answer: the page at 3.1s, closed at 7.4s.
+Normal: no page.
+---
+USER:
+Maybe lets change it: requests to sw_boot will be /.lif/sw_boot and requests
+to kernel /.lif/kernel (as is today). on_fetch() will check
+startsWith('/.lif/sw_boot/') and will call another function if matches (that
+will handle status and terminate_pending).
+ok, do the split, keep kernel waiting as today
+
+CLAUDE:
+- sw_boot.js: its own requests moved to /.lif/sw_boot/<cmd>, handled by
+  sw_boot_fetch(cmd): status (always answered, also when the kernel runs:
+  status 'running') and terminate_pending; an unknown command gets 404.
+  on_fetch() passes url.startsWith(sw_boot_url) to it.
+- /.lif/kernel/<cmd> requests wait for the kernel as before (not changed).
+- index.html: status_get() asks /.lif/sw_boot/status, and once it says
+  'running' asks /.lif/kernel/status.
+- kernel.js: comment of kernel_status() updated.
+---
+USER:
+yep - index.html will only ask /.lif/kernel/status
+
+CLAUDE:
+- index.html: status_get() is back to a single request of
+  /.lif/kernel/status (sw_boot.js answers it until the kernel runs, then the
+  kernel; an old sw_boot.js answers it too). status_fetch() removed.
+---
+USER:
+in the kernel.js progress - why are all counted? only what is done should be
+counted. and NOT admin requests
+
+CLAUDE:
+- kernel.js: the progress of kernel_status() is g_stats.fetch.done only (it
+  was all+done). kernel_fetch() does not count /.lif/kernel/... requests in
+  done.
+---
+USER:
+why isnt it handled inside the regular _kernel_fetch()? So why not move that
+wait INTO _kernel_fetch() AFTER the admin? change the code - and then I will
+look again
+
+CLAUDE:
+- kernel.js: await app_restore_wait moved from kernel_fetch() into
+  _kernel_fetch(), after the admin and non-get requests (only the lif
+  requests wait for it). cache_clear and memory_clear wait for it themselves.
+- /.lif/kernel/status is back inside lif_kernel_admin(); kernel_status() and
+  the url tests of kernel_fetch() removed.
+- g_stats.fetch.admin counts the admin requests; progress is done-admin.
+---
