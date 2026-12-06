@@ -2113,3 +2113,35 @@ CLAUDE:
   the url tests of kernel_fetch() removed.
 - g_stats.fetch.admin counts the admin requests; progress is done-admin.
 ---
+USER:
+How about adding lif-serve npm, that just imports lif-kernel, and does serving
+(for dev purposes) on the current directory? it will still be possible to
+call lif-kernel serve and lif-kernel gateway. the lif-serve package is just
+to allow a natural replacement for npx serve. In its own git repo.
+
+CLAUDE:
+- bin/lif-kernel.js: new command gateway (imports web/server.js), next to
+  serve; usage text.
+- package.json: exports ./web/serve.js (lif-serve imports it).
+- new package ~/lif-serve (own git repo): package.json (bin lif-serve,
+  dependency lif-kernel "*") and lif-serve.js (imports
+  lif-kernel/web/serve.js).
+---
+USER:
+isnt it simpler to just have in lif-serve a call to npx lif-kernel serve
+<ARGS>? yes, do it
+
+CLAUDE:
+- ~/lif-serve/lif-serve.js: starts npx --yes lif-kernel serve <args> as a
+  child (terminal passed through, exits with its exit code). No dependency
+  on lif-kernel in its package.json.
+- package.json: the export of ./web/serve.js removed again (not needed).
+---
+USER:
+since its so tiny - I think it should be in ~/lif-kernel/lif-serve. I dont
+see benefits of a new github repo
+
+CLAUDE:
+- the lif-serve package moved to lif-kernel/lif-serve/ (lif-serve.js,
+  package.json). ~/lif-serve (no commits, no remote) removed.
+---
