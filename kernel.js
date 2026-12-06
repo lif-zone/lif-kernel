@@ -1372,6 +1372,9 @@ function fetch_request_document(request){
   return new Request(request, {headers});
 }
 
+// A request that the kernel passes on as it is. Its failure is passed on
+// too (Response.error(): a failed request, as without a service worker):
+// its not answered as a 500.
 async function fetch_pass(request, type){
   g_stats.fetch.pass++;
   let url = request.url;
@@ -1380,8 +1383,10 @@ async function fetch_pass(request, type){
     D && clog('fetch '+type+': '+url);
     return await fetch(request); // type=='external' ? {mode: 'no-cors'} : {}
   } catch(err){
-    clog('failed ext fetch_pass '+type+' '+url+': '+err);
-    return new Response(''+err, {status: 500, statusText: ''+err});
+    // devtools when opened asks for only-of-cache on current site
+    if (request.cache!='only-if-cached')
+      clog('failed fetch_pass '+type+' '+url+': '+err);
+    return Response.error();
   } finally {
     slow.end();
   }
@@ -1727,11 +1732,11 @@ async function _kernel_fetch(event){
     // pkg.lif?.spa && str.is(request.destination, 'document', 'iframe')
     // for serve: const des = req.headers['sec-fetch-dest']=='docunment;
     // pkg.lif?.spa && str.is(dest, 'document', 'iframe')
-    return await fetch(fetch_request_document(request));
+    return await fetch_pass(fetch_request_document(request), 'doc');
   }
   // lif-kernel passthrough for local dev
   if (path_starts(url, lif_kernel_base))
-    return await fetch(request);
+    return await fetch_pass(request, 'lif-kernel');
   // local requests
   let _path;
   if (!lpm_pkg_app || !lpm_pkg_app.pkg)
@@ -1746,7 +1751,9 @@ async function _kernel_fetch(event){
     return Response.redirect('/.lif/'+lfile);
   }
   D && clog('req default', url);
-  let response = await fetch(request);
+  let response = await fetch_pass(request, 'default');
+  if (response.type=='error')
+    return response;
   let h = Object.fromEntries(response.headers.entries());
   coi_set_headers(h);
   let headers = new Headers(h);

@@ -2177,3 +2177,18 @@ add lif.png and lif_coin.svg to files
 CLAUDE:
 - package.json: lif.png and lif_coin.svg added to "files".
 ---
+USER:
+Bug: when devtools opens, kernel_fetch err http://localhost:1800/ TypeError:
+Failed to fetch, and a 500 (the request has cache only-if-cached). Catch it
+where it happens, and if only-if-cached do not complain. Maybe all the fetch
+passthroughs should be like that: pass Response.error() instead of throwing?
+yes - do a fetch_pass() that does this thing.
+
+CLAUDE:
+- kernel.js fetch_pass(): a failed fetch is passed on as Response.error()
+  (a failed request, as without a service worker), not as a 500. It logs a
+  line, except for only-if-cached requests.
+- all the pass-throughs of _kernel_fetch() use it: external, non-get, the
+  document (doc), lif-kernel local dev, and the default pass (which returns
+  the error response as is).
+---
