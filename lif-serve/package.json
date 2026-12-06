@@ -1,0 +1,16 @@
+{
+  "name": "lif-serve",
+  "version": "2026.12.6",
+  "description": "serve the lif project of the current directory (npx lif-kernel serve)",
+  "author": {
+    "name": "Jungo Publishing Labs"
+  },
+  "license": "JPL DNA JEM",
+  "type": "module",
+  "bin": {
+    "lif-serve": "lif-serve.js"
+  },
+  "files": [
+    "lif-serve.js"
+  ]
+}
