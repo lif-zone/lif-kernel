@@ -1,8 +1,5 @@
 #!/usr/bin/env node
-if (process.argv.includes('--help')){
-  console.error('lif-serve usage: lif-serve [-p PORT]');
-  console.error('serve lif project in current directory to localhost:1842');
-  console.error('and xxx.localhost:1842');
-  process.exit(1);
-}
+// lif-serve [options]: serve the project of the current directory.
+// The command that npx lif-serve runs (the lif-serve package calls it:
+// npx -p lif-kernel lif-kernel-serve). The same server as: lif-kernel serve
 import '../web/serve.js';

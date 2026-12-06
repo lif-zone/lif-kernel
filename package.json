@@ -37,7 +37,9 @@
     }
   },
   "bin": {
-    "lif-kernel": "bin/lif-kernel.js"
+    "lif-kernel": "bin/lif-kernel.js",
+    "lif-serve": "bin/lif-serve.js",
+    "lif-kernel-serve": "bin/lif-serve.js"
   },
   "files": [
     "sha1.js",
@@ -71,6 +73,7 @@
     "tmp.js",
     "README.md",
     "bin/lif-kernel.js",
+    "bin/lif-serve.js",
     "web/hosts.js",
     "web/server.js",
     "web/server_lib.js",

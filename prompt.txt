@@ -2145,3 +2145,29 @@ CLAUDE:
 - the lif-serve package moved to lif-kernel/lif-serve/ (lif-serve.js,
   package.json). ~/lif-serve (no commits, no remote) removed.
 ---
+USER:
+so lets add ~/lif-kernel/bin/lif-serve.js that will be the one that lif-serve
+runs. (lif-kernel still will support serve/gateway, but lif-serve.js will be
+focused to be exactly the direct call from npx lif-serve, and it will import
+directly web/serve.js, with configuration to make it 'nice' as a stand alone
+app)
+
+CLAUDE:
+- bin/lif-serve.js: new, imports ../web/serve.js. package.json: bin entry
+  lif-serve and the file in files.
+- lif-serve/lif-serve.js: calls npx --yes -p lif-kernel lif-serve <args>.
+  Guard by the LIF_SERVE environment variable: with a lif-kernel that has no
+  lif-serve command npx finds this file again; it stops with a message.
+- the 'nice' configuration: not done yet (to be decided).
+---
+USER:
+so its enough just to add in package.json lif-kernel-serve? yes, do it (and
+leave also lif-serve in lif-kernel, it does not do any harm)
+
+CLAUDE:
+- package.json: bin entry lif-kernel-serve -> bin/lif-serve.js (lif-serve
+  stays too).
+- lif-serve/lif-serve.js: calls npx --yes -p lif-kernel lif-kernel-serve
+  <args>; the LIF_SERVE guard removed (the name is unique, so no loop).
+- bin/lif-serve.js: comment updated.
+---
