@@ -2171,3 +2171,9 @@ CLAUDE:
   <args>; the LIF_SERVE guard removed (the name is unique, so no loop).
 - bin/lif-serve.js: comment updated.
 ---
+USER:
+add lif.png and lif_coin.svg to files
+
+CLAUDE:
+- package.json: lif.png and lif_coin.svg added to "files".
+---
