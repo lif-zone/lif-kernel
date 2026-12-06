@@ -1372,9 +1372,6 @@ function fetch_request_document(request){
   return new Request(request, {headers});
 }
 
-// A request that the kernel passes on as it is. Its failure is passed on
-// too (Response.error(): a failed request, as without a service worker):
-// its not answered as a 500.
 async function fetch_pass(request, type){
   g_stats.fetch.pass++;
   let url = request.url;
@@ -1383,9 +1380,7 @@ async function fetch_pass(request, type){
     D && clog('fetch '+type+': '+url);
     return await fetch(request); // type=='external' ? {mode: 'no-cors'} : {}
   } catch(err){
-    // devtools when opened asks for only-of-cache on current site
-    if (request.cache!='only-if-cached')
-      clog('failed fetch_pass '+type+' '+url+': '+err);
+    D && clog('failed fetch_pass '+type+' '+url+': '+err);
     return Response.error();
   } finally {
     slow.end();
