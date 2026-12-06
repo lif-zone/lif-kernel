@@ -108,7 +108,6 @@
     "./net": "./compat/net.js",
     "./util": "./util.js",
     "./load_progress": "./load_progress.js",
-    "./ipc.js": "./ipc.js",
     "./rpc": "./rpc.js",
     "./lpm": "./lpm.js",
     "./etask": "./util/etask.js",
