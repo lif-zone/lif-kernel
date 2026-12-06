@@ -1,6 +1,6 @@
 {
   "name": "lif-serve",
-  "version": "2026.12.6",
+  "version": "2026.12.7",
   "description": "serve the lif project of the current directory (npx lif-kernel serve)",
   "author": {
     "name": "Jungo Publishing Labs"
