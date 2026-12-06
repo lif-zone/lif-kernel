@@ -1,5 +1,5 @@
 // LIF bootloader: Boot the kernel and then load the application
-let lif_version = '2026.11.25';
+let lif_version = '2026.12.5';
 let D = globalThis.localStorage?.getItem('lif_boot_D'); // Debug
 let in_test;
 
