@@ -9,8 +9,8 @@ if (cmd=='serve' || cmd=='gateway'){
   process.argv.splice(2, 1); // strip the command, leave the options
   await import(cmd=='serve' ? '../web/serve.js' : '../web/server.js');
 } else {
-  console.error('lif-kernel: unknown command: '+(cmd||'(none)'));
-  console.error('usage: lif-kernel serve [-p PORT]');
-  console.error('       lif-kernel gateway [-p PORT]');
+  console.error('lif-kernel usage:');
+  console.error('  lif-kernel serve [-p PORT]');
+  console.error('  lif-kernel gateway [-p PORT]');
   process.exit(1);
 }
