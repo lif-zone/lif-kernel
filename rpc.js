@@ -78,7 +78,7 @@ export class rpc_base extends EventEmitter {
       let ret = await req.wait;
       if (ret?.error)
         res = ret;
-      else if ('result' in ret)
+      else if (ret && typeof ret=='object' && 'result' in ret)
         res = ret;
       else
         res = {error: 'invalid msg: no result or error'};
@@ -127,7 +127,7 @@ export class rpc_base extends EventEmitter {
         return;
       if (ret?.error)
         res = ret;
-      else if (ret && 'result' in ret)
+      else if (ret && typeof ret=='object' && 'result' in ret)
         res = ret;
       else
         res = {result: ret};
@@ -392,7 +392,7 @@ export class rpc_sock extends rpc_base {
       let res;
       try {
         res = await fn({msg, sock});
-        if (!res || !(('result' in res) || res.error))
+        if (!res || !((typeof res=='object' && 'result' in res) || res.error))
           res = {result: res};
       } catch(err){ CEL(err);
         res = {error: ''+err};
