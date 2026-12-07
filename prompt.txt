@@ -2192,3 +2192,26 @@ CLAUDE:
   document (doc), lif-kernel local dev, and the default pass (which returns
   the error response as is).
 ---
+USER:
+'lif boot failed loading (progress)' should be more like 'lif boot slow
+loading progress: stuck at <the data of the latest progress>', and 'lif boot
+load moves again: closing the error page' more like '... closing the error
+page (got progress <the new data>)'.
+
+CLAUDE:
+index.html: load_error(err, progress): progress is now the last progress
+seen ('sw_boot 3', or 'no status yet'), and the log is "lif boot slow
+loading progress: stuck at sw_boot 3 (Service Worker does not answer)". A
+fatal error still logs "lif boot failed loading".
+load_error_progress_close(got): "lif boot load moves again: closing the
+error page (got progress kernel 12)"; "boot.js loaded" when its closed
+because the load completed.
+---
+USER:
+wait 5 seconds also for the no answer case
+
+CLAUDE:
+index.html load_watch(): "Service Worker does not answer" is shown only when
+the progress did not move for 5000ms, as "did not complete loading" (before:
+at the first status request without an answer).
+---
