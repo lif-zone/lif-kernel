@@ -38,10 +38,12 @@ async function lif_lifcoin_blockstream_out({msg, sock}){
   return await lif_fetch_out({msg: m, sock, allow_ip: true}); // used
 }
 
+let enable_local_lif_node_proxy = 0;
 export function lif_lifcoin_out(){
   // ws://localhost:8432/electrum
-  lif_rpc_websocket_out('lifcoin/electrum', lifcoin_node_ws_url+'/electrum');
-  lif_rpc_websocket_out('lifcoin_test/electrum', liftest_node_ws_url+'/electrum');
+  let e = enable_local_lif_node_proxy;
+  e && lif_rpc_websocket_out('lifcoin/electrum', lifcoin_node_ws_url+'/electrum');
+  e && lif_rpc_websocket_out('lifcoin_test/electrum', liftest_node_ws_url+'/electrum');
   let electrum_servers = [
     //'wss://electrumx.nimiq.com:443/electrumx', // restricted CORS localhost:5000
     //'wss://bitcoinserver.nl:50004', // good
@@ -57,10 +59,10 @@ export function lif_lifcoin_out(){
   ];
   for (let s of electrum_servers)
     lif_rpc_websocket_out('bitcoin/electrum', s);
-  lifnet.listen('lifcoin/lif_kv', lif_lifcoin_lif_kv_out); // used
-  lifnet.listen('lifcoin_test/lif_kv', lif_liftest_lif_kv_out);
-  lifnet.listen('lifcoin/node', lif_lifcoin_node_out); // unused
-  lifnet.listen('lifcoin/blockstream', lif_lifcoin_blockstream_out);
+  e && lifnet.listen('lifcoin/lif_kv', lif_lifcoin_lif_kv_out);
+  e && lifnet.listen('lifcoin_test/lif_kv', lif_liftest_lif_kv_out);
+  e && 0 && lifnet.listen('lifcoin/node', lif_lifcoin_node_out); // unused
+  e && lifnet.listen('lifcoin/blockstream', lif_lifcoin_blockstream_out);
 }
 
 async function start_lifcoin_s(opt={}){
