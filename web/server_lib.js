@@ -314,11 +314,12 @@ function http_redirect_https(req, res){
 
 let server;
 let sserver;
+// ssl: {ip, domain} given by --ip --domain --conf, or none
 async function server_init({port, ssl}){
   if (ssl){
     // production: ssl 433 and http 80 redirect to https
     sserver = https.createServer({SNICallback: sni_cb}, http_listener);
-    let {sport} = await do_ssl();
+    let {sport} = await do_ssl(ssl);
     sserver.listen(sport, ()=>{
       console.log(`Serving SSL ${g_opt.root} on https://DOMAIN:${sport}`);
     });
@@ -328,7 +329,7 @@ async function server_init({port, ssl}){
       console.log('Service http://DOMAIN (port 80) redirect https://DOMAIN');
     });
   } else
-    console.log('SSL: off (-s to enable auto cert generation)');
+    console.log('SSL: off (--domain DOMAIN to enable auto cert generation)');
   // localhost: local lif server, and dev server
   server = http.createServer(http_listener);
   server.on('upgrade', ws_upgrade_accept);
@@ -352,9 +353,37 @@ async function start_web(){
   await server_init({port: g_opt.port, ssl: g_opt.ssl});
 }
 
+// the json file of --conf: {"ip": ..., "domain": ...}, as --ip and --domain
+function conf_read(file){
+  let conf;
+  try {
+    conf = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch(err){
+    throw Error('failed to read conf '+file+': '+err.message);
+  }
+  if (!conf || typeof conf!='object' || Array.isArray(conf))
+    throw Error('conf '+file+' must be a json object');
+  for (let k in conf){
+    if (!str.is(k, 'ip', 'domain'))
+      throw Error('conf '+file+': invalid key '+k);
+  }
+  return conf;
+}
+
+// a failure at startup: one line, and exit
 async function run(opt){
+  try {
+    await _run(opt);
+  } catch(err){
+    console.error('lif-kernel: '+(err?.message||err));
+    process.exit(1);
+  }
+}
+
+async function _run(opt){
   let [...argv] = [...process.argv];
-  let a;
+  let a, v;
+  let conf_file, conf_cli = {};
   OA(g_opt, opt);
   let map = g_opt.map = {...opt?.map||{}};
   let lifnet_opt = {uplink: opt.uplink ?? 'default'};
@@ -371,7 +400,15 @@ async function run(opt){
     else if (a=='--no-js-map')
       g_opt.js_map = false;
     else if (a=='-s' || a=='--ssl')
-      g_opt.ssl = true;
+      throw '--ssl was replaced by --domain DOMAIN';
+    else if (v=str.starts(a, '--ip=', '--domain=', '--conf='))
+      argv.unshift(v.start.slice(0, -1), v.rest);
+    else if (a=='--ip')
+      conf_cli.ip = argv.shift();
+    else if (a=='--domain')
+      conf_cli.domain = argv.shift();
+    else if (a=='--conf')
+      conf_file = argv.shift();
     else if (a=='--web')
       g_opt.web = true;
     else if (a=='--no-peer'){
@@ -385,6 +422,18 @@ async function run(opt){
   }
   if (argv.length)
     throw 'invalid args '+JSON.stringify(argv);
+  // what the gateway serves: the conf file, then the command line over it
+  let ssl = {...(conf_file ? conf_read(conf_file) : {})};
+  for (let k in conf_cli){
+    if (conf_cli[k]==null)
+      throw 'missing value of --'+k;
+    ssl[k] = conf_cli[k];
+  }
+  if (!ssl.domain && ssl.ip)
+    throw '--ip needs --domain DOMAIN';
+  if (conf_file && !ssl.domain)
+    throw 'conf '+conf_file+': missing domain';
+  g_opt.ssl = ssl.domain ? ssl : null;
   if (!g_opt.web && !g_opt.lifnet_trunk){
     g_opt.web = true;
     g_opt.lifnet_trunk  = true;
@@ -395,7 +444,7 @@ async function run(opt){
   lifnet.set_opt(lifnet_opt);
   if (g_opt.lifnet_trunk)
     lifnet.init_router(trunk_router());
-  start_web();
+  await start_web();
   for (let url of (g_opt.peers||[]))
     trunk_peer_add(url);
 }

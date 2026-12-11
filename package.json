@@ -92,6 +92,7 @@
     "compat/net.js",
     "compat/node_env.js",
     "compat/querystring.js",
+    "net/ip_util.js",
     "net/lifcoin_s.js",
     "net/lifnet.js",
     "net/tcpip_s.js",

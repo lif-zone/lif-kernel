@@ -2,13 +2,15 @@
 import fs from 'fs';
 import os from 'os';
 import tls from 'tls';
+import net from 'net';
 import '../compat/browser_env.js';
 import {esleep} from '../util.js';
 import x509 from '@peculiar/x509';
 import {E as dns_s, domain_lookup, start as dns_s_start, set_domains,
   set_txt, rm_txt, domain_parent} from './dns_s.js';
 import {E as acme, request_cert, init as acme_init} from './ssl_acme.js';
-import {hosts_get} from './hosts.js';
+import {hosts_get, add_domains_hosts} from './hosts.js';
+import {is_ip_no_route} from '../net/ip_util.js';
 const efs = fs.promises;
 let D = +process.env.D || 0;
 
@@ -192,43 +194,91 @@ const acme_check_if_need_ssl = async()=>{
   }
 };
 
-function get_wan_ips(){
+// the IPv4 addresses of the interfaces, without loopback
+function get_local_ips(){
   let interfaces = os.networkInterfaces();
   let ret = [];
-  for (let [name, infos] of Object.entries(interfaces)){
+  for (let infos of Object.values(interfaces)){
     for (const info of infos){
       if (!info.internal && info.family=='IPv4')
-        ret.push({name, address: info.address});
+        ret.push(info.address);
     }
   }
   return ret;
 }
 
+// 'a,b' or ['a', 'b'] -> ['a', 'b']
+function conf_list(v, name){
+  if (v==null)
+    return [];
+  if (typeof v=='string')
+    v = v.split(',');
+  if (!Array.isArray(v) || v.some(e=>typeof e!='string'))
+    throw Error(name+' must be a string or a list of strings');
+  return [...new Set(v.map(e=>e.trim().toLowerCase()).filter(e=>e))];
+}
+
+const domain_valid = d=>d.length<=253 &&
+  /^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(d);
+
+// The IPs and domains the gateway serves: exactly what the command line
+// gave (--ip --domain --conf), no guessing.
+// conf: {ip, domain}, each 'a,b' or a list.
+// ip: each one must be an address of this machine. Without ip: all the
+// public addresses of this machine.
+// local_ips: for tests
+// Returns {ips, domains}. Throws when it cannot be served as asked.
+export function ssl_conf_resolve(conf, local_ips){
+  let domains = conf_list(conf.domain, 'domain');
+  let ips = conf_list(conf.ip, 'ip');
+  local_ips ||= get_local_ips();
+  let found = 'the addresses of this machine: '+
+    (local_ips.join(', ')||'none');
+  if (!domains.length)
+    throw Error('missing --domain DOMAIN');
+  for (let d of domains){
+    if (!domain_valid(d))
+      throw Error('invalid domain '+d);
+  }
+  for (let ip of ips){
+    if (!net.isIPv4(ip))
+      throw Error('invalid ip '+ip);
+    if (!local_ips.includes(ip))
+      throw Error('ip '+ip+' is not an address of this machine. '+found);
+  }
+  if (!ips.length){
+    ips = local_ips.filter(ip=>!is_ip_no_route(ip));
+    if (!ips.length)
+      throw Error('no public ip found on this machine. '+found);
+  }
+  return {ips, domains};
+}
+
+// the domains table of the DNS server: every domain on all the ips
+function ssl_domains({ips, domains}){
+  add_domains_hosts({ip: ips, domains, hosts: 'ns1 ns2'});
+  let ret = {};
+  for (let d of domains)
+    ret[d] = {...hosts_get(ips[0]).domains[d], ip: ips};
+  return ret;
+}
+
+// opt: {ip, domain} as given by the command line, see ssl_conf_resolve()
 export async function do_ssl(opt){
-  let wan_ips = get_wan_ips();
+  let conf = ssl_conf_resolve(opt||{});
   let dns_s_opt = {ips: []};
   let sport = opt?.sport||443;
-  for (let ip of wan_ips)
-    dns_s_opt.ips.push({address: ip.address, port: 53});
+  for (let ip of conf.ips)
+    dns_s_opt.ips.push({address: ip, port: 53});
   dns_s_start(dns_s_opt);
   console.log('service DNS port 53');
   acme_init({set_txt, rm_txt});
   acme_account_key = await get_acme_account_key();
   acme_cert_key = await get_acme_cert_key();
-  if (!wan_ips.length)
-    console.error('no wan ip/interfaces found');
-  for (let ip of wan_ips){
-    let host = hosts_get(ip.address);
-    if (!host){
-      console.error('no host for wan ip found: '+ip.address);
-      continue;
-    }
-    // XXX today multi-ip hosts get overritten instead of appended
-    set_domains(host.domains);
-    console.log('dns+ssl serving ip '+ip.address+' %O', host.domains);
-  }
+  let domains = ssl_domains(conf);
+  set_domains(domains);
+  console.log('dns+ssl serving ip '+conf.ips.join(', ')+' %O', domains);
   acme_check_if_need_ssl(); // background: dont wait
   console.log('SSL: auto '+ssl_dir);
   return {sport};
 }
-

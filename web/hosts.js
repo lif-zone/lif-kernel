@@ -5,7 +5,9 @@ function qw(words){
     return words;
   return words.split(/\s+/g).filter(w=>w);
 }
-function add_domains_hosts({ip, domains, hosts}){
+// The servers are not configured here: the gateway gets its IPs and domains
+// from the command line (--ip --domain --conf), see ssl_s.js
+export function add_domains_hosts({ip, domains, hosts}){
   let ips = qw(ip);
   domains = qw(domains);
   hosts = qw(hosts);
@@ -42,25 +44,6 @@ const host = {
 // to purchase: web.city 600$/y, site.space 3.5K, web.center, web.site 1M
 //   lif.net 12K, theguide.org 3.5K, lif.io 6.5K, lif.live 300/y lif.be 19$
 //   holacoin.com 5K holawallet.com 3.5K net.center 9.5K
-// ns1.lif.site ns2.lif.site 50.7.177.142
-add_domains_hosts({ip: '50.7.177.142',
-  domains: `lif.site lifnet.net lifnet.com pub.site lifcoin.com site.center
-    lifsite.com lifnet.io lifcoin.org`,
-  hosts: 'lifcoin-node-1 ns1 ns2',
-});
-// ns1.zon.life ns2.zon.life 216.227.189.196
-add_domains_hosts({ip: '216.227.189.196',
-  domains: 'zon.life lif.net lif-coin.com bright.life',
-  hosts: 'lifcoin-node-1 ns1 ns2',
-});
-add_domains_hosts({ip: '50.7.176.34',
-  domains: 'fartyfart.com',
-  hosts: 'ns1 ns2',
-});
-add_domains_hosts({ip: '216.227.189.4',
-  domains: [],
-  hosts: [],
-});
 
 export function hosts_get(ip){
   return host[ip];

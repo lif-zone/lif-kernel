@@ -11,6 +11,12 @@ if (cmd=='serve' || cmd=='gateway'){
 } else {
   console.error('lif-kernel usage:');
   console.error('  lif-kernel serve [-p PORT]');
-  console.error('  lif-kernel gateway [-p PORT]');
+  console.error('  lif-kernel gateway [-p PORT] [--domain DOMAIN[,DOMAIN]]');
+  console.error('    [--ip IP[,IP]] [--conf PATH]');
+  console.error('  --domain: serve these domains: their DNS (port 53), SSL');
+  console.error('    certificates, https (443) and http (80)');
+  console.error('  --ip: the addresses to serve on. default: all the public');
+  console.error('    addresses of this machine');
+  console.error('  --conf: a json file: {"ip": [...], "domain": [...]}');
   process.exit(1);
 }

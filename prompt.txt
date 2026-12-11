@@ -2215,3 +2215,27 @@ index.html load_watch(): "Service Worker does not answer" is shown only when
 the progress did not move for 5000ms, as "did not complete loading" (before:
 at the first status request without an answer).
 ---
+USER:
+lets now do A: no 'guessing': the arguments it receives --ip --domain it must
+match exactly. if no IP specified, then all non private IP found in the
+interfaces is used (if none found - then exit). add also --conf=PATH (json
+file). --ip is equal to {"ip": ...} in conf. --domain is equal to
+{"domain": ...}. ec2 for now will fail startup since it wont find a public IP.
+
+CLAUDE:
+The gateway's servers are no longer configured in web/hosts.js:
+- web/hosts.js: the 4 add_domains_hosts() calls are removed; the function is
+  exported.
+- web/ssl_s.js: ssl_conf_resolve({ip, domain}): a given ip must be an address
+  of the machine; without ip all public addresses are used, none is an error;
+  domain is required. do_ssl(conf) serves every domain on all the ips.
+- net/ip_util.js (new): the IPv4 parsing and checking functions and their
+  tests, moved out of net/tcpip_s.js (ip_aton, ip_ntoa, ip_range_aton,
+  ip_range_ntoa, is_ip_range, is_ip_no_route), exported. host_to_ip() stays
+  in tcpip_s.js (it resolves DNS). Listed in package.json files.
+- web/server_lib.js: --ip, --domain, --conf PATH (json {ip, domain}; the
+  command line overrides it). --ssl/-s is removed (error telling to use
+  --domain). start_web() is awaited; a startup error prints one line
+  "lif-kernel: <message>" and exits 1.
+- bin/lif-kernel.js: usage text.
+---
