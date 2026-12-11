@@ -80,17 +80,26 @@ export function set_domains(domains){
   E.domains = domains;
 }
 E.caa_issuers = ['letsencrypt.org'];
-export function get_txt(name, val){
-  E.txt[name.toLowerCase()];
+// TXT records: a name may hold several values at once (the certificate of
+// domain and *.domain proves both under the same _acme-challenge name)
+export function get_txt(name){
+  return E.txt[name.toLowerCase()]||[];
 }
+// adds a value to the name
 export function set_txt(name, val){
   name = name.toLowerCase();
-  E.txt[name] = val;
+  let vals = E.txt[name] ||= [];
+  if (!vals.includes(val))
+    vals.push(val);
 }
+// removes the value from the name. the other values of the name stay
 export function rm_txt(name, val){
   name = name.toLowerCase();
-  delete E.txt[name];
-  delete E.domains[name];
+  let vals = (E.txt[name]||[]).filter(v=>v!=val);
+  if (vals.length)
+    E.txt[name] = vals;
+  else
+    delete E.txt[name];
 }
 // XXX: need caching
 function res_type_a(name, info){
@@ -124,10 +133,8 @@ function res_type_any(name, info){
 
 function res_type_txt(name, info){
   let type = Packet.TYPE.TXT, c = Packet.CLASS.IN;
-  let data = E.txt[name.toLowerCase()];
-  if (data) // XXX: allow to set ttl per TXT
-    return [{name, type, class: c, ttl: 5, data}];
-  return [];
+  // XXX: allow to set ttl per TXT
+  return get_txt(name).map(data=>({name, type, class: c, ttl: 5, data}));
 }
 
 function res_type_mx(name, info){

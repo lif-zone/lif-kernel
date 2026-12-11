@@ -2288,3 +2288,17 @@ hosts). Removed: qw(), the host table with its 1.2.3.4 example,
 add_domains_hosts(), hosts_get().
 web/ssl_s.js: ssl_domains() removed; do_ssl() calls hosts_domains(conf).
 ---
+USER:
+so lets fix the two TXT values and the TXT removal together (F and G)
+
+CLAUDE:
+- web/dns_s.js: a TXT name holds a list of values. set_txt(name, val) adds a
+  value, rm_txt(name, val) removes that value only, get_txt(name) returns the
+  list; the TXT answer has one record per value. rm_txt() no longer deletes
+  E.domains[name].
+- web/ssl_acme.js: dns_rm_cb() removes the challenge value (before: it
+  returned a function that was never called).
+So the two proofs of a certificate (domain and *.domain, both under
+_acme-challenge.domain) are published together, and each is removed when
+its challenge ends.
+---

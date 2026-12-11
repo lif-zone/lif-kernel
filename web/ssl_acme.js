@@ -20,14 +20,12 @@ function dns_add_cb(auth, challenge, val){
 }
 
 function dns_rm_cb(auth, challenge, val){
-  return function()
-{
   if (challenge.type!='dns-01')
     return console.error('acme: unexected types %s', challenge.type);
   let host = '_acme-challenge.'+auth.identifier.value;
   console.log('acme: remove challenge dns %s %s', host, val);
-  E.rm_txt(host);
-}; }
+  E.rm_txt(host, val);
+}
 
 // XXX: configure directory in conf
 export async function request_cert(opt){
