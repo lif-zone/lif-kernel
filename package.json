@@ -39,7 +39,7 @@
   "bin": {
     "lif-kernel": "bin/lif-kernel.js",
     "lif-serve": "bin/lif-serve.js",
-    "lif-gateway": "bin/lif-serve.js",
+    "lif-gateway": "bin/lif-gateway.js",
     "lif-kernel-serve": "bin/lif-serve.js"
   },
   "files": [
