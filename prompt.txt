@@ -2403,3 +2403,13 @@ only "invalid arg X"). web/server_lib.js: usage() (moved from
 bin/lif-kernel.js, which calls it); the "invalid arg" errors carry
 usage: true and run() prints the usage for them.
 ---
+USER:
+fix the serve crash when there is no package.json: it should give an error
+message
+
+CLAUDE:
+web/serve.js pkg_read(): clean one line errors, exit 1, in place of a
+node stack trace: no package.json ("serve needs a package.json in the
+current directory (DIR), with at least {"name": "a-name"}"), invalid json,
+missing "name".
+---

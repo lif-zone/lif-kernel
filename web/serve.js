@@ -6,7 +6,29 @@ import process from 'process';
 let dirname = import.meta.dirname;
 let root = process.cwd();
 let map = {};
-let pkg = JSON.parse(fs.readFileSync('./package.json', 'utf8'));
+// the package.json of the project that is served: its name is needed
+function pkg_read(){
+  let file = root+'/package.json', text, pkg;
+  try { text = fs.readFileSync(file, 'utf8'); }
+  catch(err){
+    if (err.code=='ENOENT'){
+      throw 'serve needs a package.json in the current directory ('+root+
+        '), with at least {"name": "a-name"}';
+    }
+    throw 'cannot read '+file+': '+err.message;
+  }
+  try { pkg = JSON.parse(text); }
+  catch(err){ throw file+': invalid json: '+err.message; }
+  if (!pkg?.name || typeof pkg.name!='string')
+    throw file+': missing "name"';
+  return pkg;
+}
+let pkg;
+try { pkg = pkg_read(); }
+catch(err){
+  console.error('lif-kernel: '+err);
+  process.exit(1);
+}
 map['/.lif.lif-kernel'] = dirname+'/..';
 let conf = {
   // or a cdn: 'https://unpkg.com/lif-kernel@latest'
