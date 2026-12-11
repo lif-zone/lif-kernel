@@ -10,6 +10,7 @@ import {E as dns_s, domain_lookup, start as dns_s_start, set_domains,
   set_txt, rm_txt, domain_parent} from './dns_s.js';
 import {E as acme, request_cert, init as acme_init} from './ssl_acme.js';
 import {hosts_domains} from './hosts.js';
+import {dns_setup_check} from './dns_check.js';
 import {is_ip_no_route} from '../net/ip_util.js';
 let D = +process.env.D || 0;
 
@@ -184,6 +185,20 @@ const _acme_check_if_need_ssl = async()=>{
         if (valid_for > MS.MONTH)
           continue;
         console.log('ssl: cert %s will expire soon, renew', name);
+      }
+      // a certificate is asked for only once the DNS leads to this server
+      let dns_err = await dns_setup_check(name, dns_s.domains[name].ip);
+      if (dns_err){
+        // no valid certificate: the domain cannot be served. exit, so that
+        // the message is seen
+        if (!info || !cert_valid_for(info.valid_from, info.valid_to)){
+          console.error('lif-kernel: '+dns_err);
+          process.exit(1);
+        }
+        // a valid certificate that is to be renewed: keep serving
+        console.error('ssl: '+dns_err);
+        failed = true;
+        continue;
       }
       try {
         console.log('ssl: request_cert %s', name);

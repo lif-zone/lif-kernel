@@ -81,6 +81,7 @@
     "web/server_lib.js",
     "web/serve.js",
     "web/dns_s.js",
+    "web/dns_check.js",
     "web/ssl_s.js",
     "web/ssl_acme.js",
     "compat/assert.js",

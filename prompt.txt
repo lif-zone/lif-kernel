@@ -2362,3 +2362,23 @@ refused: "domain X is not supported: only a two part domain (as
 example.com). example.co.uk and apps.example.com are not supported yet".
 The gateway prints it and exits (--domain and the conf file).
 ---
+USER:
+step 5: add a check to lookup the domain, and if its not set up correctly,
+tell what to set up, and give also a specific explanation for GoDaddy (and
+a sample in a standard text form like bind). On fail it should exit - that
+way the user will see the message; systemd will retry at restart.
+
+CLAUDE:
+- web/dns_check.js (new, added to package.json files):
+  dns_setup_check(domain, ips): sets a random TXT value in the DNS server
+  of the process and asks for it through the system resolver: found only
+  when the DNS of the world leads to this server. On failure it returns a
+  text: what was found (name servers, ns1/ns2 addresses), a port 53 hint
+  when the name servers are right, and dns_setup_help(): the needed
+  records in zone file form, the GoDaddy steps, and that the domain is
+  used entirely by lif-kernel.
+- web/ssl_s.js _acme_check_if_need_ssl(): the check runs before a
+  certificate is asked for. On failure with no valid certificate the
+  gateway prints the text and exits (1). With a still valid certificate
+  (renewal) it prints it, keeps serving and retries in 10 minutes.
+---
