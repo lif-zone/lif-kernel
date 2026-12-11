@@ -40,7 +40,7 @@ const host = {
   },
 };
 // to purchase: web.city 600$/y, site.space 3.5K, web.center, web.site 1M
-//   lif.net 12K, theguide.org 3.5K, lif.io 6.5K, lif.live 300/y
+//   lif.net 12K, theguide.org 3.5K, lif.io 6.5K, lif.live 300/y lif.be 19$
 //   holacoin.com 5K holawallet.com 3.5K net.center 9.5K
 // ns1.lif.site ns2.lif.site 50.7.177.142
 add_domains_hosts({ip: '50.7.177.142',
