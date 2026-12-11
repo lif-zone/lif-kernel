@@ -6,17 +6,6 @@ import {hosts} from './hosts.js';
 import {load_progress, load_error} from './load_progress.js';
 let $lif = globalThis.$lif;
 
-function demo_index(){
-  let body = document.querySelector('body');
-  for (let [k, v] of OE(hosts)){
-    let p = html_elm('p');
-    let e = html_elm('a', {href: '/?'+v});
-    e.innerText = k;
-    p.appendChild(e);
-    body.appendChild(p);
-  }
-}
-
 function page_domain_not_found(sub){
   let body = document.querySelector('body');
   let domain = location.hostname;
@@ -169,8 +158,6 @@ async function life(){
     window.location = w.redirect;
     return;
   }
-  if (w.webapp=='*demo_index')
-    w.page = ()=>demo_index();
   if (w.page)
     return await w.page();
   let l = load_progress();
