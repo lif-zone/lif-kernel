@@ -2,7 +2,9 @@
 'use strict'; /*jslint node:true*/
 import acme from 'acme-client';
 export const E = {};
-const email = 'lif.zone.main@gmail.com';
+// the contact address of the acme account. not set: the account has no
+// contact (it is not required)
+E.email = undefined;
 E.TIMEOUT = 60*1000;
 
 export function set_debug(){
@@ -36,7 +38,8 @@ export async function request_cert(opt){
     directoryUrl: acme.directory.letsencrypt.production});
   const [, csr] = await acme.forge.createCsr({commonName: domain,
     altNames: [domain, '*.'+domain]}, cert_key);
-  const cert = await client.auto({csr, email, termsOfServiceAgreed: true,
+  const cert = await client.auto({csr, email: E.email,
+    termsOfServiceAgreed: true,
     challengePriority: ['dns-01'], challengeCreateFn: dns_add_cb,
     challengeRemoveFn: dns_rm_cb});
   console.log('acme: got new cert for %s', domain);

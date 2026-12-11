@@ -2329,3 +2329,13 @@ The hardcoded MX (mail5.holaspark.com) is removed.
 - web/server_lib.js: --mx MX, "mx" key in the conf file.
 - bin/lif-kernel.js: usage text.
 ---
+USER:
+I: drop the email, no --admin-email option. internally - you can leave the
+email address, but nobody will set it
+
+CLAUDE:
+web/ssl_acme.js: the hardcoded contact address of the acme account is
+removed. E.email stays as an internal setting, not set by anything; the
+certificate request passes it, so the account is registered with no
+contact.
+---
