@@ -9,7 +9,7 @@ import x509 from '@peculiar/x509';
 import {E as dns_s, domain_lookup, start as dns_s_start, set_domains,
   set_txt, rm_txt, domain_parent} from './dns_s.js';
 import {E as acme, request_cert, init as acme_init} from './ssl_acme.js';
-import {hosts_get, add_domains_hosts} from './hosts.js';
+import {hosts_domains} from './hosts.js';
 import {is_ip_no_route} from '../net/ip_util.js';
 const efs = fs.promises;
 let D = +process.env.D || 0;
@@ -285,15 +285,6 @@ export function ssl_conf_resolve(conf, local_ips){
   return {ips, bind_ips: ips, domains};
 }
 
-// the domains table of the DNS server: every domain on all the ips
-function ssl_domains({ips, domains}){
-  add_domains_hosts({ip: ips, domains, hosts: 'ns1 ns2'});
-  let ret = {};
-  for (let d of domains)
-    ret[d] = {...hosts_get(ips[0]).domains[d], ip: ips};
-  return ret;
-}
-
 // opt: {ip, ip_nat, domain} as given by the command line, see
 // ssl_conf_resolve()
 // Throws when the dns port cannot be bound.
@@ -310,7 +301,7 @@ export async function do_ssl(opt){
   acme_init({set_txt, rm_txt});
   acme_account_key = await get_acme_account_key();
   acme_cert_key = await get_acme_cert_key();
-  let domains = ssl_domains(conf);
+  let domains = hosts_domains(conf);
   set_domains(domains);
   console.log('dns+ssl serving ip '+conf.ips.join(', ')+
     (opt?.ip_nat ? ' (nat, bound on '+conf.bind_ips.join(', ')+')' : '')+

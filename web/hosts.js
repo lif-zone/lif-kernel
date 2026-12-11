@@ -1,47 +1,18 @@
 // LICENSE_CODE ZON JPL JEM GPL
 
-function qw(words){
-  if (Array.isArray(words))
-    return words;
-  return words.split(/\s+/g).filter(w=>w);
-}
-// The servers are not configured here: the gateway gets its IPs and domains
-// from the command line (--ip --domain --conf), see ssl_s.js
-export function add_domains_hosts({ip, domains, hosts}){
-  let ips = qw(ip);
-  domains = qw(domains);
-  hosts = qw(hosts);
-  for (let ip of ips){
-    let _host = host[ip] ||= {domains: {}};
-    for (let d of domains){
-      let _d = _host.domains[d] = {
-        ssl: true,
-        soa: {name: d, primary: 'ns1.'+d, admin: 'admin.'+d},
-        ip: [ip],
-        ns: ['ns1.'+d, 'ns2.'+d],
-        hosts: {},
-      };
-      for (let h of hosts)
-        _d.hosts[h] = {ip: [ip]};
-    }
+// The domains table of the DNS server: every domain is served on all the
+// ips, with ns1 and ns2 as its name servers.
+// The ips and domains come from the command line, see ssl_s.js
+export function hosts_domains({ips, domains}){
+  let ret = {};
+  for (let d of domains){
+    ret[d] = {
+      ssl: true,
+      soa: {name: d, primary: 'ns1.'+d, admin: 'admin.'+d},
+      ip: ips,
+      ns: ['ns1.'+d, 'ns2.'+d],
+      hosts: {ns1: {ip: ips}, ns2: {ip: ips}},
+    };
   }
-}
-
-const host = {
-  '1.2.3.4': { // example hosting - 
-    domains: {
-      'my-domain.com': {
-        soa: {name: 'my-domain.com', primary: 'ns1.my-domain.com',
-          admin: 'admin.my-domain.com'},
-        ssl: true,
-        ip: ['1.2.3.4'],
-        ns: ['ns1.my-domain.com', 'ns2.my-domain.com'],
-        hosts: {ns1: {ip: ['1.2.3.4']}, ns2: {ip: ['1.2.3.4']}},
-      },
-    },
-  },
-};
-
-export function hosts_get(ip){
-  return host[ip];
+  return ret;
 }

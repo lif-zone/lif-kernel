@@ -2278,3 +2278,13 @@ CLAUDE:
 - web/server_lib.js: --ip-nat (flag), "ip_nat" key in the conf file.
 - bin/lif-kernel.js: usage text.
 ---
+USER:
+in web/hosts.js I found hosts_get(). Is it still relevant? yes, simplify it
+
+CLAUDE:
+web/hosts.js is now one function, hosts_domains({ips, domains}): it returns
+the domains table of the DNS server (same record shape: ssl, soa, ip, ns,
+hosts). Removed: qw(), the host table with its 1.2.3.4 example,
+add_domains_hosts(), hosts_get().
+web/ssl_s.js: ssl_domains() removed; do_ssl() calls hosts_domains(conf).
+---
