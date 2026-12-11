@@ -326,7 +326,7 @@ async function server_listen(server, what, port, address){
   server.off('error', on_error);
 }
 
-// ssl: {ip, domain} given by --ip --domain --conf, or none
+// ssl: {ip, ip_nat, domain} given by --ip --ip-nat --domain --conf, or none
 // Throws when a port cannot be bound.
 async function server_init({port, ssl}){
   let certs_start;
@@ -367,7 +367,8 @@ async function start_web(){
   await server_init({port: g_opt.port, ssl: g_opt.ssl});
 }
 
-// the json file of --conf: {"ip": ..., "domain": ...}, as --ip and --domain
+// the json file of --conf: {"ip": ..., "domain": ..., "ip_nat": true}, as
+// --ip --domain --ip-nat
 function conf_read(file){
   let conf;
   try {
@@ -378,7 +379,7 @@ function conf_read(file){
   if (!conf || typeof conf!='object' || Array.isArray(conf))
     throw Error('conf '+file+' must be a json object');
   for (let k in conf){
-    if (!str.is(k, 'ip', 'domain'))
+    if (!str.is(k, 'ip', 'domain', 'ip_nat'))
       throw Error('conf '+file+': invalid key '+k);
   }
   return conf;
@@ -421,6 +422,8 @@ async function _run(opt){
       conf_cli.ip = argv.shift();
     else if (a=='--domain')
       conf_cli.domain = argv.shift();
+    else if (a=='--ip-nat')
+      conf_cli.ip_nat = true;
     else if (a=='--conf')
       conf_file = argv.shift();
     else if (a=='--web')
@@ -443,8 +446,8 @@ async function _run(opt){
       throw 'missing value of --'+k;
     ssl[k] = conf_cli[k];
   }
-  if (!ssl.domain && ssl.ip)
-    throw '--ip needs --domain DOMAIN';
+  if (!ssl.domain && (ssl.ip || ssl.ip_nat))
+    throw '--ip and --ip-nat need --domain DOMAIN';
   if (conf_file && !ssl.domain)
     throw 'conf '+conf_file+': missing domain';
   g_opt.ssl = ssl.domain ? ssl : null;

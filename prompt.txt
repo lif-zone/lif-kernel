@@ -2257,3 +2257,24 @@ A port that cannot be bound stops the startup with one line, for example:
   server_init() calls it only after all the ports are bound, so no
   certificate is asked for when the startup fails.
 ---
+USER:
+D: we will only handle ec2 (and other cloud providers), not IGD/home PC. we
+can "detect" a potential for this if we find a private IP interface, and we
+DONT find any public IP interface (if we find even 1 public IP interface,
+then its probably just mismatching IPs in config). If we find this, we tell
+that there is no public IP on this server. If its EC2/google cloud/azure etc,
+then add --ip-nat, which tells us that this is an IP mapped via nat, and to
+just bind to all the non-loopback interfaces.
+
+CLAUDE:
+- web/ssl_s.js ssl_conf_resolve(): new conf.ip_nat. With it the given ips
+  are public addresses mapped by NAT: they need not be on an interface (must
+  be given, must not be private); it returns bind_ips = all the non-loopback
+  addresses of the machine. Without it, on a machine that has private
+  addresses and no public one, the error is "there is no public ip on this
+  server ... If it is EC2, Google Cloud, Azure or similar ... add --ip-nat".
+  A machine that has a public address keeps the "ip X is not an address of
+  this machine" error. do_ssl() binds dns on bind_ips and answers ips.
+- web/server_lib.js: --ip-nat (flag), "ip_nat" key in the conf file.
+- bin/lif-kernel.js: usage text.
+---

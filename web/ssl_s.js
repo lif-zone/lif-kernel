@@ -222,18 +222,27 @@ const domain_valid = d=>d.length<=253 &&
   /^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(d);
 
 // The IPs and domains the gateway serves: exactly what the command line
-// gave (--ip --domain --conf), no guessing.
-// conf: {ip, domain}, each 'a,b' or a list.
+// gave (--ip --ip-nat --domain --conf), no guessing.
+// conf: {ip, ip_nat, domain}. ip and domain: each 'a,b' or a list.
 // ip: each one must be an address of this machine. Without ip: all the
 // public addresses of this machine.
+// ip_nat: the ips are public addresses that a NAT maps to this machine
+// (EC2, Google Cloud, Azure...): they are not on its interfaces. The ports
+// are bound on all the addresses of the machine.
 // local_ips: for tests
-// Returns {ips, domains}. Throws when it cannot be served as asked.
+// Returns {ips, bind_ips, domains}. ips: answered in DNS. bind_ips: the
+// addresses to bind. Throws when it cannot be served as asked.
 export function ssl_conf_resolve(conf, local_ips){
   let domains = conf_list(conf.domain, 'domain');
   let ips = conf_list(conf.ip, 'ip');
   local_ips ||= get_local_ips();
+  let public_ips = local_ips.filter(ip=>!is_ip_no_route(ip));
   let found = 'the addresses of this machine: '+
     (local_ips.join(', ')||'none');
+  // a private address and no public one: probably a public ip mapped by NAT
+  let nat_hint = local_ips.length && !public_ips.length ?
+    ' If it is EC2, Google Cloud, Azure or similar, where the public ip'+
+    ' is mapped to this server by NAT, add --ip-nat' : '';
   if (!domains.length)
     throw Error('missing --domain DOMAIN');
   for (let d of domains){
@@ -243,15 +252,37 @@ export function ssl_conf_resolve(conf, local_ips){
   for (let ip of ips){
     if (!net.isIPv4(ip))
       throw Error('invalid ip '+ip);
-    if (!local_ips.includes(ip))
-      throw Error('ip '+ip+' is not an address of this machine. '+found);
+  }
+  if (conf.ip_nat){
+    if (!ips.length)
+      throw Error('--ip-nat needs --ip IP: the public ip of this server');
+    for (let ip of ips){
+      if (is_ip_no_route(ip)){
+        throw Error('ip '+ip+' is a private address: --ip-nat needs the '+
+          'public ip of this server');
+      }
+    }
+    if (!local_ips.length)
+      throw Error('no address to bind found on this machine');
+    return {ips, bind_ips: local_ips, domains};
+  }
+  for (let ip of ips){
+    if (local_ips.includes(ip))
+      continue;
+    if (nat_hint){
+      throw Error('there is no public ip on this server. '+found+'.'+
+        nat_hint);
+    }
+    throw Error('ip '+ip+' is not an address of this machine. '+found);
   }
   if (!ips.length){
-    ips = local_ips.filter(ip=>!is_ip_no_route(ip));
-    if (!ips.length)
-      throw Error('no public ip found on this machine. '+found);
+    ips = public_ips;
+    if (!ips.length){
+      throw Error('there is no public ip on this server. '+found+'.'+
+        (nat_hint && nat_hint+' and --ip IP (the public ip)'));
+    }
   }
-  return {ips, domains};
+  return {ips, bind_ips: ips, domains};
 }
 
 // the domains table of the DNS server: every domain on all the ips
@@ -263,7 +294,8 @@ function ssl_domains({ips, domains}){
   return ret;
 }
 
-// opt: {ip, domain} as given by the command line, see ssl_conf_resolve()
+// opt: {ip, ip_nat, domain} as given by the command line, see
+// ssl_conf_resolve()
 // Throws when the dns port cannot be bound.
 // Returns {sport, certs_start}. certs_start(): starts getting the
 // certificates: called once all the ports are bound.
@@ -271,7 +303,7 @@ export async function do_ssl(opt){
   let conf = ssl_conf_resolve(opt||{});
   let dns_s_opt = {ips: []};
   let sport = opt?.sport||443;
-  for (let ip of conf.ips)
+  for (let ip of conf.bind_ips)
     dns_s_opt.ips.push({address: ip, port: 53});
   await dns_s_start(dns_s_opt);
   console.log('service DNS port 53');
@@ -280,7 +312,9 @@ export async function do_ssl(opt){
   acme_cert_key = await get_acme_cert_key();
   let domains = ssl_domains(conf);
   set_domains(domains);
-  console.log('dns+ssl serving ip '+conf.ips.join(', ')+' %O', domains);
+  console.log('dns+ssl serving ip '+conf.ips.join(', ')+
+    (opt?.ip_nat ? ' (nat, bound on '+conf.bind_ips.join(', ')+')' : '')+
+    ' %O', domains);
   console.log('SSL: auto '+ssl_dir);
   // background: dont wait
   return {sport, certs_start: ()=>{ acme_check_if_need_ssl(); }};
