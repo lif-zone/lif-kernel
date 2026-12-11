@@ -81,12 +81,16 @@ async function webapp_resolve(){
     v = await lif_kv_get('dns/'+name_prefix);
     if (v?.error)
       return v;
+    if (!v)
+      return {page: ()=>page_domain_not_found(sub)};
     // webapp: a npm: or git: link, or the pkg given to boot_app()
-    if (v?.webapp)
+    if (v.webapp)
       return {webapp: v.webapp};
-    if (v?.site) // fallback backwards compat before 01-Dec-2026
+    if (v.site) // fallback backwards compat before 01-Dec-2026
       return {webapp: v.site};
-    return {page: ()=>page_domain_not_found(sub)};
+    if (v.redirect)
+      return {redirect: v.redirect};
+    return {error: 'invalid missing webapp kv', whois: true};
   }
   // root domain: http://localhost https://lifcoin.org
   if (location.pathname!='/')
