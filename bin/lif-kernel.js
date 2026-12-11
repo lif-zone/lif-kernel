@@ -7,7 +7,7 @@ import process from 'process';
 let cmd = process.argv[2];
 if (cmd=='serve' || cmd=='gateway'){
   process.argv.splice(2, 1); // strip the command, leave the options
-  await import(cmd=='serve' ? '../web/serve.js' : '../web/server.js');
+  await import(cmd=='serve' ? '../web/serve.js' : '../web/gateway.js');
 } else {
   console.error('lif-kernel usage:');
   console.error('  lif-kernel serve [-p PORT]');
