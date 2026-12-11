@@ -7,11 +7,12 @@ import path from 'path';
 import crypto from 'crypto';
 import {ext2mime} from '../mime_db.js';
 import '../compat/browser_env.js';
-import {esleep, assert_obj, path_starts, path_join, path_dots, qs_enc, OE,
+import {esleep, ewait, assert_obj, path_starts, path_join, path_dots, qs_enc, OE,
   path_file, path_is_dir, str, version as util_version, OA, url_http_to_ws,
 } from '../util.js';
 import {rpc_websocket, rpc_sock_pipe, websocket_pipe} from '../rpc.js';
 import {sni_cb, do_ssl} from './ssl_s.js';
+import {bind_error} from './dns_s.js';
 import {WebSocketServer} from 'ws';
 import {ws_trunk_accept, rpc_methods_lifnet_trunk, trunk_peer_add,
   trunk_router,
@@ -314,28 +315,41 @@ function http_redirect_https(req, res){
 
 let server;
 let sserver;
+// Listens on the port. Throws at once when the port cannot be bound,
+// telling which port and why (permission, in use...).
+async function server_listen(server, what, port, address){
+  let wait = ewait();
+  let on_error = err=>wait.throw(bind_error(what, port, address, err));
+  server.once('error', on_error);
+  server.listen(port, address, ()=>wait.return());
+  await wait;
+  server.off('error', on_error);
+}
+
 // ssl: {ip, domain} given by --ip --domain --conf, or none
+// Throws when a port cannot be bound.
 async function server_init({port, ssl}){
+  let certs_start;
   if (ssl){
     // production: ssl 433 and http 80 redirect to https
     sserver = https.createServer({SNICallback: sni_cb}, http_listener);
-    let {sport} = await do_ssl(ssl);
-    sserver.listen(sport, ()=>{
-      console.log(`Serving SSL ${g_opt.root} on https://DOMAIN:${sport}`);
-    });
+    let sport;
+    ({sport, certs_start} = await do_ssl(ssl));
+    await server_listen(sserver, 'https', sport);
+    console.log(`Serving SSL ${g_opt.root} on https://DOMAIN:${sport}`);
     sserver.on('upgrade', ws_upgrade_accept);
     let server_redir = http.createServer(http_redirect_https);
-    server_redir.listen(80, ()=>{
-      console.log('Service http://DOMAIN (port 80) redirect https://DOMAIN');
-    });
+    await server_listen(server_redir, 'http', 80);
+    console.log('Service http://DOMAIN (port 80) redirect https://DOMAIN');
   } else
     console.log('SSL: off (--domain DOMAIN to enable auto cert generation)');
   // localhost: local lif server, and dev server
   server = http.createServer(http_listener);
   server.on('upgrade', ws_upgrade_accept);
-  server.listen(port, '127.0.0.1', ()=>{
-    console.log(`Serving ${g_opt.root} on http://localhost:${port}`);
-  });
+  await server_listen(server, 'http', port, '127.0.0.1');
+  console.log(`Serving ${g_opt.root} on http://localhost:${port}`);
+  // all the ports are bound: certificates may be asked for
+  certs_start?.();
 }
 
 async function start_web(){

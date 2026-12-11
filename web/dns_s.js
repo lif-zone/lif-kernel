@@ -3,6 +3,8 @@
 // local testing port 5d: dig @localhost -p 54 test.com A
 import dns2 from 'dns2';
 import net from 'net';
+import '../compat/browser_env.js';
+import {ewait} from '../util.js';
 let D = +process.env.D || 0;
 const {Packet} = dns2;
 // based: dig @8.8.8.8 google.com SOA
@@ -213,7 +215,19 @@ function dns_server_handler(req, send, rinfo){
   } catch(err){ console.error('dns_s: error %s', err.stack||err); }
 }
 
-function create_dns_server(ips){
+// The error of a port that could not be bound: what, where, and why
+export function bind_error(what, port, address, err){
+  let why = err.code=='EACCES' ? 'permission denied' :
+    err.code=='EADDRINUSE' ? 'the port is already in use' :
+    err.code=='EADDRNOTAVAIL' ? 'not an address of this machine' :
+    err.message;
+  return Error('failed to bind '+what+' port '+port+
+    (address ? ' on '+address : '')+': '+why+
+    (err.code ? ' ('+err.code+')' : ''));
+}
+
+// throws when a port cannot be bound
+async function create_dns_server(ips){
   if (E.servers)
     throw new Error('dns_s: already started servers');
   E.servers = [];
@@ -222,15 +236,24 @@ function create_dns_server(ips){
     let server = dns2.createServer({udp: !E.noudp, tcp: !E.notcp,
       handle: dns_server_handler});
     server.on('close', ()=>console.log('dns_s: closed'));
-    server.on('error', err=>console.error('dns_s: error', err));
     console.log('dns_s: listen on %s udp+tcp ports %s', address, port);
+    let wait = ewait();
+    // udp and tcp may both fail: the first one is the error given
+    let on_error = (err, proto)=>
+      wait.throw(bind_error('dns '+(proto||''), port, address, err));
+    server.on('error', on_error);
+    server.once('listening', ()=>wait.return());
     server.listen({udp: {host: address, address, port},
       tcp: {host: address, address, port}});
+    await wait;
+    server.off('error', on_error);
+    server.on('error', err=>console.error('dns_s: error', err));
     E.servers.push(server);
   }
 }
 
-export function start(opt){
+// throws when a port cannot be bound
+export async function start(opt){
   if (E.servers)
     throw new Error('dns_s: already started');
   opt = opt||{};
@@ -244,7 +267,7 @@ export function start(opt){
   E.ttl_minimum = opt.ttl_refresh||DEF_TTL_MINIMUM;
   E.notcp = opt.notcp;
   E.noudp = opt.noudp;
-  create_dns_server(ips);
+  await create_dns_server(ips);
 }
 
 export function stop(){

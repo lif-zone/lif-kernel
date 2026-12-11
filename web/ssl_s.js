@@ -264,13 +264,16 @@ function ssl_domains({ips, domains}){
 }
 
 // opt: {ip, domain} as given by the command line, see ssl_conf_resolve()
+// Throws when the dns port cannot be bound.
+// Returns {sport, certs_start}. certs_start(): starts getting the
+// certificates: called once all the ports are bound.
 export async function do_ssl(opt){
   let conf = ssl_conf_resolve(opt||{});
   let dns_s_opt = {ips: []};
   let sport = opt?.sport||443;
   for (let ip of conf.ips)
     dns_s_opt.ips.push({address: ip, port: 53});
-  dns_s_start(dns_s_opt);
+  await dns_s_start(dns_s_opt);
   console.log('service DNS port 53');
   acme_init({set_txt, rm_txt});
   acme_account_key = await get_acme_account_key();
@@ -278,7 +281,7 @@ export async function do_ssl(opt){
   let domains = ssl_domains(conf);
   set_domains(domains);
   console.log('dns+ssl serving ip '+conf.ips.join(', ')+' %O', domains);
-  acme_check_if_need_ssl(); // background: dont wait
   console.log('SSL: auto '+ssl_dir);
-  return {sport};
+  // background: dont wait
+  return {sport, certs_start: ()=>{ acme_check_if_need_ssl(); }};
 }

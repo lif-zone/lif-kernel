@@ -2239,3 +2239,21 @@ The gateway's servers are no longer configured in web/hosts.js:
   "lif-kernel: <message>" and exits 1.
 - bin/lif-kernel.js: usage text.
 ---
+USER:
+B) Ports: binding to a port must fail immediatly, (telling it failed to bind
+to a port, with the error message (permission, in use...)). lets now do B
+
+CLAUDE:
+A port that cannot be bound stops the startup with one line, for example:
+"lif-kernel: failed to bind dns udp port 53 on 1.2.3.4: permission denied
+(EACCES)".
+- web/dns_s.js: bind_error(what, port, address, err) (exported).
+  create_dns_server() and start() are async and throw when the udp or tcp
+  port of an address cannot be bound (before: only logged).
+- The waits use util.js ewait() wait objects (no new Promise).
+- web/server_lib.js: server_listen() awaits the bind of https (443), the
+  http redirect (80) and the localhost port, and throws bind_error().
+- web/ssl_s.js: do_ssl() awaits the dns bind and returns certs_start();
+  server_init() calls it only after all the ports are bound, so no
+  certificate is asked for when the startup fails.
+---
