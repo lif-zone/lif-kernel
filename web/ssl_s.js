@@ -30,10 +30,15 @@ let D = +process.env.D || 0;
 
 const MS = {
   SEC: 1000,
+  MIN: 60*1000,
   WEEK: 7*24*3600*1000,
   MONTH: 30*24*3600*1000,
 };
 const ssl_dir = process.env.HOME+'/lif.ssl';
+// the certificates are checked every acme_check_ms. After a certificate
+// that failed to be issued the next try is in acme_retry_ms.
+const acme_check_ms = MS.WEEK;
+const acme_retry_ms = 10*MS.MIN;
 let acme_cert_key, acme_account_key;
 
 // XXX: copy from date.js
@@ -142,7 +147,9 @@ const set_cert = async(domain, file_cert, file_key, cert, key)=>{
     to_sql(valid_from), to_sql(valid_to));
 };
 
+// returns true when a certificate failed to be issued
 const _acme_check_if_need_ssl = async()=>{
+  let failed = false;
   try {
     console.log('ssl: acme_check_if_need_ssl');
     let queue = [];
@@ -169,6 +176,7 @@ const _acme_check_if_need_ssl = async()=>{
           account_key: acme_account_key, cert_key: acme_cert_key});
       } catch(err){
         console.error('ssl: failed issue acme cert %s %s', name, err);
+        failed = true;
         continue;
       }
       let o = get_acme_cert_files(name);
@@ -184,13 +192,17 @@ const _acme_check_if_need_ssl = async()=>{
     }
   } catch(err){ console.error('acme: check_if_need_ssl failed %O',
     err.stack);
+    failed = true;
   }
+  return failed;
 };
 
 const acme_check_if_need_ssl = async()=>{
   while (1){
-    await _acme_check_if_need_ssl();
-    await esleep(MS.WEEK);
+    let failed = await _acme_check_if_need_ssl();
+    if (failed)
+      console.log('ssl: retry in %s minutes', acme_retry_ms/MS.MIN);
+    await esleep(failed ? acme_retry_ms : acme_check_ms);
   }
 };
 

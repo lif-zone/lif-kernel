@@ -2302,3 +2302,13 @@ So the two proofs of a certificate (domain and *.domain, both under
 _acme-challenge.domain) are published together, and each is removed when
 its challenge ends.
 ---
+USER:
+H: make the next retry in 10 minutes. (show me the config variable line its
+defined)
+
+CLAUDE:
+web/ssl_s.js: acme_retry_ms = 10*MS.MIN (and acme_check_ms = MS.WEEK).
+_acme_check_if_need_ssl() returns true when a certificate failed to be
+issued; acme_check_if_need_ssl() then sleeps acme_retry_ms instead of a
+week, and logs "ssl: retry in 10 minutes".
+---
