@@ -2351,3 +2351,14 @@ The file operations of ssl_s.js are sync (fs.*Sync), by the user's request:
 small files, read at startup and written once per certificate.
 J (staging switch) dropped by the user's decision.
 ---
+USER:
+N: for now we will not support mynode.co.uk and apps.mycompany.com (3 level
+domains). Can give an error message (and exit) if detected that we were
+given such a domain name in conf
+
+CLAUDE:
+web/ssl_s.js ssl_conf_resolve(): a domain that is not of two parts is
+refused: "domain X is not supported: only a two part domain (as
+example.com). example.co.uk and apps.example.com are not supported yet".
+The gateway prints it and exits (--domain and the conf file).
+---

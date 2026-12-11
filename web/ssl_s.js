@@ -277,6 +277,13 @@ export function ssl_conf_resolve(conf, local_ips){
   for (let d of domains){
     if (!domain_valid(d))
       throw Error('invalid domain '+d);
+    // the browser side takes the last two parts of a host name as the
+    // domain, see util.js lif_domain_parse()
+    if (d.split('.').length!=2){
+      throw Error('domain '+d+' is not supported: only a two part domain'+
+        ' (as example.com) supported. '+
+        'example.co.uk and example.company.com are not supported yet');
+    }
   }
   for (let ip of ips){
     if (!net.isIPv4(ip))
