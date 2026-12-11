@@ -326,7 +326,8 @@ async function server_listen(server, what, port, address){
   server.off('error', on_error);
 }
 
-// ssl: {ip, ip_nat, domain} given by --ip --ip-nat --domain --conf, or none
+// ssl: {ip, ip_nat, domain, mx} given by --ip --ip-nat --domain --mx --conf,
+// or none
 // Throws when a port cannot be bound.
 async function server_init({port, ssl}){
   let certs_start;
@@ -367,8 +368,8 @@ async function start_web(){
   await server_init({port: g_opt.port, ssl: g_opt.ssl});
 }
 
-// the json file of --conf: {"ip": ..., "domain": ..., "ip_nat": true}, as
-// --ip --domain --ip-nat
+// the json file of --conf: {"ip": ..., "domain": ..., "ip_nat": true,
+// "mx": ...}, as --ip --domain --ip-nat --mx
 function conf_read(file){
   let conf;
   try {
@@ -379,7 +380,7 @@ function conf_read(file){
   if (!conf || typeof conf!='object' || Array.isArray(conf))
     throw Error('conf '+file+' must be a json object');
   for (let k in conf){
-    if (!str.is(k, 'ip', 'domain', 'ip_nat'))
+    if (!str.is(k, 'ip', 'domain', 'ip_nat', 'mx'))
       throw Error('conf '+file+': invalid key '+k);
   }
   return conf;
@@ -416,7 +417,7 @@ async function _run(opt){
       g_opt.js_map = false;
     else if (a=='-s' || a=='--ssl')
       throw '--ssl was replaced by --domain DOMAIN';
-    else if (v=str.starts(a, '--ip=', '--domain=', '--conf='))
+    else if (v=str.starts(a, '--ip=', '--domain=', '--conf=', '--mx='))
       argv.unshift(v.start.slice(0, -1), v.rest);
     else if (a=='--ip')
       conf_cli.ip = argv.shift();
@@ -424,6 +425,8 @@ async function _run(opt){
       conf_cli.domain = argv.shift();
     else if (a=='--ip-nat')
       conf_cli.ip_nat = true;
+    else if (a=='--mx')
+      conf_cli.mx = argv.shift();
     else if (a=='--conf')
       conf_file = argv.shift();
     else if (a=='--web')
@@ -446,8 +449,8 @@ async function _run(opt){
       throw 'missing value of --'+k;
     ssl[k] = conf_cli[k];
   }
-  if (!ssl.domain && (ssl.ip || ssl.ip_nat))
-    throw '--ip and --ip-nat need --domain DOMAIN';
+  if (!ssl.domain && (ssl.ip || ssl.ip_nat || ssl.mx))
+    throw '--ip, --ip-nat and --mx need --domain DOMAIN';
   if (conf_file && !ssl.domain)
     throw 'conf '+conf_file+': missing domain';
   g_opt.ssl = ssl.domain ? ssl : null;

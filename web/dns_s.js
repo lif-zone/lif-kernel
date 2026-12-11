@@ -137,10 +137,15 @@ function res_type_txt(name, info){
   return get_txt(name).map(data=>({name, type, class: c, ttl: 5, data}));
 }
 
+// The mail server of a name.
+// A base domain (pub.site): the mx of its conf (--mx); none when not set.
+// A sub-domain (abc.pub.site): the server itself, by its own name.
 function res_type_mx(name, info){
   let type = Packet.TYPE.MX, c = Packet.CLASS.IN;
-  return [{name, type, class: c, ttl: E.ttl,
-    exchange: 'mail5.holaspark.com', priority: 10}];
+  let is_base = info.name==info.parent;
+  let mx = is_base ? info.mx||[] : [name.toLowerCase()];
+  return mx.map(exchange=>({name, type, class: c, ttl: E.ttl, exchange,
+    priority: 10}));
 }
 
 // CAA is optional for security that letsencrypt.org and others first request

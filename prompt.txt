@@ -2312,3 +2312,20 @@ _acme_check_if_need_ssl() returns true when a certificate failed to be
 issued; acme_check_if_need_ssl() then sleeps acme_retry_ms instead of a
 week, and logs "ssl: retry in 10 minutes".
 ---
+USER:
+the email for the 'base' domain (pub.site, lifnet.com...) should be a
+configurable options (command line and conf) - if not configured - then
+should not have MX. --mx MX can be used ({"mx": ...} in conf). the
+sub-domains (*.pub.site), should be the server itself. In the future it will
+accept also incoming SMTP connections.
+
+CLAUDE:
+The hardcoded MX (mail5.holaspark.com) is removed.
+- web/dns_s.js res_type_mx(): a base domain answers the mx of its record
+  (none when not set); a sub-domain answers its own name (the server).
+- web/hosts.js hosts_domains({ips, domains, mx}): the record has mx.
+- web/ssl_s.js ssl_conf_resolve(): conf.mx ('a,b' or a list), checked as a
+  host name, returned as mx.
+- web/server_lib.js: --mx MX, "mx" key in the conf file.
+- bin/lif-kernel.js: usage text.
+---
