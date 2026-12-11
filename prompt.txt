@@ -2382,3 +2382,24 @@ CLAUDE:
   gateway prints the text and exits (1). With a still valid certificate
   (renewal) it prints it, keeps serving and retries in 10 minutes.
 ---
+USER:
+update the README with the gateway --ip --domain instructions. (then:) no
+options in the README, that is all in the usage. just a few short positive
+examples of typical use: serve a repository, run a gateway on a VPS.
+
+CLAUDE:
+README.md: new section "Examples", before Disclaimer: serve a webapp from
+its directory, and a gateway for my-domain.com on a VPS (--ip --domain),
+with one line that the gateway checks the setup at startup. No options
+table, no DNS/NAT/MX instructions.
+---
+USER:
+the options should be all in the usage when running the command with
+unknown arguments.
+
+CLAUDE:
+An unknown argument now prints the usage after the error line (before:
+only "invalid arg X"). web/server_lib.js: usage() (moved from
+bin/lif-kernel.js, which calls it); the "invalid arg" errors carry
+usage: true and run() prints the usage for them.
+---

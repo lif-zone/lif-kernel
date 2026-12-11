@@ -386,12 +386,31 @@ function conf_read(file){
   return conf;
 }
 
-// a failure at startup: one line, and exit
+export function usage(){
+  console.error('lif-kernel usage:');
+  console.error('  lif-kernel serve [-p PORT]');
+  console.error('  lif-kernel gateway [-p PORT] [--domain DOMAIN[,DOMAIN]]');
+  console.error('    [--ip IP[,IP]] [--ip-nat] [--mx MX] [--conf PATH]');
+  console.error('  --domain: serve these domains: their DNS (port 53), SSL');
+  console.error('    certificates, https (443) and http (80)');
+  console.error('  --ip: the addresses to serve on. default: all the public');
+  console.error('    addresses of this machine');
+  console.error('  --ip-nat: the --ip is a public address that a NAT maps');
+  console.error('    to this server (EC2, Google Cloud, Azure...)');
+  console.error('  --mx: the mail server of the domains. default: no MX');
+  console.error('  --conf: a json file: {"ip": [...], "domain": [...],');
+  console.error('    "ip_nat": true, "mx": "..."}');
+}
+
+// a failure at startup: one line, and exit. An argument that is not known
+// also prints the usage.
 async function run(opt){
   try {
     await _run(opt);
   } catch(err){
     console.error('lif-kernel: '+(err?.message||err));
+    if (err?.usage)
+      usage();
     process.exit(1);
   }
 }
@@ -438,10 +457,10 @@ async function _run(opt){
       let peer_url = argv.shift();
       g_opt.peers = [...(g_opt.peers||[]), peer_url];
     } else
-      throw 'invalid arg '+a;
+      throw {usage: true, message: 'invalid arg '+a};
   }
   if (argv.length)
-    throw 'invalid args '+JSON.stringify(argv);
+    throw {usage: true, message: 'invalid args '+JSON.stringify(argv)};
   // what the gateway serves: the conf file, then the command line over it
   let ssl = {...(conf_file ? conf_read(conf_file) : {})};
   for (let k in conf_cli){

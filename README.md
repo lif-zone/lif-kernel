@@ -18,6 +18,30 @@ Open a browser http://localhost:3000
 
 ```
 
+## Examples
+
+Serve a webapp that you develop, from its directory:
+
+```
+$ cd my-app
+$ npx lif-kernel serve -p 3000
+```
+
+Open a browser http://localhost:3000
+
+Run a gateway. You registered `my-domain.com` and want to run it on a VPS
+with the IP 60.1.2.3:
+
+```
+$ sudo npx lif-kernel gateway --ip 60.1.2.3 --domain my-domain.com
+```
+
+Now all LIF domains are served from there: `wallet.my-domain.com`,
+`explorer.my-domain.com` etc.
+
+When it starts, the gateway checks the setup (the IP, the DNS of the
+domain) and tells what to set up if something is missing.
+
 ## Disclaimer
 
 Lif does not guarantee you against theft or lost funds due to bugs, mishaps,
