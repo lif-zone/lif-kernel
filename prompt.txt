@@ -2339,3 +2339,15 @@ removed. E.email stays as an internal setting, not set by anything; the
 certificate request passes it, so the account is registered with no
 contact.
 ---
+USER:
+drop the staging switch. lets do the key permissions
+
+CLAUDE:
+web/ssl_s.js: the private key files in ~/lif.ssl (acme account key, acme
+cert key, acme_star_<domain>.key) are written with mode 600 (key_write()).
+A key file that already exists with wider permissions is closed to 600
+when it is read (key_read()). The .crt files are not changed (public).
+The file operations of ssl_s.js are sync (fs.*Sync), by the user's request:
+small files, read at startup and written once per certificate.
+J (staging switch) dropped by the user's decision.
+---

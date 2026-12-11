@@ -11,7 +11,6 @@ import {E as dns_s, domain_lookup, start as dns_s_start, set_domains,
 import {E as acme, request_cert, init as acme_init} from './ssl_acme.js';
 import {hosts_domains} from './hosts.js';
 import {is_ip_no_route} from '../net/ip_util.js';
-const efs = fs.promises;
 let D = +process.env.D || 0;
 
 // DNS Setup
@@ -84,11 +83,11 @@ function get_acme_cert_files(domain){
 async function load_cert(domain, opt){
   let file_cert = opt.cert, file_key = opt.key, cert, key;
   try {
-  cert = await efs.readFile(file_cert);
+  cert = fs.readFileSync(file_cert);
   } catch(err){
     return void console.log(`cert not found ${file_cert}`);
   }
-  key = await efs.readFile(file_key);
+  key = key_read(file_key);
   await set_cert(domain, file_cert, file_key, cert, key);
   return true;
 }
@@ -106,17 +105,33 @@ function cert_valid_for(valid_from, valid_to){
   return valid_to - ts;
 }
 
+// A private key file is readable and writable by its owner only
+const key_mode = 0o600;
+function key_write(file, data){
+  fs.writeFileSync(file, data, {mode: key_mode});
+  // the mode of writeFileSync() is used only when it creates the file
+  fs.chmodSync(file, key_mode);
+}
+// reads a key file, and closes its permissions when they were left open
+function key_read(file){
+  let data = fs.readFileSync(file);
+  let st = fs.statSync(file);
+  if ((st.mode&0o777)!=key_mode)
+    fs.chmodSync(file, key_mode);
+  return data;
+}
+
 async function get_key(opt){
   let file = ssl_dir+'/'+opt.file, pem;
-  await efs.mkdir(ssl_dir, {recursive: true});
+  fs.mkdirSync(ssl_dir, {recursive: true});
   try {
-    pem = await efs.readFile(file);
+    pem = key_read(file);
   } catch(err){ console.log('ssl: acme key not found at %s ', file); }
   if (pem)
     return new Buffer(pem);
   let key = await opt.func();
   console.log('ssl: save acme key at %s', file);
-  await efs.writeFile(file, key.toString());
+  key_write(file, key.toString());
   return key;
 }
 const get_acme_account_key = ()=>get_key({file: 'acme_account_key.pem',
@@ -180,11 +195,11 @@ const _acme_check_if_need_ssl = async()=>{
         continue;
       }
       let o = get_acme_cert_files(name);
-      try { await efs.writeFile(o.cert, cert.toString()); }
+      try { fs.writeFileSync(o.cert, cert.toString()); }
       catch(err){
         console.error('ssl: failed save cert %s %s', o.cert, err);
       } try {
-        await efs.writeFile(o.key, acme_cert_key.toString());
+        key_write(o.key, acme_cert_key.toString());
       }
       catch(err){
         console.error('ssl: failed save key %s %s', o.key, err); }
