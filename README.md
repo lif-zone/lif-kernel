@@ -1,23 +1,30 @@
-# Lifcoin
+# lif-kernel
 
 [![lint](https://github.com/lif-zone/lif-kernel/actions/workflows/lint.yml/badge.svg)](https://github.com/lif-zone/lif-kernel/actions/workflows/lint.yml)
 [![test](https://github.com/lif-zone/lif-kernel/actions/workflows/test.yml/badge.svg)](https://github.com/lif-zone/lif-kernel/actions/workflows/test.yml)
 
 **LIF** (liff, leaf, life, chai, 18) is JS OS and Network.
-[LIF Network][lif.zone]
 
-## Install
+lif-kernel is the kernel of the LIF operating system. It gives the core
+services of the system: everything that is needed so that you can register
+a domain and use it in any LIF site (pub.site, lif.net etc):
+
+- The DNS server.
+- The SSL (https) server.
+- npm + webpack at runtime, in the service worker of the browser: the
+  source code of a site is loaded directly from npm, GitHub, GitLab,
+  Bitcoin inscriptions, IPFS or BitTorrent, and is transpiled and linked in
+  the browser.
+
+## Run
+
+A single command runs everything:
 
 ```
-$ git clone https://github.com/lif-zone/lif-kernel
-$ cd lif-kernel
-$ npm install
-$ node bin/lif-kernel.js gateway -p 3000
+$ npx lif-kernel gateway -p 3000
 ```
 
-Open a browser http://localhost:3000
-
-## Examples
+Open http://localhost:3000 in the browser, and start surfing to LIF sites.
 
 Serve a webapp that you develop, from its directory:
 
@@ -26,10 +33,8 @@ $ cd my-app
 $ npx lif-kernel serve -p 3000
 ```
 
-Open a browser http://localhost:3000
-
-Run a gateway. You registered `my-domain.com` and want to run it on a VPS
-with the IP 60.1.2.3:
+Run a gateway on your own domain. You registered `my-domain.com` and want
+to run it on a VPS with the IP 60.1.2.3:
 
 ```
 $ sudo npx lif-kernel gateway --ip 60.1.2.3 --domain my-domain.com
@@ -40,6 +45,34 @@ Now all LIF domains are served from there: `wallet.my-domain.com`,
 
 When it starts, the gateway checks the setup (the IP, the DNS of the
 domain) and tells what to set up if something is missing.
+
+## Write a webapp
+
+[lif-basic](https://github.com/lif-zone/lif-basic) is a minimal React
+webapp: three files, no build step. Start from it.
+
+## LIF sites
+
+| Site | Live | What it is |
+|------|------|------------|
+| [lif-wallet](https://github.com/lif-zone/lif-wallet) | [wallet.pub.site](https://wallet.pub.site) | Lifcoin wallet: send, receive, register domains |
+| [lif-wallet](https://github.com/lif-zone/lif-wallet) | [wallet.pub.site/?mine](https://wallet.pub.site/?mine) | Lifcoin miner, in the browser |
+| [lif-explorer](https://github.com/lif-zone/lif-explorer) | [explorer.pub.site](https://explorer.pub.site) | Blockchain explorer |
+| [lif-whois](https://github.com/lif-zone/lif-whois) | [whois.pub.site](https://whois.pub.site) | WHOIS for LIF domain names |
+| [lif-coin](https://github.com/lif-zone/lif-coin) | [fullnode.pub.site](https://fullnode.pub.site) | Lifcoin full node, in the browser |
+| [lif-os](https://github.com/lif-zone/lif-os) | [os.pub.site](https://os.pub.site) | OS desktop |
+| [lif-basic](https://github.com/lif-zone/lif-basic) | [lif-basic.pub.site](https://lif-basic.pub.site) | React example |
+
+## Develop lif-kernel
+
+```
+$ git clone https://github.com/lif-zone/lif-kernel
+$ cd lif-kernel
+$ npm install
+$ npm run gateway
+```
+
+Open a browser http://localhost:1842
 
 ## Disclaimer
 
@@ -73,5 +106,3 @@ use, and full halting any further use and/or distribution.
 - Copyright (c) 2014-2017, Christopher Jeffrey (MIT License).
 
 See LICENSE for more info.
-
-[lif.zone]: https://lif.zone

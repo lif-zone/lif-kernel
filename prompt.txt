@@ -2421,3 +2421,17 @@ README.md Install: the command was "node ./server -p 3000", a file that
 does not exist; now "node bin/lif-kernel.js gateway -p 3000". The "Open a
 browser" line was inside the code block; moved out of it.
 ---
+USER:
+README: #1 title and what the kernel is (the kernel of the operating
+system: DNS server, SSL server, npm+webpack in the service worker, loading
+from npm, github, gitlab, bitcoin inscriptions, ipfs, bittorrent). #3 npx
+examples first: a single command that runs everything. #4 link to
+lif-basic. #5 list the sites, one line each. #7 remove the lif.zone link.
+
+CLAUDE:
+README.md: title "lif-kernel"; a paragraph and list of what the kernel
+gives; "Run" (npx lif-kernel gateway -p 3000, serve, gateway on a domain)
+before the clone section, now "Develop lif-kernel" with npm run gateway;
+"Write a webapp" linking lif-basic; "LIF sites" table; the lif.zone link
+removed. The </legalese> line is left (intentional, from bcoin).
+---
