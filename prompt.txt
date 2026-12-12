@@ -2740,3 +2740,32 @@ of the file, kernel_etag of __CONF__, the replacements and the etag of the
 body. res_send_file() calls it and keeps only the answer (304 or the
 body).
 ---
+USER:
+Now add the tr_cache_t caching (the result of a file with tr is not
+calculated again on every request, its stored in a table by path).
+
+CLAUDE:
+web/server_lib.js: tr_cache_t[path] holds the last result of
+tr_file_get() ({body, etag}) with what it was made of: the tr table, the
+time and size of the file, and kernel_etag (of a tr with __CONF__).
+tr_file_get(_path, tr, e) returns the stored result while those are the
+same, and makes it again when one of them changed. e: the stat that
+res_send_file() already has.
+---
+USER:
+The caching came out strange. All the caching is in tr_cache_t, nothing of
+it in kernel_etag(). A row stores tm (Date.now() of its check). If more
+than 1 second passed, or the mtime/size of the file changed: tm is set to
+now, the kernel version is calculated (only with tr.__CONF__) and compared
+with the stored one; the body is made again only if it changed, or the
+file changed.
+
+CLAUDE:
+web/server_lib.js: kernel_etag() only calculates (its own 1 second check
+is removed). tr_cache_t[path] = {tm, tr, e, etag (the kernel version),
+body, body_etag (the http etag)}. tr_file_get(): the file is the same and
+under a second since tm: the row is returned. Otherwise the kernel version
+is calculated; the file and the version are the same: tm is set and the
+row is returned; else the row is made again. res_send_file() uses body and
+body_etag.
+---

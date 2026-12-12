@@ -141,39 +141,54 @@ function req_not_modified(req, {etag, lmod}){
 const kernel_files = ['lif_kernel_sw.js', 'sw_boot.js', 'kernel.js',
   'util.js', 'rpc.js', 'lpm.js', 'reg.js', 'ast.js', 'sha256.js', 'sha1.js',
   'semver.js', 'semver_full.js', 'mime_db.js', 'compat/events.js'];
-let kernel_etag_v, kernel_etag_tm = 0;
 
 // calculate an 'etag' for a version for lif-kernel service worker, to force
 // reload upon update of any of its files
 function kernel_etag(){
-  let now = Date.now();
-  if (kernel_etag_v && now-kernel_etag_tm<1000)
-    return kernel_etag_v;
-  kernel_etag_tm = now;
   let dir = path.join(import.meta.dirname, '..');
   let s = '';
   for (let file of kernel_files){
     let e = fs.statSync(path.join(dir, file), {throwIfNoEntry: false});
     s += file+':'+(e ? Math.floor(e.mtimeMs)+':'+e.size : '')+'\n';
   }
-  return kernel_etag_v = crypto.createHash('sha1').update(s).digest('hex')
-    .slice(0, 16);
+  return crypto.createHash('sha1').update(s).digest('hex').slice(0, 16);
 }
 
-// a file with tr: its body, with the replacements made, and the etag of
-// that body
-function tr_file_get(_path, tr){
+// tr_cache_t[path]: the last result of tr_file_get() of the file:
+// tm: when it was last checked
+// tr: the table of the replacements
+// e: the stat of the file (its time and size)
+// etag: the version of the kernel (of a tr with __CONF__)
+// body, body_etag: the body with the replacements made, and its http etag
+let tr_cache_t = {};
+// checked when the file changed, or a second after the last check. The
+// body is made again only if the file or the version of the kernel changed
+function tr_file_get(_path, tr, e){
+  let c = tr_cache_t[_path];
+  let now = Date.now();
+  let file_same = c && c.tr==tr && c.e.mtimeMs==e.mtimeMs &&
+    c.e.size==e.size;
+  if (file_same && now-c.tm<=1000)
+    return c;
+  let etag = tr.__CONF__ ? kernel_etag() : undefined;
+  if (file_same && c.etag==etag){
+    c.tm = now;
+    return c;
+  }
+  c = tr_cache_t[_path] = {tm: now, tr, e, etag};
   let body = fs.readFileSync(_path, 'utf8');
-  tr = {...tr};
+  let _tr = {...tr};
   // the conf of index.html: with the version of the kernel
-  if (tr.__CONF__)
-    tr.__CONF__ = {...tr.__CONF__, kernel_etag: kernel_etag()};
-  for (let [search, replace] of OE(tr)){
+  if (_tr.__CONF__)
+    _tr.__CONF__ = {..._tr.__CONF__, kernel_etag: etag};
+  for (let [search, replace] of OE(_tr)){
     if (typeof replace!='string')
       replace = JSON.stringify(replace);
     body = body.replaceAll(search, replace);
   }
-  return {body, etag: etag_get(body)};
+  c.body = body;
+  c.body_etag = etag_get(body);
+  return c;
 }
 
 // disk files have lmod and etag. tr generated filed only etag
@@ -193,7 +208,7 @@ function res_send_file(req, res, _path){
   let h = {};
   headers_set({h, ctype});
   if (opt?.tr){
-    let {body, etag} = tr_file_get(_path, opt.tr);
+    let {body, body_etag: etag} = tr_file_get(_path, opt.tr, e);
     h['etag'] = etag;
     if (req_not_modified(req, {etag}))
       return res.writeHead(304, h).end();
