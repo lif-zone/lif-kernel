@@ -922,10 +922,47 @@ async function _boot_kernel(){
       clog('page reload - clear kernel cache');
       await kernel_chan.call('reload');
     }
-    slow = eslow('boot_worker chan');
-    await boot_worker_sync_connect();
+    // once: boot_worker has no channel to the kernel (it reaches it by
+    // fetch), so a new kernel does not change it
+    if (!boot_worker){
+      slow = eslow('boot_worker chan');
+      await boot_worker_sync_connect();
+      slow.end();
+    }
     D && clog('conn_kernel chan end');
-    slow.end();
+  };
+  // The service worker was started again under this page: the channel to
+  // the previous kernel is dead. A new channel is made, and the calls that
+  // wait for an answer of the previous kernel are sent again on it: for the
+  // caller the call just took longer. All that a call sets is in the memory
+  // of the kernel, that the new kernel does not have, so sending again is
+  // right.
+  const conn_kernel_restart = async instance=>{
+    let prev = kernel_chan;
+    let waiting = Object.values(prev?.req||{});
+    clog('lif kernel restarted: instance '+kernel_instance+' -> '+instance
+      +', calls sent again ('+waiting.length+'): '
+      +waiting.map(req=>req.method).join(' '));
+    kernel_instance = instance;
+    // taken out of the previous channel: its close does not fail them
+    if (prev)
+      prev.req = {};
+    try {
+      await conn_kernel();
+    } catch(err){
+      cerror('lif kernel restarted: failed to connect', err);
+      for (let req of waiting)
+        req.wait.throw(err);
+      return;
+    }
+    for (let req of waiting)
+      call_again(req);
+  };
+  // req: of the previous channel. Its caller gets the answer of the call on
+  // the new channel
+  const call_again = async req=>{
+    req.wait.return(await kernel_chan._call(req.method,
+      req.request.params));
   };
   // this boots the app if the SW has been installed before or
   // immediately after registration
@@ -937,11 +974,7 @@ async function _boot_kernel(){
     let started = event.data?.lif_kernel_started;
     if (!started || started.instance==kernel_instance)
       return;
-    // the calls that wait for an answer of the previous kernel
-    let waiting = Object.values(kernel_chan?.req||{}).map(req=>req.method);
-    clog('lif kernel restarted: instance '+kernel_instance+' -> '
-      +started.instance+', calls waiting for the previous kernel ('
-      +waiting.length+'): '+waiting.join(' '));
+    conn_kernel_restart(started.instance);
   });
   slow = eslow('sw conn');
   await conn_kernel();

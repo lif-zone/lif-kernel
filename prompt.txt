@@ -2599,3 +2599,14 @@ the message of another instance, a log: the old and the new instance, and
 the calls that wait for the previous kernel. Nothing else is done yet (no
 reconnect).
 ---
+USER:
+now the page reconnect and re-send
+
+CLAUDE:
+boot.js: conn_kernel_restart(): on the "kernel started" message of another
+instance, the calls that wait on the previous channel are taken out of it,
+a new channel is made (conn_kernel()), and each call is sent again on it:
+its caller gets that answer. A failed connect fails the waiting calls.
+boot_worker is connected once (it has no channel to the kernel), not on
+every conn_kernel().
+---
