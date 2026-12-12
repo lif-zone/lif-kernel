@@ -18,8 +18,23 @@
 
 lif-kernel is the kernel of the LIF operating system. It gives the core
 services of the system: everything that is needed so that you can register
-a domain and use it in any LIF site ([lif.net](https://lif.net), pub.site
-etc).
+a domain and use it in any LIF participating site nodes
+([add yours!](#add-your-own-node)):
+
+[lif.net](https://lif.net) |
+[pub.site](https://pub.site) |
+[fartyfart.com](https://fartyfart.com) |
+[zon.life](https://zon.life) |
+[lif-coin.com](https://lif-coin.com) |
+[bright.life](https://bright.life) |
+[lif.site](https://lif.site) |
+[lifnet.net](https://lifnet.net) |
+[lifnet.com](https://lifnet.com) |
+[lifcoin.com](https://lifcoin.com) |
+[site.center](https://site.center) |
+[lifsite.com](https://lifsite.com) |
+[lifnet.io](https://lifnet.io) |
+[lifcoin.org](https://lifcoin.org)
 
 ## Run
 

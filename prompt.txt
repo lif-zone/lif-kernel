@@ -2486,3 +2486,19 @@ bitcoin/inscriptions/ipfs/bittorrent.
 CLAUDE:
 README.md: the eight headings renamed, and the links to them updated.
 ---
+USER:
+intro: "...use it in any LIF participating site nodes (add yours!):" then
+all the participating nodes that appear in ~/deploy_env/conf, as links.
+
+CLAUDE:
+README.md: the intro sentence changed; "add yours!" links to "Add your own
+node"; the 14 domains of deploy_env/conf listed as links, lif.net and
+pub.site first.
+---
+USER:
+make the spacing much more between node names (3 spaces instead of 1)
+
+CLAUDE:
+README.md: " | " between the node links (first tried an &nbsp;; the user
+then offered " | ").
+---
