@@ -2793,3 +2793,11 @@ the source accepts (was refused: true, fail_cdn: true), and refused:
 continues to the next source; only 'mod' is remembered
 (src_refused_set()).
 ---
+USER:
+Now add .jpg and .webp to the statically list.
+
+CLAUDE:
+reg.js: statically_file_allowed: .jpg and .webp added (statically.io
+redirects them to raw.githubusercontent.com), so statically.io is not
+asked for them.
+---

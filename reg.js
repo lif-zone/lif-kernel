@@ -125,20 +125,13 @@ function _gh_ver(u){
     return 'latest';
   return _ver;
 }
-// refused(text) of a source: text is its answer of 403. Is it a refusal of
-// the package itself (and not a rate limit, or anything else of the cdn).
-// jsdelivr: 'Package size exceeded the configured limit of 50 MB. Try
-// https://github.com/... instead.'
+// jsdelivr refuses serving >=50MB git repositories with 403 and the text
+// 'Package size exceeded the configured limit of 50 MB....'
 const jsdelivr_refused = text=>text.includes('Package size exceeded');
-// file_allowed(file) of a source: does it serve a file of this type. file:
-// the path of the file ('/dir/main.ts'). A source that does not is not
-// asked for the file: silently, its not a failure of it.
-// statically.io blocks types of files by their ending, for any package: it
-// answers 403 'File type not allowed', without cors. .ts is blocked (.d.ts
-// too): its also the ending of a video file. The list: what was seen
-// blocked. Its not known in full, and it may change.
+// statically refuses to serve image and video files with 403 and
+// 302 to raw.githubusercontent.com
 const statically_file_allowed = file=>!str.ends(file, '.ts', '.mp4',
-  '.webm');
+  '.webm', '.jpg', '.webp');
 
 let reg_cdn = {
   npm: {
