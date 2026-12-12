@@ -2834,3 +2834,11 @@ submod. lpm_ver_resolve() calls it for git. webapp_date() calls
 reg_ver_git() with lmod_no_submod(lmod).
 reg.js reg_ver_git(): assert(!u.submod).
 ---
+USER:
+Can you update facebook/react to the new one?
+
+CLAUDE:
+reg.js: the six example urls of api.github.com in the comments of the
+github.com sources name react/react (was facebook/react, which github
+moved and now redirects).
+---

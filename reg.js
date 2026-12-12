@@ -238,17 +238,17 @@ let reg_cdn = {
         {
           name: 'api.github.com',
           // all branches: [i].name, [i].commit.sha
-          // https://api.github.com/repos/facebook/react/branches
+          // https://api.github.com/repos/react/react/branches
           // all tags: [i].name [i].commit.sha
-          // https://api.github.com/repos/facebook/react/tags
+          // https://api.github.com/repos/react/react/tags
           // specific branch: name, commit.sha
-          // https://api.github.com/repos/facebook/react/branches/main
+          // https://api.github.com/repos/react/react/branches/main
           // specific tag: object.sha
-          // https://api.github.com/repos/facebook/react/git/refs/tags/v19.0.0
+          // https://api.github.com/repos/react/react/git/refs/tags/v19.0.0
           // list of all heads (including non-released): [i].object.sha
-          // https://api.github.com/repos/facebook/react/git/refs/heads
+          // https://api.github.com/repos/react/react/git/refs/heads
           // specific head: object.sha
-          // https://api.github.com/repos/facebook/react/git/refs/heads/main
+          // https://api.github.com/repos/react/react/git/refs/heads/main
           // without cors:
           // https://github.com/lif-zone/lif-kernel.git/info/refs?service=git-upload-pack
           // commit (with its contents, works partial sha): sha
