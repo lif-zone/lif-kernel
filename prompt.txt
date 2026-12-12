@@ -2769,3 +2769,27 @@ is calculated; the file and the version are the same: tm is set and the
 row is returned; else the row is made again. res_send_file() uses body and
 body_etag.
 ---
+USER:
+A redirect is NOT not_exist. It should be a file specific failure: not a
+whole CDN failure, just this file: try another CDN, and this CDN is still
+usable. Not not_exist: true and not cdn_fail. No statically specific
+handling. It prints the warning it prints today and continues to the next
+CDN for this file, without marking the current CDN as failed.
+
+CLAUDE:
+reg.js reg_http_get(): an answer that was redirected returns {status, err,
+fail_file: true} (was not_exist: true). reg_get(): a fail_file answer
+continues to the next source, with no ping and no cdn_fail of the source.
+---
+USER:
+No need for ret.fail_file. It should be ret.refused (a 302 is REFUSING to
+answer itself): ret.refused=='mod' vs ret.refused=='file' (the whole
+module is refused, or just this file). No need to cache file refusals.
+
+CLAUDE:
+reg.js: reg_http_get() returns refused: 'mod' for a 403 that refused() of
+the source accepts (was refused: true, fail_cdn: true), and refused:
+'file' for a redirect (was fail_file: true). reg_get(): a refused answer
+continues to the next source; only 'mod' is remembered
+(src_refused_set()).
+---

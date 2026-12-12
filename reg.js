@@ -634,7 +634,10 @@ async function res_refused(response, refused){
 // retry: (cache: 'force-cache') an answer that is not 200 is asked again,
 // from the source. Not a refusal: asking again does not change it
 // refused: refused() of the source: an answer of 403 that it accepts is
-// returned with refused: true
+// returned with refused: 'mod'.
+// The answer, refused: the source refuses to answer, and its cdn did not
+// fail. 'mod': the whole module (all its versions and files). 'file': just
+// this file.
 export async function reg_http_get({log, url, cache, retry, refused}){
   let response, err, blob;
   let slow = eslow(5000, 'fetch '+url);
@@ -667,13 +670,15 @@ export async function reg_http_get({log, url, cache, retry, refused}){
     } catch(_err){}
     err = 'cdn 403 '+url+': '+text_line(text);
     if (refused?.(text))
-      return {status: 403, err, text, refused: true, fail_cdn: true};
+      return {status: 403, err, text, refused: 'mod'};
     cerror(err);
     return {status: 403, err, text, fail_cdn: true};
   }
   if (response.redirected){
-    cwarn('reg_http_fetch('+url+') CDN bug: got 302 redirect');
-    return {status: response.status, not_exist: true};
+    // statically redirects jps webp... to raw.githubusercontent.com
+    cwarn('reg_http_fetch('+url+') CDN bug: got 302 redirect: '+response.url);
+    return {status: response.status, err: 'cdn redirect '+url,
+      refused: 'file'};
   }
   if (response.status!=200){
     err = 'cdn failed fetch '+response.status+' '+url;
@@ -1206,9 +1211,12 @@ export async function reg_get({log, lfile, opt}){
       reg.not_exist = true;
       return reg;
     }
-    // the source refuses this package: its cdn did not fail
+    // the source refuses to answer: its cdn did not fail, and the next
+    // source is asked. A refusal of the module is remembered, of a file is
+    // not
     if (ret.refused){
-      src_refused_set(_src, pkg_id, ret.text);
+      if (ret.refused=='mod')
+        src_refused_set(_src, pkg_id, ret.text);
       continue;
     }
     assert(ret.fail_cdn);
