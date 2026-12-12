@@ -2642,3 +2642,13 @@ not ask again while a call waits). busy counts the times it did not ask: at
 to. No timer, no call of its own, nothing else is done.
 boot.js: lif.boot.kernel_instance() stays, for that log.
 ---
+USER:
+fix the progress off-by-one of /.lif/kernel/status (-1 after a restart):
+track it separately.
+
+CLAUDE:
+kernel.js: g_stats.fetch.admin_done: the admin requests that were answered,
+counted in kernel_fetch() together with done. progress of the status is
+done-admin_done (was done-admin: the status request itself was already in
+admin and not yet in done).
+---

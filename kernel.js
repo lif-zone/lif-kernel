@@ -1570,7 +1570,10 @@ async function lif_kernel_admin(request, path, client_id){
     // index.html watches it, until boot.js is loaded. Before the kernel
     // runs, sw_boot.js answers it (module: 'sw_boot').
     res = {module: 'kernel', status: 'running', version: lif_version,
-      instance: kernel_instance, progress: g_stats.fetch.done-g_stats.fetch.admin};
+      instance: kernel_instance,
+      // the requests that were answered, without the admin ones (as this
+      // one)
+      progress: g_stats.fetch.done-g_stats.fetch.admin_done};
   } else if (path=='/.lif/kernel/app_pkg'){
     if (!args)
       return do_err('pkg_app missing args');
@@ -1604,9 +1607,11 @@ let g_stats = {
     pass: 0,
     admin: 0,
     done: 0, // answered (all of them)
+    admin_done: 0, // answered, of admin
   },
 };
-async function _kernel_fetch(event){
+// stat: {admin}: set here, for kernel_fetch()
+async function _kernel_fetch(event, stat){
   let {request, request: {url}} = event;
   let u = T_url_parse(url);
   let ref = request.headers.get('referer');
@@ -1628,8 +1633,11 @@ async function _kernel_fetch(event){
   g_stats.fetch.all++;
   if (external)
     return fetch_pass(request, 'external');
-  if (v=await lif_kernel_admin(request, path, event.clientId))
+  if (v=await lif_kernel_admin(request, path, event.clientId)){
+    if (stat)
+      stat.admin = true;
     return v;
+  }
   if (request.method!='GET' && request.method!='HEAD')
     return fetch_pass(request, 'non-get');
   // the app that was restored on the start of the service worker
@@ -1713,8 +1721,11 @@ async function kernel_fetch(event){
   let url = event.request.url;
   try {
     slow = eslow(15000, '_kernel_fetch '+url);
-    let res = await _kernel_fetch(event);
+    let stat = {};
+    let res = await _kernel_fetch(event, stat);
     g_stats.fetch.done++;
+    if (stat.admin)
+      g_stats.fetch.admin_done++;
     return res;
   } catch(err){
     cerror('kernel_fetch err '+url, err);
