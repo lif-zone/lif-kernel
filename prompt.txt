@@ -2619,3 +2619,26 @@ connects, with the version, app_pkg and kernel_stats methods. The single
 boot_chan is removed: with it the answers went to the page that connected
 last, and the calls of the other pages got no answer.
 ---
+USER:
+now the loader backstop that only logs
+
+CLAUDE:
+index.html: instance_watch(): from the load of boot.js until the boot of
+the application ends, the status is asked every 500ms. The kernel runs with
+another instance than the one boot.js is connected to, twice in a row: a
+log, once per instance. Nothing else is done.
+boot.js: lif.boot.kernel_instance().
+---
+USER:
+The 500ms status poll in index.html is a NEW call. The detection and log
+should go where the loading progress already asks the kernel
+(load_progress.js).
+
+CLAUDE:
+index.html: instance_watch() removed (it was not committed).
+load_progress.js: the counter asks the kernel one call at a time (it does
+not ask again while a call waits). busy counts the times it did not ask: at
+10 (2000ms with no answer) a log, with the instance boot.js is connected
+to. No timer, no call of its own, nothing else is done.
+boot.js: lif.boot.kernel_instance() stays, for that log.
+---

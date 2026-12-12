@@ -44,11 +44,29 @@ export function load_progress(opt={}){
   let txt = document.createTextNode(text);
   elm.appendChild(txt);
   document.body.appendChild(elm);
-  let last, diff;
+  let last, diff, busy;
   let iv = setInterval(async function(){
     // the application may have set its viewport
     font.set();
-    let stats = await globalThis.$lif.boot.kernel_stats();
+    // one call at a time: a kernel that does not answer is not asked again
+    // and again. busy: the times it was not asked, since the call.
+    if (busy){
+      // a log only: a kernel that was started again does not know the
+      // channel of this page (boot.js conn_kernel_restart() follows it)
+      if (++busy==10){
+        console.log('lif load: the kernel does not answer on its channel'
+          +' for 2000ms (connected to instance '
+          +globalThis.$lif.boot.kernel_instance?.()+')');
+      }
+      return;
+    }
+    busy = 1;
+    let stats;
+    try {
+      stats = await globalThis.$lif.boot.kernel_stats();
+    } finally {
+      busy = 0;
+    }
     let all = stats?.fetch?.all;
     if (all==null || all==last)
       return;

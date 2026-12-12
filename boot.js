@@ -1198,6 +1198,8 @@ lif.boot = {
   define_amd_get_mod,
   import_cjs_namespace,
   kernel_stats,
+  // the id of the kernel this page is connected to
+  kernel_instance: ()=>kernel_instance,
 };
 if (!is_worker){
   mainthread_setup();
