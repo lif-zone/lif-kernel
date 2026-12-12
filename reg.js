@@ -130,6 +130,15 @@ function _gh_ver(u){
 // jsdelivr: 'Package size exceeded the configured limit of 50 MB. Try
 // https://github.com/... instead.'
 const jsdelivr_refused = text=>text.includes('Package size exceeded');
+// file_allowed(file) of a source: does it serve a file of this type. file:
+// the path of the file ('/dir/main.ts'). A source that does not is not
+// asked for the file: silently, its not a failure of it.
+// statically.io blocks types of files by their ending, for any package: it
+// answers 403 'File type not allowed', without cors. .ts is blocked (.d.ts
+// too): its also the ending of a video file. The list: what was seen
+// blocked. Its not known in full, and it may change.
+const statically_file_allowed = file=>!str.ends(file, '.ts', '.mp4',
+  '.webm');
 
 let reg_cdn = {
   npm: {
@@ -156,6 +165,7 @@ let reg_cdn = {
         // https://cdn.statically.io/npm/react@18.3.1/package.json
         url: u=>`https://cdn.statically.io/npm/${u.name}${u.ver}${u.submod_path}`,
         must_exist: true,
+        file_allowed: statically_file_allowed,
       },
       {
         name: 'esm.sh',
@@ -224,6 +234,7 @@ let reg_cdn = {
           // know if not_exist or forbidden (rate limit).
           // therefore can only be used as 'positive' cdn when filelist
           must_exist: true, // should only be used on files that exist
+          file_allowed: statically_file_allowed,
         },
         {
           name: 'raw.githubusercontent.com',
@@ -349,6 +360,7 @@ let reg_cdn = {
         url: u=>`https://cdn.statically.io/gl/${u.name}${gh_ver(u)}${u.submod_path}`,
         // answers 429 (without cors) on rate limit
         must_exist: true,
+        file_allowed: statically_file_allowed,
       }, {
         name: 'gitlab.com',
         // content-type is always text/plain
@@ -1155,8 +1167,11 @@ export async function reg_get({log, lfile, opt}){
     } else
       ret = undefined;
   }
+  // a file: not the versions, and not the filelist
+  let is_file = !get_ver && !get_files;
   src ||= src_collect(list, _src=>(!filter || filter(_src)) &&
-    (!_src.must_exist || must_exist) && !src_refused(_src, pkg_id));
+    (!_src.must_exist || must_exist) && !src_refused(_src, pkg_id) &&
+    (!is_file || !_src.file_allowed || _src.file_allowed(u.submod_path)));
   for (let [i, _src] of OE(src)){
     let url_fn = _src.url;
     let url = url_fn(u);
@@ -1184,8 +1199,16 @@ export async function reg_get({log, lfile, opt}){
     assert(ret.fail_cdn);
     // fetch() threw, at a source that is asked only for a file that exists:
     // its cdn is alive (ping): then its this file that it does not have
-    if (ret.status===0 && _src.must_exist && !get_ver && !get_files){
+    if (ret.status===0 && _src.must_exist && is_file){
       if (await reg_ping({log, cdn: reg.cdn, src: _src})){
+        // a source that blocks types of files (file_allowed): the types it
+        // blocks are never known in full, so it may be a type that it
+        // blocks, of a file that exists. The next source tells
+        if (_src.file_allowed){
+          cwarn('reg: '+_src.name+' failed for '+url+' (a type of file it'
+            +' blocks?). asking '+(src[+i+1]?.name || 'no other source'));
+          continue;
+        }
         reg.not_exist = true;
         return reg;
       }

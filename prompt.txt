@@ -2669,3 +2669,19 @@ once per package. reg_get() and reg_filelist_get() leave out a source that
 refused the package, and a refusal does not mark the source by cdn_fail.
 reg_memory_clear() empties it too.
 ---
+USER:
+statically.io answers 403 "File type not allowed" (without cors) for .ts
+files, and the kernel then took the files as not existing. reg_cdn option
+file_allowed: a source is silently skipped for a file it does not allow.
+And for a source with file_allowed: a failure for a file known to exist
+moves to the next source (the types it blocks are never known in full).
+
+CLAUDE:
+reg.js: file_allowed(file) of a source: statically_file_allowed (not .ts,
+.mp4, .webm) on the three statically.io sources (npm, github.com,
+gitlab.com). reg_get(): a source whose file_allowed refuses the file is
+left out, for a file request only (not versions, not the filelist), with no
+log and no cdn_fail. The rule of a must_exist source whose fetch threw and
+whose ping is good: a source with file_allowed goes on to the next source
+(a log), and does not answer not_exist.
+---
