@@ -138,8 +138,8 @@
     "sodium-universal": "3.1.0"
   },
   "scripts": {
-    "serve": "node ./web/gaetway.js -p 1842",
-    "serve-prod": "node ./web/gaetway.js -s",
+    "serve": "node ./web/serve.js -p 1800",
+    "gateway": "node ./web/gateway.js -p 1842",
     "serve-lifcoin": "node ./net/lifcoin_s.js",
     "lint": "eslint",
     "test": "mocha --reporter spec test/browser.js",
