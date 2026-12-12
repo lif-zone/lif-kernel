@@ -619,8 +619,20 @@ async function reg_ping_others({log, cdn, list, src}){
   }));
 }
 
+// a 403 answer that refused() of the source accepts: a refusal of the
+// package, not a rate limit. The answer is read from a copy of it
+async function res_refused(response, refused){
+  if (response.status!=403 || !refused)
+    return false;
+  try {
+    return !!refused(await response.clone().text());
+  } catch(err){
+    return false;
+  }
+}
+
 // retry: (cache: 'force-cache') an answer that is not 200 is asked again,
-// from the source
+// from the source. Not a refusal: asking again does not change it
 // refused: refused() of the source: an answer of 403 that it accepts is
 // returned with refused: true
 export async function reg_http_get({log, url, cache, retry, refused}){
@@ -631,8 +643,11 @@ export async function reg_http_get({log, url, cache, retry, refused}){
     response = await fetch(url, fetch_opt(url, cache));
     // a failure may be an old answer, stored by the browser: only the
     // content is forever. ask the cdn itself
-    if (retry && response.status!=200)
+    if (retry && response.status!=200 &&
+      !await res_refused(response, refused))
+    {
       response = await fetch(url, {cache: 'reload'});
+    }
   } catch(_err){
     // jsdelivr 503 is due to rate limit appear as fetch-throw
     err = 'module('+log.mod+') failed fetch('+url+'): '+_err;

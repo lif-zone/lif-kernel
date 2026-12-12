@@ -2685,3 +2685,16 @@ log and no cdn_fail. The rule of a must_exist source whose fetch threw and
 whose ping is good: a source with file_allowed goes on to the next source
 (a log), and does not answer not_exist.
 ---
+USER:
+The file list of a package that jsdelivr refuses was asked twice. In
+force-cache, if we DETECT the reason is refusal (not rate limit), then we
+do not ask again (refusal is not something that will change by asking
+again).
+
+CLAUDE:
+reg.js: res_refused(response, refused): a 403 answer whose text (read from
+a copy of the answer) refused() of the source accepts. reg_http_get(): the
+retry of a force-cache answer that is not 200 (asking the source again,
+cache 'reload') is not made for such a refusal. Any other failure is asked
+again as before.
+---
