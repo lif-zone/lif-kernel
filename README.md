@@ -142,7 +142,7 @@ The [BlueWallet port](https://github.com/lif-zone/BlueWallet) shows it: a
 React Native Bitcoin wallet that runs in the browser, and connects to
 Electrum servers with raw TCP and SSL sockets. See how it uses the LIF
 sockets in
-[web/stubs/react-native-tcp-socket.js](https://github.com/lif-zone/BlueWallet/blob/master/web/stubs/react-native-tcp-socket.js)
+[web/tls_secure.js](https://github.com/lif-zone/BlueWallet/blob/master/web/tls_secure.js)
 
 ## LIF replaces app serving
 

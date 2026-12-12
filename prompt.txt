@@ -2548,3 +2548,10 @@ test_lpm_import_lookup(), with new cases: override on a dependency of the
 same pkg, with and without a parent that has it.
 kernel.js: imports lpm_import_lookup; the function and its tests removed.
 ---
+USER:
+update the lif-kernel README link to web/tls_secure.js
+
+CLAUDE:
+README.md: the BlueWallet example link points to web/tls_secure.js (the
+tcp-socket stub was removed from BlueWallet).
+---
