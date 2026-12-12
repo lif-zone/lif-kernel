@@ -1750,7 +1750,22 @@ async function fetch_fn(url, opt){
   return response;
 }
 
-let boot_chan;
+// The channel of a page to the kernel (boot.js conn_kernel()): a channel
+// for every page that connects. The answer of a call goes to the page that
+// called. A page that connects again (a kernel that was started again, a
+// new service worker) gets a new channel: its previous one is closed by the
+// page.
+function boot_chan_accept(event){
+  if (!event.data?.connect)
+    return;
+  let chan = new ipc_postmessage();
+  chan.method('version', ()=>({version: lif_version,
+    instance: kernel_instance}));
+  chan.method('app_pkg', async(arg)=>await do_app_pkg(arg));
+  chan.method('kernel_stats', ()=>do_kernel_stats());
+  chan.accept(event);
+  return true;
+}
 // the id of this run of the service worker (sw_boot.js)
 let kernel_instance;
 // The kernel started under pages that are already open: the browser stopped
@@ -1776,15 +1791,7 @@ async function kernel_started_announce(){
 export function boot(sw_boot){
   ({lif_kernel_base, local_dev_enable} = sw_boot);
   kernel_instance = sw_boot.instance;
-  boot_chan = new ipc_postmessage();
-  boot_chan.method('version', ()=>({version: lif_version,
-    instance: kernel_instance}));
-  boot_chan.method('app_pkg', async(arg)=>await do_app_pkg(arg));
-  boot_chan.method('kernel_stats', ()=>do_kernel_stats());
-  sw_boot.on_message = event=>{
-    if (boot_chan.accept(event))
-      return;
-  };
+  sw_boot.on_message = event=>boot_chan_accept(event);
   sw_boot.on_fetch = event=>kernel_fetch(event);
   builtin_pkg_set();
   app_restore_wait = app_restore();

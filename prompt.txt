@@ -2610,3 +2610,12 @@ its caller gets that answer. A failed connect fails the waiting calls.
 boot_worker is connected once (it has no channel to the kernel), not on
 every conn_kernel().
 ---
+USER:
+now the channel per page in the kernel
+
+CLAUDE:
+kernel.js: boot_chan_accept(): a new ipc_postmessage for every page that
+connects, with the version, app_pkg and kernel_stats methods. The single
+boot_chan is removed: with it the answers went to the page that connected
+last, and the calls of the other pages got no answer.
+---
