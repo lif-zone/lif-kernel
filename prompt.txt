@@ -2517,3 +2517,19 @@ networking" (links lif-zone/BlueWallet and its
 web/stubs/react-native-tcp-socket.js), "LIF replaces app serving". The
 "LIF service worker" section removed.
 ---
+USER:
+compat/ should be a quiet fallback for the nodejs API: a package that
+imports 'net' without declaring it (and no parent declares it) should get
+compat/net.js, not net of npm. The built-in pkg lists them as regular
+dependencies, not overrides. The TLS code of the BlueWallet stub belongs in
+lif-kernel.
+
+CLAUDE:
+kernel.js: builtin_nodejs (net, tls, dns -> npm:lif-kernel/net|tls|dns) as
+lif.dependencies of the built-in pkg; lpm_import_lookup() looks up again
+what the built-in pkg gave, so lif-kernel is the one in use; tests added.
+compat/tls.js (new): TLSSocket(socket, opt), connect(), from the BlueWallet
+stub and tcpip.js. compat/dns.js (new): lookup() with a callback, and
+promises.lookup(). package.json: files and exports ./tls, ./dns.
+events, crypto, cluster, assert, querystring were left out of the table.
+---

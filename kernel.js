@@ -338,7 +338,7 @@ function lpm_import_lookup({lpm_pkg, lfile}){
   let _lfile = lfile_ver_from_base(lfile, lpm_pkg.lmod);
   if (_lfile)
     return _lfile;
-  let is_peer;
+  let is_peer, builtin;
   let resolved = lpm_over_lookup(lpm_pkg, lfile);
   if (!resolved){
     // self: optional -> reg -> peer -> dev
@@ -346,6 +346,7 @@ function lpm_import_lookup({lpm_pkg, lfile}){
       lfile});
     resolved = l.optional || l.reg || l.peer || l.dev;
     is_peer = !l.optional && !l.reg && !!l.peer;
+    builtin = !!resolved && lpm_pkg.lmod==lmod_builtin;
   }
   // parents: what self left open (nothing, a peer, or another npm name
   // without a version): over and then reg
@@ -366,10 +367,16 @@ function lpm_import_lookup({lpm_pkg, lfile}){
     if (l.reg){
       resolved = l.reg;
       is_peer = false;
+      builtin = p.lmod==lmod_builtin;
     }
   }
   if (!resolved)
     return ret_err('imp missing');
+  // a nodejs module that nobody declared, given by the built-in pkg (net ->
+  // lif-kernel/net): lif-kernel itself is the one the pkg and its parents
+  // use
+  if (builtin)
+    return lpm_import_lookup({lpm_pkg, lfile: resolved}) || resolved;
   return resolved;
 }
 
@@ -1486,6 +1493,15 @@ async function app_pkg_load(){
 // root pkg with its own lif-kernel is used, one without leaves it as it is.
 let lmod_builtin = 'local/.lif.kernel/';
 let lpm_pkg_builtin;
+// the nodejs modules that lif-kernel gives (compat/): a quiet fallback. They
+// are regular dependencies of the built-in pkg, not overrides: a pkg (or a
+// parent of it) that declares its own net is not changed. One that imports
+// net without declaring it gets compat/net.js, and not net of npm.
+let builtin_nodejs = {
+  net: 'npm:lif-kernel/net',
+  tls: 'npm:lif-kernel/tls',
+  dns: 'npm:lif-kernel/dns',
+};
 // lpm_pkg_t was emptied (an app is set): the built-in pkg is put back
 function builtin_pkg_set(){
   if (!lpm_pkg_builtin){
@@ -1496,7 +1512,8 @@ function builtin_pkg_set(){
     // as an entry of ecache()
     let t = lpm_pkg_builtin = {id: lmod_builtin, tm: Date.now(),
       wait: ewait(), wait_complete: true, lmod: lmod_builtin,
-      pkg: {lif: {overrides: {'lif-kernel': 'local:'+base+'//'}}}};
+      pkg: {lif: {overrides: {'lif-kernel': 'local:'+base+'//'},
+        dependencies: builtin_nodejs}}};
     t.wait.return(t);
   }
   lpm_pkg_builtin.child = [];
@@ -1875,6 +1892,24 @@ function test_kernel(){
   t = (pkg, lfile, v)=>assert_eq(v, lpm_import_lookup({lpm_pkg: {pkg}, lfile}));
   t({dependencies: {'lif-kernel': 'local:/lif-kernel//'}}, 'npm/lif-kernel/util.js',
     'local/lif-kernel//util.js');
+  // the nodejs modules of the built-in pkg
+  let bi = {lmod: lmod_builtin, pkg: {lif: {
+    overrides: {'lif-kernel': 'local:/K//'}, dependencies: builtin_nodejs}}};
+  t = (pkg, lfile, v)=>assert_eq(v, lpm_import_lookup({
+    lpm_pkg: {lmod: 'npm/app@1.0.0', pkg, parent: bi}, lfile}));
+  t({}, 'npm/net', 'local/K//net');
+  t({}, 'npm/tls', 'local/K//tls');
+  t({}, 'npm/dns', 'local/K//dns');
+  t({}, 'npm/events');
+  t({dependencies: {net: '1.2.3'}}, 'npm/net', 'npm/net@1.2.3');
+  t({peerDependencies: {net: '*'}}, 'npm/net', 'local/K//net');
+  // lif-kernel of the app: an override is used, a dependency is not
+  t({dependencies: {'lif-kernel': 'github:lif-zone/lif-kernel#main'}},
+    'npm/net', 'local/K//net');
+  t({overrides: {'lif-kernel': 'github:lif-zone/lif-kernel#main'}},
+    'npm/net', 'git/github.com/lif-zone/lif-kernel@main/net');
+  assert_eq('local/K//net', lpm_import_lookup({lpm_pkg: bi,
+    lfile: 'npm/net'}));
   t = (file, alt, v)=>assert_obj_f(v, pkg_alt_get({lif: {alt}}, file));
   t('a/file.js', undefined, undefined);
   t('a/file', undefined, ['.js']);
