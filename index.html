@@ -48,6 +48,10 @@ function sw_url_set(conf){
   let q = new URLSearchParams({lif_kernel_base});
   if (localStorage.getItem('local_dev_enable'))
     q.set('local_dev_enable', 1);
+  // the version of the kernel that the server serves: a url that changed
+  // is a new service worker
+  if (conf.kernel_etag)
+    q.set('etag', conf.kernel_etag);
   sw_url = new URL('/.lif.kernel_sw.js?'+q, location.href).href;
 }
 async function kernel_register(conf){

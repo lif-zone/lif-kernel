@@ -2698,3 +2698,18 @@ retry of a force-cache answer that is not 200 (asking the source again,
 cache 'reload') is not made for such a refusal. Any other failure is asked
 again as before.
 ---
+USER:
+An update of lif-kernel that is served locally does not update the service
+worker (the path stays the same). server_lib.js adds to __CONF__ of
+index.html a version: a hash of the time and the size of a fixed list of
+the JS files the kernel uses, checked at most once a second. Its added as
+?etag= to the registration of the service worker (only lif_kernel_sw.js
+for now).
+
+CLAUDE:
+web/server_lib.js: kernel_files (the 14 files the service worker loads),
+kernel_etag(): sha1 of name:time:size of each, checked at most once a
+second. res_send_file(): the __CONF__ object gets kernel_etag.
+index.html: sw_url_set() adds etag=<conf.kernel_etag> to the url of the
+service worker, so a changed version registers a new service worker.
+---

@@ -137,9 +137,30 @@ function req_not_modified(req, {etag, lmod}){
   return false;
 }
 
-// a file of the disk has last-modified, and an etag of its length and its
-// time (as express). A file with tr has only an etag, of its body: the body
-// is also made of the replacements, that the time of the file does not tell
+// for calculating kernel_etag to force reload the service worker
+const kernel_files = ['lif_kernel_sw.js', 'sw_boot.js', 'kernel.js',
+  'util.js', 'rpc.js', 'lpm.js', 'reg.js', 'ast.js', 'sha256.js', 'sha1.js',
+  'semver.js', 'semver_full.js', 'mime_db.js', 'compat/events.js'];
+let kernel_etag_v, kernel_etag_tm = 0;
+
+// calculate an 'etag' for a version for lif-kernel service worker, to force
+// reload upon update of any of its files
+function kernel_etag(){
+  let now = Date.now();
+  if (kernel_etag_v && now-kernel_etag_tm<1000)
+    return kernel_etag_v;
+  kernel_etag_tm = now;
+  let dir = path.join(import.meta.dirname, '..');
+  let s = '';
+  for (let file of kernel_files){
+    let e = fs.statSync(path.join(dir, file), {throwIfNoEntry: false});
+    s += file+':'+(e ? Math.floor(e.mtimeMs)+':'+e.size : '')+'\n';
+  }
+  return kernel_etag_v = crypto.createHash('sha1').update(s).digest('hex')
+    .slice(0, 16);
+}
+
+// disk files have lmod and etag. tr generated filed only etag
 function res_send_file(req, res, _path){
   let opt;
   if (_path.path){
@@ -159,6 +180,9 @@ function res_send_file(req, res, _path){
     let _body = fs.readFileSync(_path, 'utf8');
     let body = _body;
     for (let [search, replace] of OE(opt.tr)){
+      // the conf of index.html: with the version of the kernel
+      if (search=='__CONF__' && typeof replace=='object')
+        replace = {...replace, kernel_etag: kernel_etag()};
       if (typeof replace!='string')
         replace = JSON.stringify(replace);
       body = body.replaceAll(search, replace);
