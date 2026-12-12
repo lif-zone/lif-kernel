@@ -2572,3 +2572,18 @@ CLAUDE:
 compat/events.js: listenerCount() returns 0 (was undefined) when there are
 no listeners, as nodejs.
 ---
+USER:
+Kernel restart under a live page (os.pub.site stuck at "Loading... 0": the
+service worker restarted in the middle of the boot, and the channel of the
+page to it was dead). Start with the logs and the instance id.
+
+CLAUDE:
+sw_boot.js: sw_boot.instance (the start time of this run of the service
+worker), in the sw_boot status; a log at start with the instance, and the
+pages it already controls (a restart under open pages).
+kernel.js: instance in /.lif/kernel/status, /.lif/kernel/version, the
+version answer of the boot channel, and the "kernel inited" log.
+boot.js: the instance in the "lif kernel sw version" log.
+Not yet: the "kernel started" message, the reconnect of the page, the
+loader backstop.
+---

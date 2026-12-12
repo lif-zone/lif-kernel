@@ -1565,12 +1565,12 @@ async function lif_kernel_admin(request, path, client_id){
   }
   let res;
   if (path=='/.lif/kernel/version')
-    res = {version: lif_version, client_id};
+    res = {version: lif_version, instance: kernel_instance, client_id};
   else if (path=='/.lif/kernel/status'){
     // index.html watches it, until boot.js is loaded. Before the kernel
     // runs, sw_boot.js answers it (module: 'sw_boot').
     res = {module: 'kernel', status: 'running', version: lif_version,
-      progress: g_stats.fetch.done-g_stats.fetch.admin};
+      instance: kernel_instance, progress: g_stats.fetch.done-g_stats.fetch.admin};
   } else if (path=='/.lif/kernel/app_pkg'){
     if (!args)
       return do_err('pkg_app missing args');
@@ -1751,10 +1751,14 @@ async function fetch_fn(url, opt){
 }
 
 let boot_chan;
+// the id of this run of the service worker (sw_boot.js)
+let kernel_instance;
 export function boot(sw_boot){
   ({lif_kernel_base, local_dev_enable} = sw_boot);
+  kernel_instance = sw_boot.instance;
   boot_chan = new ipc_postmessage();
-  boot_chan.method('version', ()=>({version: lif_version}));
+  boot_chan.method('version', ()=>({version: lif_version,
+    instance: kernel_instance}));
   boot_chan.method('app_pkg', async(arg)=>await do_app_pkg(arg));
   boot_chan.method('kernel_stats', ()=>do_kernel_stats());
   sw_boot.on_message = event=>{
@@ -1765,6 +1769,7 @@ export function boot(sw_boot){
   builtin_pkg_set();
   app_restore_wait = app_restore();
   clog('lif kernel inited: '+lif_kernel_base
-    +' sw '+sw_boot.version+' util '+util.version);
+    +' sw '+sw_boot.version+' util '+util.version
+    +' instance '+kernel_instance);
 }
 

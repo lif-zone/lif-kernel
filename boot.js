@@ -911,8 +911,8 @@ async function _boot_kernel(){
     kernel_chan.method('version', ()=>({version: lif_version}));
     let slow = eslow('conn_kernel chan');
     D && clog('conn_kernel chan start');
-    clog('lif kernel sw version: '+
-      (await kernel_chan.call('version')).version);
+    let ver = await kernel_chan.call('version');
+    clog('lif kernel sw version: '+ver.version+' instance '+ver.instance);
     slow.end();
     if (0 && performance.getEntriesByType('navigation')[0].type=='reload'){
       clog('page reload - clear kernel cache');

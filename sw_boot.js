@@ -14,6 +14,13 @@ let sw_boot = {
   on_message: null,
   on_fetch: null,
   version: sw_boot_version,
+  // the id of this run of the service worker: the time it started. The
+  // browser stops a service worker and starts it again as it likes: every
+  // start is a new instance, that knows nothing of the previous one. It is
+  // in /.lif/kernel/status and in the version answer of the kernel, so that
+  // a page can tell that the kernel it talks to is not the one it connected
+  // to.
+  instance: Date.now(),
   status: 'loading', // loading -> running
   // a load of the kernel failed. while still loading: it is tried again
   load_failed: false,
@@ -149,7 +156,8 @@ function sw_boot_fetch(cmd){
   if (cmd=='status'){
     return json_response({module: 'sw_boot', status: sw_boot.status,
       progress: sw_boot.progress, error: sw_boot.error, claimed: !!claimed,
-      load_failed: sw_boot.load_failed, version: sw_boot_version});
+      load_failed: sw_boot.load_failed, version: sw_boot_version,
+      instance: sw_boot.instance});
   }
   return json_response({error: 'no such sw_boot command: '+cmd}, 404);
 }
@@ -198,6 +206,21 @@ function sw_init_pre(){
 }
 sw_init_pre();
 clog('pre_init');
+// pages that this service worker controls, at its start: it was started
+// again under them (the kernel they talked to is gone). 0: a first start,
+// or no page is open.
+async function sw_start_log(){
+  let pages;
+  try {
+    pages = await globalThis.clients.matchAll({type: 'window'});
+  } catch(err){
+    return clog('sw start: instance '+sw_boot.instance+' (pages: '+err+')');
+  }
+  clog('sw start: instance '+sw_boot.instance+', '
+    +(pages.length ? 'restart under open pages ('+pages.length+'): '
+    +pages.map(p=>p.url).join(' ') : 'no open pages'));
+}
+sw_start_log();
 
 // service worker import() implementation
 // 0 no-cache, 1 cache registry, 2 cache http/https, 3 cache local
