@@ -144,26 +144,26 @@ let reg_cdn = {
       {
         name: 'jsdeliver.net',
         // https://cdn.jsdelivr.net/npm/react@18.3.1/package.json
-        url: u=>`https://cdn.jsdelivr.net/npm/${u.name}${u.ver}${u.submod_path}`,
+        url: u=>`https://cdn.jsdelivr.net/npm/${u.name}${u.ver}${u.path}`,
       },
       {
         // package file listing+size+sha256
         // https://unpkg.com/react@18.3.1/?meta
         name: 'unpkg.com',
         // https://unpkg.com/react@18.3.1/package.json
-        u: u=>`https://unpkg.com/${u.name}${u.ver}${u.submod_path}`,
+        u: u=>`https://unpkg.com/${u.name}${u.ver}${u.path}`,
       },
       {
         name: 'statically.io',
         // https://cdn.statically.io/npm/react@18.3.1/package.json
-        url: u=>`https://cdn.statically.io/npm/${u.name}${u.ver}${u.submod_path}`,
+        url: u=>`https://cdn.statically.io/npm/${u.name}${u.ver}${u.path}`,
         must_exist: true,
         file_allowed: statically_file_allowed,
       },
       {
         name: 'esm.sh',
         // https://raw.esm.sh/react@18.3.1/package.json
-        url: u=>`https://raw.esm.sh/${u.name}${u.ver}${u.submod_path}`,
+        url: u=>`https://raw.esm.sh/${u.name}${u.ver}${u.path}`,
       },
     ],
     src_ver: [
@@ -215,13 +215,13 @@ let reg_cdn = {
       src: [
         {
           name: 'jsdeliver.net',
-          url: u=>`https://cdn.jsdelivr.net/gh/${u.name}${gh_ver(u)}${u.submod_path}`,
+          url: u=>`https://cdn.jsdelivr.net/gh/${u.name}${gh_ver(u)}${u.path}`,
           // answers 403 for a repository of more than 50MB (all its files)
           refused: jsdelivr_refused,
         },
         {
           name: 'statically.io',
-          url: u=>`https://cdn.statically.io/gh/${u.name}${gh_ver(u)}${u.submod_path}`,
+          url: u=>`https://cdn.statically.io/gh/${u.name}${gh_ver(u)}${u.path}`,
           // returns 403 on rate limit, but without CORS
           // answers 403 404 without cors, causes fetch() throw, so you cannot
           // know if not_exist or forbidden (rate limit).
@@ -231,7 +231,7 @@ let reg_cdn = {
         },
         {
           name: 'raw.githubusercontent.com',
-          url: u=>`https://raw.githubusercontent.com/${u.name}/${_gh_ver(u)}${u.submod_path}`,
+          url: u=>`https://raw.githubusercontent.com/${u.name}/${_gh_ver(u)}${u.path}`,
         },
       ],
       src_ver: [
@@ -350,7 +350,7 @@ let reg_cdn = {
       },
       src: [{
         name: 'statically.io',
-        url: u=>`https://cdn.statically.io/gl/${u.name}${gh_ver(u)}${u.submod_path}`,
+        url: u=>`https://cdn.statically.io/gl/${u.name}${gh_ver(u)}${u.path}`,
         // answers 429 (without cors) on rate limit
         must_exist: true,
         file_allowed: statically_file_allowed,
@@ -358,7 +358,7 @@ let reg_cdn = {
         name: 'gitlab.com',
         // content-type is always text/plain
         // https://gitlab.com/api/v4/projects/gitlab-org%2Fgitlab-runner/repository/files/docs%2F_index.md/raw?ref=d41e103b8f560e2e1c84f40e30063ed9f53e205e
-        url: u=>`https://gitlab.com/api/v4/projects/${encodeURIComponent(u.name)}/repository/files/${encodeURIComponent(u.submod_path.slice(1))}/raw?ref=${u.ver.slice(1)}`,
+        url: u=>`https://gitlab.com/api/v4/projects/${encodeURIComponent(u.name)}/repository/files/${encodeURIComponent(u.path.slice(1))}/raw?ref=${u.ver.slice(1)}`,
       }],
       src_ver: [{
         name: "gitlab.com",
@@ -418,24 +418,24 @@ let reg_cdn = {
   ipfs: {src: [
     {
       name: 'ipfs.io',
-      url: u=>`https://ipfs.io/ipfs/${u.cid}${u.submod_path}`,
+      url: u=>`https://ipfs.io/ipfs/${u.cid}${u.path}`,
     },
     {
       name: 'dweb.link',
-      url: u=>`https://dweb.link/ipfs/${u.cid}${u.submod_path}`,
+      url: u=>`https://dweb.link/ipfs/${u.cid}${u.path}`,
     },
   ]},
   local: {src: [{
     name: 'local',
-    url: u=>u.submod_path,
+    url: u=>u.path,
   }]},
   https: {src: [{
     name: 'https',
-    url: u=>`https://${u.host}${u.submod_path}`,
+    url: u=>`https://${u.host}${u.path}`,
   }]},
   http: {src: [{
     name: 'http',
-    url: u=>`http://${u.host}${u.submod_path}`,
+    url: u=>`http://${u.host}${u.path}`,
   }]},
   bitcoin: {inscription: {src: [
     {
@@ -540,20 +540,12 @@ function src_collect(list, filter){
   return srcs;
 }
 
-// A source that refuses a package (refused() of the source, in reg_cdn): its
-// not a failure of its cdn, so the source is not marked by cdn_fail. The
-// package is remembered, and the source is not asked for it again: for all
-// its versions and its submods, and at all the sources of this name
-// (jsdelivr: of the files, and of the filelist).
-// In memory only: until the service worker is started again, or the caches
-// are cleared (reg_memory_clear()).
-// id: the name of the source, and the lmod with no version and no submod
-// ('jsdeliver.net git/github.com/lif-zone/lif-os'). The value: the text of
-// the refusal.
+// cache modules the CDN refuses: statically refuses modules >=50MB
 let reg_refused_t = {};
 function reg_pkg_id(lfile){
-  let u = T_lmod_parse(T_lfile_parse(lfile).lmod);
-  u.ver = u.submod = '';
+  let u = T_lfile_parse(lfile);
+  assert(!u.submod, 'reg: lfile with a submod: '+lfile);
+  u.ver = '';
   return T_lmod_str(u);
 }
 function src_refused(src, pkg_id){
@@ -586,7 +578,7 @@ async function reg_ping({log, cdn, src}){
   if (src.ping_tm && src.ping_tm+3000>Date.now())
     return true;
   let u = T_lfile_parse(ping.lfile);
-  u.submod_path = u.submod.replace(/\/$/, '')+u.path;
+  assert(!u.submod, 'reg: lfile with a submod: '+ping.lfile);
   let url = src.url(u), ok = false;
   try {
     D && clog('ping '+url+' for '+log.mod);
@@ -843,7 +835,8 @@ async function filelist_pages_get({log, opt, lfile_page, on_data}){
 // t.dirs is filled a directory at a time, by filelist_walk()
 async function reg_filelist_get({log, lfile, opt}){
   let u = T_lfile_parse(lfile);
-  let pkg_lmod = u.lmod.slice(0, -u.submod.length || undefined);
+  assert(!u.submod, 'reg: lfile with a submod: '+lfile);
+  let pkg_lmod = u.lmod;
   let t;
   if (t=reg_filelist_t[pkg_lmod]){
     if (t.wait)
@@ -957,14 +950,13 @@ async function reg_filelist_has({log, lfile, opt}){
   if (!enable_filelist)
     return;
   let u = T_lfile_parse(lfile);
+  assert(!u.submod, 'reg: lfile with a submod: '+lfile);
   let t = await reg_filelist_get({log, lfile, opt});
   if (!t.dirs)
     return;
-  // the list is of the whole package: the path includes the submod
-  let path = u.submod.replace(/\/$/, '')+u.path;
   if (t.walk)
-    return await filelist_walk({log, opt, t, path});
-  return filelist_lookup(t.dirs, path);
+    return await filelist_walk({log, opt, t, path: u.path});
+  return filelist_lookup(t.dirs, u.path);
 }
 
 // The hash table: the content that was already fetched, by its hash.
@@ -1088,9 +1080,9 @@ export async function reg_get({log, lfile, opt}){
   reg.lfile = lfile;
   reg.log = log;
   u = reg.u = T_lfile_parse(reg.lfile);
+  assert(!u.submod, 'reg: lfile with a submod: '+reg.lfile);
   let pkg_id = reg_pkg_id(reg.lfile);
   let perm = lfile_is_perm(u);
-  u.submod_path = u.submod.replace(/\/$/, '')+u.path;
   // select cdn
   // npm/react@18.3.0/index.js
   //   http://unpkg.com/react@18.3.0/index.js
@@ -1106,7 +1098,6 @@ export async function reg_get({log, lfile, opt}){
     u.ref = u.ver ? u.ver.slice(1) : undefined;
     list = reg.cdn.src_ver||[];
     filter = _src=>!_src.branch && !_src.at && !!_src.ref==!!u.ref;
-    u.submod = '';
     u.path = '';
   } else if (u.path=='/--branch'){
     // the commit of the branch of this name. not_exist: its not a branch
@@ -1114,7 +1105,6 @@ export async function reg_get({log, lfile, opt}){
     u.ref = u.ver.slice(1);
     list = reg.cdn.src_ver||[];
     filter = _src=>!!_src.branch;
-    u.submod = '';
     u.path = '';
   } else if (v=str.starts(u.path, '/--at/')){
     // the last commit of a branch that is not after a date: --at/<date>
@@ -1123,7 +1113,6 @@ export async function reg_get({log, lfile, opt}){
     u.at = v.rest;
     list = reg.cdn.src_ver||[];
     filter = _src=>!!_src.at;
-    u.submod = '';
     u.path = '';
   } else if (v=str.starts(u.path, '/--dir/')){
     // a directory of the filelist, by a tree walk, from one source:
@@ -1135,7 +1124,6 @@ export async function reg_get({log, lfile, opt}){
     u.dir_hash = opt?.dir_hash;
     list = reg.cdn.src_files;
     src = [list[i]];
-    u.submod = '';
     u.path = '';
   } else if (v=str.starts(u.path, '/--files/')){
     // the full filelist, from one source: --files/<source index>/<page>
@@ -1144,7 +1132,6 @@ export async function reg_get({log, lfile, opt}){
     u.page = +page;
     list = reg.cdn.src_files;
     src = [list[i]];
-    u.submod = '';
     u.path = '';
     if (lfile_ver_missing(u))
       throw Error('reg_get files missing ver: '+lfile);
@@ -1184,7 +1171,7 @@ export async function reg_get({log, lfile, opt}){
   let is_file = !get_ver && !get_files;
   src ||= src_collect(list, _src=>(!filter || filter(_src)) &&
     (!_src.must_exist || must_exist) && !src_refused(_src, pkg_id) &&
-    (!is_file || !_src.file_allowed || _src.file_allowed(u.submod_path)));
+    (!is_file || !_src.file_allowed || _src.file_allowed(u.path)));
   for (let [i, _src] of OE(src)){
     let url_fn = _src.url;
     let url = url_fn(u);

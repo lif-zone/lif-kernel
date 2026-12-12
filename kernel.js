@@ -14,7 +14,7 @@ const {lfile_ver_from_base, lfile_to_sw_passthrough,
   file_ctype, ctype_get,
   url_uri_type, T_npm_to_lfile, T_lfile_to_npm, lfile_imp_rel,
   lfile_parse, npm_parse, T_lfile_lmod, lmod_str,
-  T_lfile_parse, T_lmod_parse, T_lfile_str, T_lmod_str,
+  T_lfile_parse, T_lmod_parse, T_lfile_str, T_lmod_str, lfile_no_submod,
   lfile_ver_missing, lfile_ver_final,
   lpm_import_lookup, pkg_exports_lookup, pkg_web_exports_lookup,
   pkg_patches_lmod, patch_replace_line, patches_lfiles, patches_has,
@@ -532,7 +532,8 @@ async function lpm_file_get({log, lfile, opt={}}){
   // fetch the file
   lpm_file.lfile = lfile;
   lpm_file.log = log;
-  let reg = await reg_get({log, lfile, opt});
+  // a registry has no submod: its a part of the path there
+  let reg = await reg_get({log, lfile: lfile_no_submod(lfile), opt});
   lpm_file.reg = reg; // for logging
   lpm_file.url = reg.url; // for logging
   if (reg.err)

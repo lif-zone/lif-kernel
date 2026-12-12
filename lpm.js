@@ -233,6 +233,26 @@ export function T_lfile_lmod(lfile){
 }
 export const lfile_lmod = Tf(T_lfile_lmod);
 
+// An lfile for a registry (reg.js). A submod is a notion of lpm: a registry
+// has none, there its a part of the path of the file.
+// The lfile is parsed with no submod: its lmod is of the package, and its
+// path holds the submod
+export function T_lfile_parse_no_submod(lfile){
+  let u = T_lfile_parse(lfile);
+  if (!u.submod)
+    return u;
+  u.lmod = u.lmod.slice(0, -u.submod.length);
+  u.path = u.submod.slice(0, -1)+u.path;
+  u.submod = '';
+  return u;
+}
+// the lfile itself, with no submod: npm/a@1.0.0/sub//x.js ->
+// npm/a@1.0.0/sub/x.js
+export function lfile_no_submod(lfile){
+  let u = T_lfile_parse_no_submod(lfile);
+  return u.lmod+u.path;
+}
+
 function http_https_to_lfile(url){
   let v;
   if (!(v=str.starts(url, 'http://', 'https://')))
@@ -1475,6 +1495,16 @@ function test_lpm(){
   t('npm/mod/submod/sub/');
   t('git/github.com/user/repo');
   t('git/github.com/user/repo/submod/');
+  t = (lfile, v)=>assert_eq(v||lfile, lfile_no_submod(lfile));
+  t('npm/react@18.3.1/index.js');
+  t('git/github.com/a/b@1.2.3/web/m.js');
+  t('https/site.com/a/b.js');
+  t('npm/a/--ver');
+  t('npm/lif-kernel@1.2.3/compat//net.js', 'npm/lif-kernel@1.2.3/compat/net.js');
+  t('npm/@scope/a@1.0.0/sub/dir//x/y.js', 'npm/@scope/a@1.0.0/sub/dir/x/y.js');
+  t('git/github.com/a/b@1.2.3/web//m.js', 'git/github.com/a/b@1.2.3/web/m.js');
+  t('git/github.com/a/b@1.2.3/web//', 'git/github.com/a/b@1.2.3/web/');
+  t('local/.lif.lif-kernel//hi.js', 'local/.lif.lif-kernel/hi.js');
   t = (v, url_uri, base)=>assert_obj_f(v, T_npm_url_base(url_uri, base));
   t({path: '/a/b', origin: 'http://dns', is: {url: 1}},
     'http://dns/a/b', 'http://oth/c/d');

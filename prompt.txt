@@ -2801,3 +2801,21 @@ reg.js: statically_file_allowed: .jpg and .webp added (statically.io
 redirects them to raw.githubusercontent.com), so statically.io is not
 asked for them.
 ---
+USER:
+Submods are not a reg feature. The caller must call reg.js without a
+submod. Inside reg.js where it parses, it calls the regular
+T_lfile_parse() and a line after that assert(!u.submod). The function
+T_lfile_parse_reg() moves to lpm.js: T_lfile_parse_no_submod(lfile), with
+2-3 unit tests. Then use it in kernel.js.
+
+CLAUDE:
+lpm.js: T_lfile_parse_no_submod(lfile) (the submod is folded into the
+path, the lmod is of the package) and lfile_no_submod(lfile) (the same,
+as an lfile string), with tests in test_lpm().
+kernel.js lpm_file_get(): reg_get() is called with
+lfile_no_submod(lfile).
+reg.js: T_lfile_parse_reg() removed. The five places that parse an lfile
+(reg_pkg_id, reg_ping, reg_filelist_get, reg_filelist_has, reg_get) call
+T_lfile_parse() and assert(!u.submod). The file-list functions no longer
+strip the submod by hand.
+---
