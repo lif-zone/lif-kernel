@@ -125,6 +125,12 @@ function _gh_ver(u){
     return 'latest';
   return _ver;
 }
+// refused(text) of a source: text is its answer of 403. Is it a refusal of
+// the package itself (and not a rate limit, or anything else of the cdn).
+// jsdelivr: 'Package size exceeded the configured limit of 50 MB. Try
+// https://github.com/... instead.'
+const jsdelivr_refused = text=>text.includes('Package size exceeded');
+
 let reg_cdn = {
   npm: {
     src_ping: {
@@ -206,8 +212,9 @@ let reg_cdn = {
       src: [
         {
           name: 'jsdeliver.net',
-          url: u=>`https://cdn.jsdelivr.net/gh/${u.name}${gh_ver(u)}${u.submod_path}`
-          // returns 403 on rate limit
+          url: u=>`https://cdn.jsdelivr.net/gh/${u.name}${gh_ver(u)}${u.submod_path}`,
+          // answers 403 for a repository of more than 50MB (all its files)
+          refused: jsdelivr_refused,
         },
         {
           name: 'statically.io',
@@ -305,6 +312,7 @@ let reg_cdn = {
           url: u=> `https://data.jsdelivr.com/v1/packages/gh/${u.name}${u.ver}`,
           get_data: data=>filelist_jsdelivr(data.files||[], '/', {}),
           // answers 403 for a repository of more than 50MB
+          refused: jsdelivr_refused,
         },
         {
           name: 'api.github.com',
@@ -527,6 +535,38 @@ function src_collect(list, filter){
   return srcs;
 }
 
+// A source that refuses a package (refused() of the source, in reg_cdn): its
+// not a failure of its cdn, so the source is not marked by cdn_fail. The
+// package is remembered, and the source is not asked for it again: for all
+// its versions and its submods, and at all the sources of this name
+// (jsdelivr: of the files, and of the filelist).
+// In memory only: until the service worker is started again, or the caches
+// are cleared (reg_memory_clear()).
+// id: the name of the source, and the lmod with no version and no submod
+// ('jsdeliver.net git/github.com/lif-zone/lif-os'). The value: the text of
+// the refusal.
+let reg_refused_t = {};
+function reg_pkg_id(lfile){
+  let u = T_lmod_parse(T_lfile_parse(lfile).lmod);
+  u.ver = u.submod = '';
+  return T_lmod_str(u);
+}
+function src_refused(src, pkg_id){
+  return reg_refused_t[src.name+' '+pkg_id];
+}
+function src_refused_set(src, pkg_id, text){
+  let id = src.name+' '+pkg_id;
+  if (reg_refused_t[id])
+    return;
+  reg_refused_t[id] = text||'refused';
+  clog('reg: '+src.name+' refuses '+pkg_id+', and is not asked for it'
+    +' again: '+text_line(text));
+}
+// the text of an answer in one line, for a log
+function text_line(text){
+  return (text||'').replace(/\s+/g, ' ').trim().slice(0, 200);
+}
+
 // Is the cdn of a source alive. A cdn that answers a failure with no cors
 // (statically.io: 404, 429) makes fetch() throw: a file that does not exist
 // and a cdn that failed look the same (status 0). The ping tells: the ping
@@ -569,7 +609,9 @@ async function reg_ping_others({log, cdn, list, src}){
 
 // retry: (cache: 'force-cache') an answer that is not 200 is asked again,
 // from the source
-export async function reg_http_get({log, url, cache, retry}){
+// refused: refused() of the source: an answer of 403 that it accepts is
+// returned with refused: true
+export async function reg_http_get({log, url, cache, retry, refused}){
   let response, err, blob;
   let slow = eslow(5000, 'fetch '+url);
   try {
@@ -590,11 +632,17 @@ export async function reg_http_get({log, url, cache, retry}){
   if (response.status==404)
     return {status: response.status, not_exist: true};
   if (response.status==403){
-    // a rate limit, or a refusal (jsdelivr: the filelist of a repository of
-    // more than 50MB)
-    err = 'cdn 403 (rate limit or refused) '+url;
+    // a rate limit, or a refusal of the package (jsdelivr: a repository of
+    // more than 50MB). The text of the answer tells which.
+    let text = '';
+    try {
+      text = await response.text();
+    } catch(_err){}
+    err = 'cdn 403 '+url+': '+text_line(text);
+    if (refused?.(text))
+      return {status: 403, err, text, refused: true, fail_cdn: true};
     cerror(err);
-    return {status: response.status, err, fail_cdn: true};
+    return {status: 403, err, text, fail_cdn: true};
   }
   if (response.redirected){
     cwarn('reg_http_fetch('+url+') CDN bug: got 302 redirect');
@@ -804,7 +852,8 @@ async function reg_filelist_get({log, lfile, opt}){
       return do_ret();
     }
   }
-  for (let src of src_collect(list)){
+  let pkg_id = reg_pkg_id(lfile);
+  for (let src of src_collect(list, _src=>!src_refused(_src, pkg_id))){
     let i = list.indexOf(src);
     t.src = i;
     t.dirs = {};
@@ -1014,6 +1063,7 @@ export async function reg_get({log, lfile, opt}){
   reg.lfile = lfile;
   reg.log = log;
   u = reg.u = T_lfile_parse(reg.lfile);
+  let pkg_id = reg_pkg_id(reg.lfile);
   let perm = lfile_is_perm(u);
   u.submod_path = u.submod.replace(/\/$/, '')+u.path;
   // select cdn
@@ -1106,23 +1156,30 @@ export async function reg_get({log, lfile, opt}){
       ret = undefined;
   }
   src ||= src_collect(list, _src=>(!filter || filter(_src)) &&
-    (!_src.must_exist || must_exist));
+    (!_src.must_exist || must_exist) && !src_refused(_src, pkg_id));
   for (let [i, _src] of OE(src)){
     let url_fn = _src.url;
     let url = url_fn(u);
     reg.url = url;
     reg.src_ver = _src;
-    if (perm && get_files)
-      ret = await reg_http_get({log, url, cache: 'force-cache', retry: true});
-    else if (get_ver && opt?.no_cache)
-      ret = await reg_http_get({log, url, cache: 'no-cache'});
+    let refused = _src.refused;
+    if (perm && get_files){
+      ret = await reg_http_get({log, url, cache: 'force-cache', retry: true,
+        refused});
+    } else if (get_ver && opt?.no_cache)
+      ret = await reg_http_get({log, url, cache: 'no-cache', refused});
     else
-      ret = await reg_http_get({log, url});
+      ret = await reg_http_get({log, url, refused});
     if (ret.blob) // fetch OK
       break;
     if (ret.not_exist || ret.status && ret.status==_src.not_exist_status){
       reg.not_exist = true;
       return reg;
+    }
+    // the source refuses this package: its cdn did not fail
+    if (ret.refused){
+      src_refused_set(_src, pkg_id, ret.text);
+      continue;
     }
     assert(ret.fail_cdn);
     // fetch() threw, at a source that is asked only for a file that exists:
@@ -1177,7 +1234,7 @@ function reg_cdn_fail_clear(o){
     reg_cdn_fail_clear(v);
 }
 export function reg_memory_clear(){
-  for (let table of [reg_file_t, reg_filelist_t, reg_ver_t]){
+  for (let table of [reg_file_t, reg_filelist_t, reg_ver_t, reg_refused_t]){
     for (let k in table)
       delete table[k];
   }

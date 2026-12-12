@@ -2652,3 +2652,20 @@ counted in kernel_fetch() together with done. progress of the status is
 done-admin_done (was done-admin: the status request itself was already in
 admin and not yet in done).
 ---
+USER:
+reg.js: detect a cdn 403 that is not a rate limit but a refusal of a
+specific lmod (jsdelivr: "Package size exceeded the configured limit of 50
+MB"), in a generic way by the reg_cdn definition of the source, and
+remember that lmod (in memory, for now): without version and without
+submod. With a clearer log (the text of the 403).
+
+CLAUDE:
+reg.js: refused(text) of a source in reg_cdn: jsdelivr_refused on the two
+jsdelivr sources of github.com (the files, the filelist). reg_http_get()
+reads the text of a 403, puts it in the error, and returns refused: true
+when refused() of the source accepts it (no cerror then). reg_refused_t:
+source name + lmod with no version and no submod; src_refused_set() logs
+once per package. reg_get() and reg_filelist_get() leave out a source that
+refused the package, and a refusal does not mark the source by cdn_fail.
+reg_memory_clear() empties it too.
+---
