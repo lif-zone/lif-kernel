@@ -2443,3 +2443,37 @@ wallet.localhost:3000, explorer.localhost:3000 etc.
 CLAUDE:
 README.md: the line added after "Open http://localhost:3000 ...".
 ---
+USER:
+lif-kernel readme: a top like lif-coin's: title linking to lif.net,
+subline "lif-kernel: A browser based Blockchain OS" with links, a smaller
+line "github/gitlab/npm + webpack + cjs/amd/esm + jsx/tsx + service worker
++ dns + https + bitcoin/inscriptions/ipfs/bittorrent" where each links to
+a new section that describes it, and a screenshot of start.lif.net that
+links to lif.net.
+
+CLAUDE:
+README.md: the new top (title, linked subline, the technology line with
+anchors, screenshot.png); eight new sections with the user's text
+(github/gitlab/npm, webpack, cjs/amd/esm, jsx/tsx, service worker, dns,
+https, bitcoin/inscriptions/ipfs/bittorrent); "Add your own node" (the
+gateway on a domain example, moved from Run). screenshot.png (new):
+start.lif.net, 1280x800.
+---
+USER:
+in "add your own node" tell at the end to update the node list in this
+readme and in lif-zone/lif-whois and send a pull request. in dns add: use
+WHOIS to see registration records, check availability and register. in LIF
+sites the "Site" column becomes "Source Code".
+
+CLAUDE:
+README.md: the three changes.
+---
+USER:
+The screenshot - crop it smaller, so less whitespace. Merge the first two
+lines into one big title: "LIF: A browser based Blockchain OS".
+
+CLAUDE:
+README.md: one title line, "LIF: A browser based Blockchain OS", with the
+four links. screenshot.png: retaken in a 900x470 window at double
+resolution (1800x940), so the icons fill it.
+---

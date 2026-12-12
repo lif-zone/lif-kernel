@@ -1,4 +1,15 @@
-# lif-kernel
+# [LIF](https://lif.net): A [browser based](https://start.lif.net) [Blockchain](https://fullnode.lif.net) [OS](https://os.lif.net)
+
+[github/gitlab/npm](#githubgitlabnpm) +
+[webpack](#webpack) +
+[cjs/amd/esm](#cjsamdesm) +
+[jsx/tsx](#jsxtsx) +
+[service worker](#service-worker) +
+[dns](#dns) +
+[https](#https) +
+[bitcoin/inscriptions/ipfs/bittorrent](#bitcoininscriptionsipfsbittorrent)
+
+[<img src="screenshot.png" width="100%">](https://lif.net)
 
 [![lint](https://github.com/lif-zone/lif-kernel/actions/workflows/lint.yml/badge.svg)](https://github.com/lif-zone/lif-kernel/actions/workflows/lint.yml)
 [![test](https://github.com/lif-zone/lif-kernel/actions/workflows/test.yml/badge.svg)](https://github.com/lif-zone/lif-kernel/actions/workflows/test.yml)
@@ -7,14 +18,8 @@
 
 lif-kernel is the kernel of the LIF operating system. It gives the core
 services of the system: everything that is needed so that you can register
-a domain and use it in any LIF site (pub.site, lif.net etc):
-
-- The DNS server.
-- The SSL (https) server.
-- npm + webpack at runtime, in the service worker of the browser: the
-  source code of a site is loaded directly from npm, GitHub, GitLab,
-  Bitcoin inscriptions, IPFS or BitTorrent, and is transpiled and linked in
-  the browser.
+a domain and use it in any LIF site ([lif.net](https://lif.net), pub.site
+etc).
 
 ## Run
 
@@ -36,7 +41,100 @@ $ cd my-app
 $ npx lif-kernel serve -p 3000
 ```
 
-Run a gateway on your own domain. You registered `my-domain.com` and want
+## Write a webapp
+
+[lif-basic](https://github.com/lif-zone/lif-basic) is a minimal React
+webapp: three files, no build step. Start from it.
+
+## github/gitlab/npm
+
+LIF fetches and runs sites and modules directly from GitHub, GitLab and
+npm. A site is a webapp link to its source code:
+
+```
+"webapp": "github:lif-zone/lif-basic"
+"webapp": "gitlab:my-user/my-app"
+"webapp": "npm:lif-basic"
+```
+
+Try any of them, without registering a domain:
+[lif.net/?webapp=github:lif-zone/lif-basic](https://lif.net/?webapp=github:lif-zone/lif-basic)
+
+Inside a LIF site, any file of any package is a URL:
+
+```
+<img src="/.lif/npm/lif-kernel/lif_coin.svg">
+<img src="/.lif/git/github.com/my-user/my-repo/logo.png">
+```
+
+## webpack
+
+The work of webpack is done at runtime, in the service worker: it collects
+and resolves the dependencies, transpiles TS and JSX, handles cjs/amd/esm,
+and caches the results, so that the next loads are fast. There is no build
+step.
+
+## cjs/amd/esm
+
+The format of each module is detected by parsing its AST. Formats can be
+mixed: an ESM module can import CJS and AMD modules, and a CJS module can
+require ESM and AMD modules. Where possible a module is upgraded to ESM (a
+CJS module is automatically wrapped in an ESM module), instead of
+downgrading everything to CJS.
+
+## jsx/tsx
+
+The service worker transpiles the source code on the fly, and caches the
+results to make future loads faster.
+
+## service worker
+
+That is where all the magic happens. It handles all the requests to
+`/.lif/`, and does the fetching, transpiling, caching and linking.
+
+## dns
+
+The LIF network lets its users register domains, and own them forever on
+the blockchain (as long as they do not lose their keys). Just surf to
+[a-new-domain.lif.net](https://a-new-domain.lif.net), and if no one
+registered it, you can make it your own.
+
+Use [WHOIS](https://whois.lif.net) to see domain registration records,
+check domain availability, and register a domain.
+
+Your domain is available on all the participating nodes of the network
+(a partial list):
+
+- your-domain.lif.net
+- your-domain.pub.site
+- your-domain.lifcoin.com
+
+[Want to add my-node.com to the network, to run all the LIF sites on
+it?](#add-your-own-node)
+
+## https
+
+LIF handles the SSL registration of your LIF site transparently, and the
+service worker fetches all the content of the site itself, from the
+different sources. So whoever publishes a LIF site does not need to worry
+about serving HTTPS or registering SSL certificates.
+
+## bitcoin/inscriptions/ipfs/bittorrent
+
+LIF lets you fetch, from the browser, content that is on these networks.
+A Bitcoin inscription is used directly in your site with a simple fetch:
+
+```
+fetch('/.lif/bitcoin/inscription/c6040c06144c8c95276e34b889cd28cc916425525ec7711a969f17f2c8ef9bd9i0')
+```
+
+See the [sample inscription site](https://github.com/lif-zone/lif-inscription)
+that uses it to play inscriptions:
+[live example](https://inscription.lif.net/c6040c06144c8c95276e34b889cd28cc916425525ec7711a969f17f2c8ef9bd9i0)
+
+## Add your own node
+
+You registered `my-domain.com` and want
 to run it on a VPS with the IP 60.1.2.3:
 
 ```
@@ -49,15 +147,15 @@ Now all LIF domains are served from there: `wallet.my-domain.com`,
 When it starts, the gateway checks the setup (the IP, the DNS of the
 domain) and tells what to set up if something is missing.
 
-## Write a webapp
-
-[lif-basic](https://github.com/lif-zone/lif-basic) is a minimal React
-webapp: three files, no build step. Start from it.
+Once your node is running, add your domain to the [node list](#dns) of this
+README and to the domain list of
+[lif-whois](https://github.com/lif-zone/lif-whois), and send us a pull
+request, so that we can include your domain.
 
 ## LIF sites
 
-| Site | Live | What it is |
-|------|------|------------|
+| Source Code | Live | What it is |
+|-------------|------|------------|
 | [lif-wallet](https://github.com/lif-zone/lif-wallet) | [wallet.pub.site](https://wallet.pub.site) | Lifcoin wallet: send, receive, register domains |
 | [lif-wallet](https://github.com/lif-zone/lif-wallet) | [wallet.pub.site/?mine](https://wallet.pub.site/?mine) | Lifcoin miner, in the browser |
 | [lif-explorer](https://github.com/lif-zone/lif-explorer) | [explorer.pub.site](https://explorer.pub.site) | Blockchain explorer |
