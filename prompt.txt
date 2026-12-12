@@ -2565,3 +2565,10 @@ compat/events.js: EventEmitter.defaultMaxListeners (10), setMaxListeners()
 keeps the number, getMaxListeners(), rawListeners() (a once() listener as a
 wrapper with .listener).
 ---
+USER:
+listenerCount() with no listeners: why not make it 0?
+
+CLAUDE:
+compat/events.js: listenerCount() returns 0 (was undefined) when there are
+no listeners, as nodejs.
+---

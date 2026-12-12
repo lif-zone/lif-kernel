@@ -187,7 +187,7 @@ EventEmitter.prototype.rawListeners = function rawListeners(name){
 };
 EventEmitter.prototype.listenerCount = function listenerCount(eventName){
   this._events ||= {}; // XXX bug in mocha 9.1.3
-  return this._events[eventName]?.length;
+  return this._events[eventName]?.length||0;
 };
 EventEmitter.prototype.eventNames = function eventNames(){
   this._events ||= {}; // XXX bug in mocha 9.1.3
