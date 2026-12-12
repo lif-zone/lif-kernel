@@ -2477,3 +2477,12 @@ README.md: one title line, "LIF: A browser based Blockchain OS", with the
 four links. screenshot.png: retaken in a 900x470 window at double
 resolution (1800x940), so the icons fill it.
 ---
+USER:
+Rename the sections: LIF fetches github/gitlab/npm, LIF replaces webpack,
+LIF handles cjs/amd/esm, LIF transpiles jsx/tsx, LIF service worker, LIF is
+a dns server, LIF is an https server, LIF fetches
+bitcoin/inscriptions/ipfs/bittorrent.
+
+CLAUDE:
+README.md: the eight headings renamed, and the links to them updated.
+---

@@ -1,13 +1,13 @@
 # [LIF](https://lif.net): A [browser based](https://start.lif.net) [Blockchain](https://fullnode.lif.net) [OS](https://os.lif.net)
 
-[github/gitlab/npm](#githubgitlabnpm) +
-[webpack](#webpack) +
-[cjs/amd/esm](#cjsamdesm) +
-[jsx/tsx](#jsxtsx) +
-[service worker](#service-worker) +
-[dns](#dns) +
-[https](#https) +
-[bitcoin/inscriptions/ipfs/bittorrent](#bitcoininscriptionsipfsbittorrent)
+[github/gitlab/npm](#lif-fetches-githubgitlabnpm) +
+[webpack](#lif-replaces-webpack) +
+[cjs/amd/esm](#lif-handles-cjsamdesm) +
+[jsx/tsx](#lif-transpiles-jsxtsx) +
+[service worker](#lif-service-worker) +
+[dns](#lif-is-a-dns-server) +
+[https](#lif-is-an-https-server) +
+[bitcoin/inscriptions/ipfs/bittorrent](#lif-fetches-bitcoininscriptionsipfsbittorrent)
 
 [<img src="screenshot.png" width="100%">](https://lif.net)
 
@@ -46,7 +46,7 @@ $ npx lif-kernel serve -p 3000
 [lif-basic](https://github.com/lif-zone/lif-basic) is a minimal React
 webapp: three files, no build step. Start from it.
 
-## github/gitlab/npm
+## LIF fetches github/gitlab/npm
 
 LIF fetches and runs sites and modules directly from GitHub, GitLab and
 npm. A site is a webapp link to its source code:
@@ -67,14 +67,14 @@ Inside a LIF site, any file of any package is a URL:
 <img src="/.lif/git/github.com/my-user/my-repo/logo.png">
 ```
 
-## webpack
+## LIF replaces webpack
 
 The work of webpack is done at runtime, in the service worker: it collects
 and resolves the dependencies, transpiles TS and JSX, handles cjs/amd/esm,
 and caches the results, so that the next loads are fast. There is no build
 step.
 
-## cjs/amd/esm
+## LIF handles cjs/amd/esm
 
 The format of each module is detected by parsing its AST. Formats can be
 mixed: an ESM module can import CJS and AMD modules, and a CJS module can
@@ -82,17 +82,17 @@ require ESM and AMD modules. Where possible a module is upgraded to ESM (a
 CJS module is automatically wrapped in an ESM module), instead of
 downgrading everything to CJS.
 
-## jsx/tsx
+## LIF transpiles jsx/tsx
 
 The service worker transpiles the source code on the fly, and caches the
 results to make future loads faster.
 
-## service worker
+## LIF service worker
 
 That is where all the magic happens. It handles all the requests to
 `/.lif/`, and does the fetching, transpiling, caching and linking.
 
-## dns
+## LIF is a dns server
 
 The LIF network lets its users register domains, and own them forever on
 the blockchain (as long as they do not lose their keys). Just surf to
@@ -112,14 +112,14 @@ Your domain is available on all the participating nodes of the network
 [Want to add my-node.com to the network, to run all the LIF sites on
 it?](#add-your-own-node)
 
-## https
+## LIF is an https server
 
 LIF handles the SSL registration of your LIF site transparently, and the
 service worker fetches all the content of the site itself, from the
 different sources. So whoever publishes a LIF site does not need to worry
 about serving HTTPS or registering SSL certificates.
 
-## bitcoin/inscriptions/ipfs/bittorrent
+## LIF fetches bitcoin/inscriptions/ipfs/bittorrent
 
 LIF lets you fetch, from the browser, content that is on these networks.
 A Bitcoin inscription is used directly in your site with a simple fetch:
@@ -147,7 +147,7 @@ Now all LIF domains are served from there: `wallet.my-domain.com`,
 When it starts, the gateway checks the setup (the IP, the DNS of the
 domain) and tells what to set up if something is missing.
 
-Once your node is running, add your domain to the [node list](#dns) of this
+Once your node is running, add your domain to the [node list](#lif-is-a-dns-server) of this
 README and to the domain list of
 [lif-whois](https://github.com/lif-zone/lif-whois), and send us a pull
 request, so that we can include your domain.
