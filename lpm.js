@@ -818,6 +818,77 @@ export function pkg_import_lookup({lmod_self, pkg, lfile}){
   return found;
 }
 
+// lpm_pkg: a pkg of the loaded pkg tree. Only these fields of it are read
+// (nothing is changed):
+// lmod: the id of the pkg
+// pkg: its package.json
+// parent: the lpm_pkg that loaded it. The last parent is the built-in pkg.
+
+// an override of lfile: of the pkg itself, or of the nearest parent
+function lpm_over_lookup(lpm_pkg, lfile){
+  for (let p = lpm_pkg; p; p = p.parent){
+    let l = pkg_import_lookup({lmod_self: p.lmod, pkg: p.pkg, lfile});
+    if (l.over)
+      return l.over;
+  }
+}
+
+// another npm name without a version (net -> lif-kernel/net): still open
+function lfile_is_open(lfile){
+  let u = lfile_parse(lfile);
+  return u && u.reg=='npm' && lfile_ver_missing(u);
+}
+
+// What lfile (an import of lpm_pkg) is: by lpm_pkg and its parents.
+// As npm: an override (of the pkg, or of a parent) comes before the
+// dependencies of the pkg itself.
+// An override is checked again on what a dependency gave: net that is
+// lif-kernel/net by the dependencies of a parent is of the lif-kernel that
+// lpm_pkg (or a parent) overrides.
+export function lpm_import_lookup({lpm_pkg, lfile}){
+  let u;
+  if (!(u = lfile_parse(lfile)))
+    return;
+  if (!lfile_ver_missing(u))
+    return lfile;
+  let _lfile = lfile_ver_from_base(lfile, lpm_pkg.lmod);
+  if (_lfile)
+    return _lfile;
+  let is_peer;
+  let resolved = lpm_over_lookup(lpm_pkg, lfile);
+  if (!resolved){
+    // self: optional -> reg -> peer -> dev
+    let l = pkg_import_lookup({lmod_self: lpm_pkg.lmod, pkg: lpm_pkg.pkg,
+      lfile});
+    resolved = l.optional || l.reg || l.peer || l.dev;
+    is_peer = !l.optional && !l.reg && !!l.peer;
+  }
+  // parents: what self left open (nothing, a peer, or another npm name
+  // without a version): over and then reg
+  for (let p = lpm_pkg.parent; p; p = p.parent){
+    if (resolved && !is_peer && !lfile_is_open(resolved))
+      break;
+    let name = is_peer ? lfile : resolved || lfile;
+    let over = name!=lfile && lpm_over_lookup(lpm_pkg, name);
+    if (over){
+      resolved = over;
+      is_peer = false;
+      continue;
+    }
+    let l = pkg_import_lookup({lmod_self: p.lmod, pkg: p.pkg, lfile: name});
+    if (l.reg){
+      resolved = l.reg;
+      is_peer = false;
+    }
+  }
+  if (!resolved)
+    return;
+  // what the last pkg gave
+  if (!is_peer && resolved!=lfile && lfile_is_open(resolved))
+    resolved = lpm_over_lookup(lpm_pkg, resolved) || resolved;
+  return resolved;
+}
+
 // lif.patches keys are module names in npm form: rxjs, rxjs@7.8.2,
 // github:user/repo, git://github.com/user/repo, lif:git/github.com/user/repo.
 // returns a copy keyed by the normalized lmod, so a module is looked up by
@@ -982,6 +1053,135 @@ export function patch_replace_line(text, patch){
     lines.splice(found, f.length, ...to.split('\n'));
   }
   return {text: lines.join('\n'), missing};
+}
+
+function test_lpm_import_lookup(){
+  let lpm_pkg = {lmod: 'npm/self@1.2.3',
+    pkg: {lif: {
+      dependencies: {
+        mod: 'local:/MOD//',
+        mod2: '.lif/local/MOD/',
+        http1: 'http://localhost:3000/MOD',
+        http2: '.lif/http/localhost:3000/MOD/',
+        react: '18.3.1',
+        reactok: 'npm:react@18.3.1',
+        reactbad: 'react@18.3.1', // currently not supported in NPM
+        dir: './DIR',
+        GIT: 'git://github.com/user/repo@v1',
+        over: '99.9.9',
+        glob2: '99.9.9',
+        optional: '1.0.1',
+        net: 'npm:nodejs/net',
+        net2: 'npm:nodejs@1.2.3/net',
+        galias: 'npm:gtarget/sub',
+      },
+      peerDependencies: {
+        peer: '>=1.0.0',
+        gpeer: '99.9.9',
+        gpeerdev: '96.9.9',
+        gpeer2: '14.0.1',
+      },
+      devDependencies: {
+        dev: '2.0.0',
+        gpeerdev: '97.9.9',
+        gmod: '99.9.9',
+      },
+      optionalDependencies: {
+        glob2: '14.0.0',
+        optional: '1.0.0',
+      },
+      overrides: {
+        gmod: '21.0.0',
+        glob2: '15.0.0',
+      },
+    }},
+    parent: {lmod: 'npm/par',
+      pkg: {
+        dependencies: {
+          peer: '1.1.1',
+          gparent: '99.9.9',
+          gparent2: '99.9.9',
+          gpeer: '13.0.1',
+          gpeerdev: '13.0.1',
+          gtarget: '1.0.0',
+        },
+        overrides: {
+          over: '18.0.0',
+          glob2: '99.9.9',
+          gparent: '22.0.0',
+          nodejs: 'local:/nodejs//',
+        },
+      },
+      parent: {lmod: 'npm/gpar',
+        pkg: {overrides: {gtarget: '2.0.0'}},
+      },
+    },
+  };
+  let t = (lfile, v)=>assert_eq(v, lpm_import_lookup({lpm_pkg, lfile}));
+  t('npm/self/dir/main.tsx', 'npm/self@1.2.3/dir/main.tsx');
+  t('npm/mod/dir/main.tsx', 'local/MOD//dir/main.tsx');
+  t('npm/mod2/dir/main.tsx', 'local/MOD//dir/main.tsx');
+  t('npm/http1/dir/main.tsx', 'http/localhost:3000/MOD//dir/main.tsx');
+  t('npm/http2/dir/main.tsx', 'http/localhost:3000/MOD//dir/main.tsx');
+  t('npm/react', 'npm/react@18.3.1');
+  t('npm/react@16.3.1', 'npm/react@16.3.1');
+  t('npm/react/file.js', 'npm/react@18.3.1/file.js');
+  t('npm/reactok', 'npm/react@18.3.1');
+  t('npm/reactbad');
+  t('local/file', 'local/file');
+  t('npm/dir', 'npm/self@1.2.3/DIR');
+  t('npm/peer', 'npm/peer@1.1.1');
+  t('npm/over', 'npm/over@18.0.0');
+  t('npm/gmod', 'npm/gmod@21.0.0');
+  t('npm/gparent', 'npm/gparent@22.0.0');
+  t('npm/gparent2', 'npm/gparent2@99.9.9');
+  t('npm/gpeer', 'npm/gpeer@13.0.1');
+  t('npm/gpeer2', 'npm/gpeer2@14.0.1');
+  t('npm/optional', 'npm/optional@1.0.0');
+  t('npm/glob2', 'npm/glob2@15.0.0');
+  t('npm/gpeerdev', 'npm/gpeerdev@13.0.1');
+  t('npm/GIT/dir/file', 'git/github.com/user/repo@v1/dir/file');
+  t('git/github.com/user/repo@vX', 'git/github.com/user/repo@vX');
+  t('npm/net', 'local/nodejs//net');
+  t('npm/galias', 'npm/gtarget@2.0.0/sub');
+  t = (pkg, lfile, v)=>assert_eq(v, lpm_import_lookup({lpm_pkg: {pkg}, lfile}));
+  t({dependencies: {'lif-kernel': 'local:/lif-kernel//'}}, 'npm/lif-kernel/util.js',
+    'local/lif-kernel//util.js');
+  // the nodejs modules of the built-in pkg
+  let bi = {lmod: 'local/.lif.kernel/', pkg: {lif: {
+    overrides: {'lif-kernel': 'local:/K//'},
+    dependencies: {net: 'npm:lif-kernel/net', tls: 'npm:lif-kernel/tls',
+      dns: 'npm:lif-kernel/dns'}}}};
+  t = (pkg, lfile, v)=>assert_eq(v, lpm_import_lookup({
+    lpm_pkg: {lmod: 'npm/app@1.0.0', pkg, parent: bi}, lfile}));
+  t({}, 'npm/net', 'local/K//net');
+  t({}, 'npm/tls', 'local/K//tls');
+  t({}, 'npm/dns', 'local/K//dns');
+  t({}, 'npm/events');
+  t({dependencies: {net: '1.2.3'}}, 'npm/net', 'npm/net@1.2.3');
+  t({peerDependencies: {net: '*'}}, 'npm/net', 'local/K//net');
+  // lif-kernel of the app: an override is used, a dependency is not
+  t({dependencies: {'lif-kernel': 'github:lif-zone/lif-kernel#main'}},
+    'npm/net', 'local/K//net');
+  t({overrides: {'lif-kernel': 'github:lif-zone/lif-kernel#main'}},
+    'npm/net', 'git/github.com/lif-zone/lif-kernel@main/net');
+  assert_eq('local/K//net', lpm_import_lookup({lpm_pkg: bi,
+    lfile: 'npm/net'}));
+  // an override on what a dependency gave: of the same pkg
+  t = (pkg, parent, v)=>assert_eq(v, lpm_import_lookup({
+    lpm_pkg: {lmod: 'npm/app@1.0.0', pkg, parent}, lfile: 'npm/net'}));
+  let pkg = {dependencies: {net: 'npm:nodejs/net'},
+    overrides: {nodejs: 'local:/N//'}};
+  t(pkg, undefined, 'local/N//net');
+  // also when a parent has it as a dependency, or overrides it
+  t(pkg, {lmod: 'npm/par@1.0.0', pkg: {dependencies: {nodejs: '1.0.0'}}},
+    'local/N//net');
+  t(pkg, {lmod: 'npm/par@1.0.0', pkg: {overrides: {nodejs: '2.0.0'}}},
+    'local/N//net');
+  // no override: the dependency of the parent
+  t({dependencies: {net: 'npm:nodejs/net'}},
+    {lmod: 'npm/par@1.0.0', pkg: {dependencies: {nodejs: '1.0.0'}}},
+    'npm/nodejs@1.0.0/net');
 }
 
 function test_lpm(){
@@ -1639,6 +1839,7 @@ function test_lpm(){
   t({a: {b: 1, c: 3}}, {a: 'a'}, {a: 'a'});
   t({a: [1, 2]}, {a: ['1']}, {a: ['1']});
   t({a: 1, b: 2}, {b: null}, {a: 1});
+  test_lpm_import_lookup();
   in_test = 0;
 }
 test_lpm();

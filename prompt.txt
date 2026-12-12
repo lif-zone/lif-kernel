@@ -2533,3 +2533,18 @@ stub and tcpip.js. compat/dns.js (new): lookup() with a callback, and
 promises.lookup(). package.json: files and exports ./tls, ./dns.
 events, crypto, cluster, assert, querystring were left out of the table.
 ---
+USER:
+Move lpm_import_lookup() to lpm.js (it only reads lmod, pkg and parent).
+Overrides are checked again on what a dependency gave, instead of a second
+lookup and a mark of the built-in pkg. Add a test for an override on the
+result of a dependency in the same package.
+
+CLAUDE:
+lpm.js: lpm_over_lookup(), lpm_import_lookup() moved from kernel.js, with a
+comment on the fields that are read. The override of the new name is looked
+up from the asking pkg (not from the parent), and once more at the end; the
+second lookup and the lmod_builtin comparison removed. Tests moved to
+test_lpm_import_lookup(), with new cases: override on a dependency of the
+same pkg, with and without a parent that has it.
+kernel.js: imports lpm_import_lookup; the function and its tests removed.
+---

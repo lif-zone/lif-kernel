@@ -10,13 +10,13 @@ const {str, OE, OA, OV, assert, ecache, json_cp, ewait, Donce,
   T_url_parse, str_to_buf, eslow, Scroll, assert_eq, assert_obj_f,
 } = util;
 const {ipc_postmessage} = await import('./rpc.js');
-const {lfile_ver_from_base, lfile_to_sw_passthrough, lpm_in_test,
+const {lfile_ver_from_base, lfile_to_sw_passthrough,
   file_ctype, ctype_get,
   url_uri_type, T_npm_to_lfile, T_lfile_to_npm, lfile_imp_rel,
   lfile_parse, npm_parse, T_lfile_lmod, lmod_str,
   T_lfile_parse, T_lmod_parse, T_lfile_str, T_lmod_str,
   lfile_ver_missing, lfile_ver_final,
-  pkg_import_lookup, pkg_exports_lookup, pkg_web_exports_lookup,
+  lpm_import_lookup, pkg_exports_lookup, pkg_web_exports_lookup,
   pkg_patches_lmod, patch_replace_line, patches_lfiles, patches_has,
   pkg_transform_type, npm_ver_lookup, patch_json, lfile_is_perm, imp_uri,
 } = await import('./lpm.js');
@@ -313,72 +313,6 @@ let app_init_wait = ewait();
 let lpm_pkg_root;
 let lpm_pkg_t = {};
 let lpm_file_t = {};
-
-// an override of lfile: of the pkg itself, or of the nearest parent
-function lpm_over_lookup(lpm_pkg, lfile){
-  for (let p = lpm_pkg; p; p = p.parent){
-    let l = pkg_import_lookup({lmod_self: p.lmod, pkg: p.pkg, lfile});
-    if (l.over)
-      return l.over;
-  }
-}
-
-// As npm: an override (of the pkg, or of a parent) comes before the
-// dependencies of the pkg itself.
-function lpm_import_lookup({lpm_pkg, lfile}){
-  function ret_err(err){
-    D && clog('lpm_import_lookup('+lpm_pkg.lmod+') imp '+lfile+': '+err);
-  }
-  let D = 0;
-  let u;
-  if (!(u = lfile_parse(lfile)))
-    return ret_err('invalid lpm uri import');
-  if (!lfile_ver_missing(u))
-    return lfile;
-  let _lfile = lfile_ver_from_base(lfile, lpm_pkg.lmod);
-  if (_lfile)
-    return _lfile;
-  let is_peer, builtin;
-  let resolved = lpm_over_lookup(lpm_pkg, lfile);
-  if (!resolved){
-    // self: optional -> reg -> peer -> dev
-    let l = pkg_import_lookup({lmod_self: lpm_pkg.lmod, pkg: lpm_pkg.pkg,
-      lfile});
-    resolved = l.optional || l.reg || l.peer || l.dev;
-    is_peer = !l.optional && !l.reg && !!l.peer;
-    builtin = !!resolved && lpm_pkg.lmod==lmod_builtin;
-  }
-  // parents: what self left open (nothing, a peer, or another npm name
-  // without a version): over and then reg
-  for (let p = lpm_pkg.parent; p; p = p.parent){
-    if (resolved && !is_peer){
-      let ru = lfile_parse(resolved);
-      if (!ru || ru.reg!='npm' || !lfile_ver_missing(ru))
-        break;
-    }
-    let name = is_peer ? lfile : resolved || lfile;
-    let over = name!=lfile && lpm_over_lookup(p, name);
-    if (over){
-      resolved = over;
-      is_peer = false;
-      continue;
-    }
-    let l = pkg_import_lookup({lmod_self: p.lmod, pkg: p.pkg, lfile: name});
-    if (l.reg){
-      resolved = l.reg;
-      is_peer = false;
-      builtin = p.lmod==lmod_builtin;
-    }
-  }
-  if (!resolved)
-    return ret_err('imp missing');
-  // a nodejs module that nobody declared, given by the built-in pkg (net ->
-  // lif-kernel/net): lif-kernel itself is the one the pkg and its parents
-  // use
-  if (builtin)
-    return lpm_import_lookup({lpm_pkg, lfile: resolved}) || resolved;
-  return resolved;
-}
 
 function tr_import_lpm({imp, imported, lfile_self, pkg}){
   let v = lfile_imp_rel(imp, lfile_self);
@@ -1797,119 +1731,6 @@ function test_kernel(){
   t('@1.2.3', '@1.2.3');
   t('@semver:=1.2.3', '@=1.2.3');
   0 && t('@^147a849fbc1', '@147a849fbc1'); // XXX git ^commitid
-  let lpm_pkg = {lmod: 'npm/self@1.2.3',
-    pkg: {lif: {
-      dependencies: {
-        mod: 'local:/MOD//',
-        mod2: '.lif/local/MOD/',
-        http1: 'http://localhost:3000/MOD',
-        http2: '.lif/http/localhost:3000/MOD/',
-        react: '18.3.1',
-        reactok: 'npm:react@18.3.1',
-        reactbad: 'react@18.3.1', // currently not supported in NPM
-        dir: './DIR',
-        GIT: 'git://github.com/user/repo@v1',
-        over: '99.9.9',
-        glob2: '99.9.9',
-        optional: '1.0.1',
-        net: 'npm:nodejs/net',
-        net2: 'npm:nodejs@1.2.3/net',
-        galias: 'npm:gtarget/sub',
-      },
-      peerDependencies: {
-        peer: '>=1.0.0',
-        gpeer: '99.9.9',
-        gpeerdev: '96.9.9',
-        gpeer2: '14.0.1',
-      },
-      devDependencies: {
-        dev: '2.0.0',
-        gpeerdev: '97.9.9',
-        gmod: '99.9.9',
-      },
-      optionalDependencies: {
-        glob2: '14.0.0',
-        optional: '1.0.0',
-      },
-      overrides: {
-        gmod: '21.0.0',
-        glob2: '15.0.0',
-      },
-    }},
-    parent: {lmod: 'npm/par',
-      pkg: {
-        dependencies: {
-          peer: '1.1.1',
-          gparent: '99.9.9',
-          gparent2: '99.9.9',
-          gpeer: '13.0.1',
-          gpeerdev: '13.0.1',
-          gtarget: '1.0.0',
-        },
-        overrides: {
-          over: '18.0.0',
-          glob2: '99.9.9',
-          gparent: '22.0.0',
-          nodejs: 'local:/nodejs//',
-        },
-      },
-      parent: {lmod: 'npm/gpar',
-        pkg: {overrides: {gtarget: '2.0.0'}},
-      },
-    },
-  };
-  t = (lfile, v)=>{
-    lpm_in_test(1);
-    assert_eq(v, lpm_import_lookup({lpm_pkg, lfile}));
-    lpm_in_test(0);
-  };
-  t('npm/self/dir/main.tsx', 'npm/self@1.2.3/dir/main.tsx');
-  t('npm/mod/dir/main.tsx', 'local/MOD//dir/main.tsx');
-  t('npm/mod2/dir/main.tsx', 'local/MOD//dir/main.tsx');
-  t('npm/http1/dir/main.tsx', 'http/localhost:3000/MOD//dir/main.tsx');
-  t('npm/http2/dir/main.tsx', 'http/localhost:3000/MOD//dir/main.tsx');
-  t('npm/react', 'npm/react@18.3.1');
-  t('npm/react@16.3.1', 'npm/react@16.3.1');
-  t('npm/react/file.js', 'npm/react@18.3.1/file.js');
-  t('npm/reactok', 'npm/react@18.3.1');
-  t('npm/reactbad');
-  t('local/file', 'local/file');
-  t('npm/dir', 'npm/self@1.2.3/DIR');
-  t('npm/peer', 'npm/peer@1.1.1');
-  t('npm/over', 'npm/over@18.0.0');
-  t('npm/gmod', 'npm/gmod@21.0.0');
-  t('npm/gparent', 'npm/gparent@22.0.0');
-  t('npm/gparent2', 'npm/gparent2@99.9.9');
-  t('npm/gpeer', 'npm/gpeer@13.0.1');
-  t('npm/gpeer2', 'npm/gpeer2@14.0.1');
-  t('npm/optional', 'npm/optional@1.0.0');
-  t('npm/glob2', 'npm/glob2@15.0.0');
-  t('npm/gpeerdev', 'npm/gpeerdev@13.0.1');
-  t('npm/GIT/dir/file', 'git/github.com/user/repo@v1/dir/file');
-  t('git/github.com/user/repo@vX', 'git/github.com/user/repo@vX');
-  t('npm/net', 'local/nodejs//net');
-  t('npm/galias', 'npm/gtarget@2.0.0/sub');
-  t = (pkg, lfile, v)=>assert_eq(v, lpm_import_lookup({lpm_pkg: {pkg}, lfile}));
-  t({dependencies: {'lif-kernel': 'local:/lif-kernel//'}}, 'npm/lif-kernel/util.js',
-    'local/lif-kernel//util.js');
-  // the nodejs modules of the built-in pkg
-  let bi = {lmod: lmod_builtin, pkg: {lif: {
-    overrides: {'lif-kernel': 'local:/K//'}, dependencies: builtin_nodejs}}};
-  t = (pkg, lfile, v)=>assert_eq(v, lpm_import_lookup({
-    lpm_pkg: {lmod: 'npm/app@1.0.0', pkg, parent: bi}, lfile}));
-  t({}, 'npm/net', 'local/K//net');
-  t({}, 'npm/tls', 'local/K//tls');
-  t({}, 'npm/dns', 'local/K//dns');
-  t({}, 'npm/events');
-  t({dependencies: {net: '1.2.3'}}, 'npm/net', 'npm/net@1.2.3');
-  t({peerDependencies: {net: '*'}}, 'npm/net', 'local/K//net');
-  // lif-kernel of the app: an override is used, a dependency is not
-  t({dependencies: {'lif-kernel': 'github:lif-zone/lif-kernel#main'}},
-    'npm/net', 'local/K//net');
-  t({overrides: {'lif-kernel': 'github:lif-zone/lif-kernel#main'}},
-    'npm/net', 'git/github.com/lif-zone/lif-kernel@main/net');
-  assert_eq('local/K//net', lpm_import_lookup({lpm_pkg: bi,
-    lfile: 'npm/net'}));
   t = (file, alt, v)=>assert_obj_f(v, pkg_alt_get({lif: {alt}}, file));
   t('a/file.js', undefined, undefined);
   t('a/file', undefined, ['.js']);
