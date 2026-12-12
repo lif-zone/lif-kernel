@@ -2819,3 +2819,18 @@ reg.js: T_lfile_parse_reg() removed. The five places that parse an lfile
 T_lfile_parse() and assert(!u.submod). The file-list functions no longer
 strip the submod by hand.
 ---
+USER:
+reg_ver_git() still gets an lmod with a submod. A version (npm/git) is
+decided at the top module level, the submod has no part in it. Make the
+five changes (git_ver_resolve() in kernel.js as the twin of
+npm_ver_resolve(), its use in lpm_ver_resolve(), webapp_date(), a helper
+for an lmod with no submod, and an assert in reg_ver_git()).
+
+CLAUDE:
+kernel.js: lmod_no_submod(lmod) (the lmod of the package, with its
+version). git_ver_resolve({log, lmod}): reg_ver_git() is called with the
+lmod with no submod, and the resolved commit is set into lmod, with its
+submod. lpm_ver_resolve() calls it for git. webapp_date() calls
+reg_ver_git() with lmod_no_submod(lmod).
+reg.js reg_ver_git(): assert(!u.submod).
+---

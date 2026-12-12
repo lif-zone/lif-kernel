@@ -275,6 +275,12 @@ function lmod_pkg_id(lmod){
   return lmod_str(u);
 }
 
+function lmod_no_submod(lmod){
+  let u = T_lmod_parse(lmod);
+  u.submod = '';
+  return lmod_str(u);
+}
+
 // the refresh of the version of an npm/git lmod: of the webapp, or of a
 // dependency
 function ver_opt(lmod){
@@ -470,13 +476,27 @@ async function npm_ver_resolve({log, lmod}){
   return T_lmod_str(u);
 }
 
+// the commit of a ref of git (a branch, a tag, none). The version is of
+// the package: the submod of lmod is put back on the result
+async function git_ver_resolve({log, lmod}){
+  let u = T_lmod_parse(lmod);
+  assert(u.reg=='git');
+  let v = await reg_ver_git({log, lmod: lmod_no_submod(lmod),
+    opt: ver_opt(lmod), date: lpm_app_date});
+  if (v.not_exist)
+    return v;
+  u.ver = T_lmod_parse(v.lmod).ver;
+  return T_lmod_str(u);
+}
+
 // the date the webapp was published: of its version of npm, of its commit
 // of git. lmod: of the resolved webapp. a local webapp has none
 async function webapp_date({log, lmod}){
   let u = T_lmod_parse(lmod);
   let date;
   if (u.reg=='git')
-    date = (await reg_ver_git({log, lmod, opt: ver_opt(lmod)})).date;
+    date = (await reg_ver_git({log, lmod: lmod_no_submod(lmod),
+      opt: ver_opt(lmod)})).date;
   else if (u.reg=='npm'){
     let pv = await reg_ver_npm({log, lmod: u.reg+'/'+u.name,
       opt: ver_opt(lmod)});
@@ -492,18 +512,13 @@ async function lpm_ver_resolve({log, lfile}){
   let u = T_lfile_parse(lfile);
   let lmod = u.lmod;
   let v;
-  if (u.reg=='npm'){
-    if (u.ver_type=='final')
-      return;
+  if (u.ver_type=='final')
+    return;
+  if (u.reg=='npm')
     v = await npm_ver_resolve({log, lmod});
-  } else if (u.reg=='git'){
-    if (u.ver_type=='final')
-      return;
-    v = await reg_ver_git({log, lmod, opt: ver_opt(lmod),
-      date: lpm_app_date});
-    if (!v.not_exist)
-      v = v.lmod;
-  } else
+  else if (u.reg=='git')
+    v = await git_ver_resolve({log, lmod});
+  else
     return;
   if (v.not_exist){
     cerror('pkg not found: '+lmod);

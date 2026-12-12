@@ -1388,6 +1388,7 @@ async function reg_ver_git_parse(reg, none){
 // A 'tag' and a 'commit' are not changed by it.
 export async function reg_ver_git({log, lmod, opt, date}){
   let u = T_lmod_parse(lmod);
+  assert(!u.submod, 'reg: lmod with a submod: '+lmod);
   let id = u.reg+'/'+u.host+'/'+u.name;
   let ref, _ver = u.ver.slice(1);
   let is_commit = !!u.ver &&
