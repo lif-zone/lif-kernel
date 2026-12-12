@@ -2587,3 +2587,15 @@ boot.js: the instance in the "lif kernel sw version" log.
 Not yet: the "kernel started" message, the reconnect of the page, the
 loader backstop.
 ---
+USER:
+now the kernel started message
+
+CLAUDE:
+kernel.js: kernel_started_announce(): at the start of the kernel, the pages
+the service worker already controls get {lif_kernel_started: {instance}},
+with a log of the pages that were told.
+boot.js: kernel_instance (of the kernel kernel_chan is connected to); on
+the message of another instance, a log: the old and the new instance, and
+the calls that wait for the previous kernel. Nothing else is done yet (no
+reconnect).
+---

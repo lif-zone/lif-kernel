@@ -23,6 +23,9 @@ lif.Buffer = Buffer;
 let sha256 = (await import('./sha256.js')).default;
 let mod_t = {};
 let kernel_chan;
+// the id of the kernel that kernel_chan is connected to: of the run of the
+// service worker (sw_boot.js)
+let kernel_instance;
 let npm_root;
 
 let process = globalThis.process ||= {
@@ -912,6 +915,7 @@ async function _boot_kernel(){
     let slow = eslow('conn_kernel chan');
     D && clog('conn_kernel chan start');
     let ver = await kernel_chan.call('version');
+    kernel_instance = ver.instance;
     clog('lif kernel sw version: '+ver.version+' instance '+ver.instance);
     slow.end();
     if (0 && performance.getEntriesByType('navigation')[0].type=='reload'){
@@ -927,6 +931,18 @@ async function _boot_kernel(){
   // immediately after registration
   // https://developers.google.com/web/fundamentals/primers/service-workers/lifecycle#clientsclaim
   sw.addEventListener('controllerchange', conn_kernel);
+  // the kernel tells that it started (kernel.js): the service worker was
+  // started again under this page
+  sw.addEventListener('message', event=>{
+    let started = event.data?.lif_kernel_started;
+    if (!started || started.instance==kernel_instance)
+      return;
+    // the calls that wait for an answer of the previous kernel
+    let waiting = Object.values(kernel_chan?.req||{}).map(req=>req.method);
+    clog('lif kernel restarted: instance '+kernel_instance+' -> '
+      +started.instance+', calls waiting for the previous kernel ('
+      +waiting.length+'): '+waiting.join(' '));
+  });
   slow = eslow('sw conn');
   await conn_kernel();
   slow.end();

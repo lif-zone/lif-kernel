@@ -1753,6 +1753,26 @@ async function fetch_fn(url, opt){
 let boot_chan;
 // the id of this run of the service worker (sw_boot.js)
 let kernel_instance;
+// The kernel started under pages that are already open: the browser stopped
+// the service worker and started it again. The channel a page had to the
+// previous kernel is dead, and nothing tells the page so. The pages are
+// told, with the id of this kernel.
+// A first start, and a new version of the service worker, have no pages
+// yet: those get a controllerchange event.
+async function kernel_started_announce(){
+  let pages;
+  try {
+    pages = await globalThis.clients.matchAll({type: 'window'});
+  } catch(err){
+    return cerror('kernel started: no pages list: '+err);
+  }
+  for (let page of pages)
+    page.postMessage({lif_kernel_started: {instance: kernel_instance}});
+  if (pages.length){
+    clog('kernel started: instance '+kernel_instance+' told to pages ('
+      +pages.length+'): '+pages.map(p=>p.url).join(' '));
+  }
+}
 export function boot(sw_boot){
   ({lif_kernel_base, local_dev_enable} = sw_boot);
   kernel_instance = sw_boot.instance;
@@ -1768,6 +1788,7 @@ export function boot(sw_boot){
   sw_boot.on_fetch = event=>kernel_fetch(event);
   builtin_pkg_set();
   app_restore_wait = app_restore();
+  kernel_started_announce();
   clog('lif kernel inited: '+lif_kernel_base
     +' sw '+sw_boot.version+' util '+util.version
     +' instance '+kernel_instance);
