@@ -2435,3 +2435,11 @@ before the clone section, now "Develop lif-kernel" with npm run gateway;
 "Write a webapp" linking lif-basic; "LIF sites" table; the lif.zone link
 removed. The </legalese> line is left (intentional, from bcoin).
 ---
+USER:
+In lif-kernel readme, in the localhost example, after the instruction to
+open localhost:3000, add: Now all LIF domains are served from there:
+wallet.localhost:3000, explorer.localhost:3000 etc.
+
+CLAUDE:
+README.md: the line added after "Open http://localhost:3000 ...".
+---

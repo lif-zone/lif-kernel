@@ -26,6 +26,9 @@ $ npx lif-kernel gateway -p 3000
 
 Open http://localhost:3000 in the browser, and start surfing to LIF sites.
 
+Now all LIF domains are served from there: `wallet.localhost:3000`,
+`explorer.localhost:3000` etc.
+
 Serve a webapp that you develop, from its directory:
 
 ```
