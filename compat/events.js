@@ -156,9 +156,34 @@ EventEmitter.prototype.removeAllListeners = function removeAllListeners(name){
 EventEmitter.prototype.off = EventEmitter.prototype.removeListener;
 EventEmitter.prototype.addListener = EventEmitter.prototype.on;
 
-// this function doesn't apply anymore
-EventEmitter.prototype.setMaxListeners = function setMaxListeners(){
+// the number is kept, as nodejs does, but there is no warning when there
+// are more listeners than it
+EventEmitter.defaultMaxListeners = 10;
+EventEmitter.prototype.setMaxListeners = function setMaxListeners(n){
+  this._max_listeners = n;
   return this;
+};
+EventEmitter.prototype.getMaxListeners = function getMaxListeners(){
+  return this._max_listeners ?? EventEmitter.defaultMaxListeners;
+};
+// as listeners(), but a once() listener is given as its wrapper: a function
+// that removes the listener and calls it. wrapper.listener is the listener
+EventEmitter.prototype.rawListeners = function rawListeners(name){
+  this._events ||= {}; // XXX bug in mocha 9.1.3
+  let res = [];
+  for (let event of this._events[name]||[]){
+    if (!event.once){
+      res.push(event.fn);
+      continue;
+    }
+    let wrapper = (...args)=>{
+      remove_listener.apply(this, [name, event]);
+      return event.fn.apply(event.context||this, args);
+    };
+    wrapper.listener = event.fn;
+    res.push(wrapper);
+  }
+  return res;
 };
 EventEmitter.prototype.listenerCount = function listenerCount(eventName){
   this._events ||= {}; // XXX bug in mocha 9.1.3

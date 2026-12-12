@@ -2555,3 +2555,13 @@ CLAUDE:
 README.md: the BlueWallet example link points to web/tls_secure.js (the
 tcp-socket stub was removed from BlueWallet).
 ---
+USER:
+add events to the fallback table: compat/events.js, with the three missing
+members added (getMaxListeners, rawListeners, defaultMaxListeners).
+
+CLAUDE:
+kernel.js: events -> npm:lif-kernel/events in builtin_nodejs.
+compat/events.js: EventEmitter.defaultMaxListeners (10), setMaxListeners()
+keeps the number, getMaxListeners(), rawListeners() (a once() listener as a
+wrapper with .listener).
+---

@@ -1432,6 +1432,7 @@ let lpm_pkg_builtin;
 // parent of it) that declares its own net is not changed. One that imports
 // net without declaring it gets compat/net.js, and not net of npm.
 let builtin_nodejs = {
+  events: 'npm:lif-kernel/events',
   net: 'npm:lif-kernel/net',
   tls: 'npm:lif-kernel/tls',
   dns: 'npm:lif-kernel/dns',
