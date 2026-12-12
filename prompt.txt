@@ -2413,3 +2413,11 @@ node stack trace: no package.json ("serve needs a package.json in the
 current directory (DIR), with at least {"name": "a-name"}"), invalid json,
 missing "name".
 ---
+USER:
+fix the Install section in the README: what is the problem?
+
+CLAUDE:
+README.md Install: the command was "node ./server -p 3000", a file that
+does not exist; now "node bin/lif-kernel.js gateway -p 3000". The "Open a
+browser" line was inside the code block; moved out of it.
+---

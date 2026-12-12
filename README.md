@@ -12,11 +12,10 @@
 $ git clone https://github.com/lif-zone/lif-kernel
 $ cd lif-kernel
 $ npm install
-$ node ./server -p 3000
+$ node bin/lif-kernel.js gateway -p 3000
+```
 
 Open a browser http://localhost:3000
-
-```
 
 ## Examples
 
