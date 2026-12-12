@@ -2729,3 +2729,14 @@ if (tr.__CONF__).
 CLAUDE:
 web/server_lib.js res_send_file(): the condition is if (tr.__CONF__).
 ---
+USER:
+Move the if (opt?.tr){...} section of res_send_file() into a separate
+function tr_file_get(), without the caching (a tr_cache_t table can be
+added there later).
+
+CLAUDE:
+web/server_lib.js: tr_file_get(_path, tr) returns {body, etag}: the read
+of the file, kernel_etag of __CONF__, the replacements and the etag of the
+body. res_send_file() calls it and keeps only the answer (304 or the
+body).
+---

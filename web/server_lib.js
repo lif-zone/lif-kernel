@@ -160,6 +160,22 @@ function kernel_etag(){
     .slice(0, 16);
 }
 
+// a file with tr: its body, with the replacements made, and the etag of
+// that body
+function tr_file_get(_path, tr){
+  let body = fs.readFileSync(_path, 'utf8');
+  tr = {...tr};
+  // the conf of index.html: with the version of the kernel
+  if (tr.__CONF__)
+    tr.__CONF__ = {...tr.__CONF__, kernel_etag: kernel_etag()};
+  for (let [search, replace] of OE(tr)){
+    if (typeof replace!='string')
+      replace = JSON.stringify(replace);
+    body = body.replaceAll(search, replace);
+  }
+  return {body, etag: etag_get(body)};
+}
+
 // disk files have lmod and etag. tr generated filed only etag
 function res_send_file(req, res, _path){
   let opt;
@@ -177,18 +193,8 @@ function res_send_file(req, res, _path){
   let h = {};
   headers_set({h, ctype});
   if (opt?.tr){
-    let _body = fs.readFileSync(_path, 'utf8');
-    let body = _body;
-    let tr = {...opt.tr};
-    // the conf of index.html: with the version of the kernel
-    if (tr.__CONF__)
-      tr.__CONF__ = {...tr.__CONF__, kernel_etag: kernel_etag()};
-    for (let [search, replace] of OE(tr)){
-      if (typeof replace!='string')
-        replace = JSON.stringify(replace);
-      body = body.replaceAll(search, replace);
-    }
-    let etag = h['etag'] = etag_get(body);
+    let {body, etag} = tr_file_get(_path, opt.tr);
+    h['etag'] = etag;
     if (req_not_modified(req, {etag}))
       return res.writeHead(304, h).end();
     return res_send(res, {body, ext, headers: {etag}});
