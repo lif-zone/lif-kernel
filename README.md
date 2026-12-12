@@ -1,10 +1,12 @@
 # [LIF](https://lif.net): A [browser based](https://start.lif.net) [Blockchain](https://fullnode.lif.net) [OS](https://os.lif.net)
 
 [github/gitlab/npm](#lif-fetches-githubgitlabnpm) +
-[webpack](#lif-replaces-webpack) +
+[webpack/browserify/esm.sh](#lif-replaces-webpackbrowserifyesmsh) +
 [cjs/amd/esm](#lif-handles-cjsamdesm) +
 [jsx/tsx](#lif-transpiles-jsxtsx) +
-[service worker](#lif-service-worker) +
+[nextjs/express/serve](#lif-replaces-nextjsexpressserve) +
+[NodeJS](#lif-provides-nodejs-networking) +
+[app serving](#lif-replaces-app-serving) +
 [dns](#lif-is-a-dns-server) +
 [https](#lif-is-an-https-server) +
 [bitcoin/inscriptions/ipfs/bittorrent](#lif-fetches-bitcoininscriptionsipfsbittorrent)
@@ -82,12 +84,20 @@ Inside a LIF site, any file of any package is a URL:
 <img src="/.lif/git/github.com/my-user/my-repo/logo.png">
 ```
 
-## LIF replaces webpack
+## LIF replaces webpack/browserify/esm.sh
 
-The work of webpack is done at runtime, in the service worker: it collects
-and resolves the dependencies, transpiles TS and JSX, handles cjs/amd/esm,
-and caches the results, so that the next loads are fast. There is no build
-step.
+The work of webpack and browserify is done at runtime, in the service
+worker: it collects and resolves the dependencies, transpiles TS and JSX,
+handles cjs/amd/esm, links the modules, and caches the results, so that
+the next loads are fast. There is no build step.
+
+Like esm.sh, any npm package is ready to be imported from the browser. But
+it is not built for you on a CDN server: the service worker fetches the
+original source code of the package, and builds it in your browser.
+
+[lif-explorer](https://github.com/lif-zone/lif-explorer) was built with
+browserify and babelify. In LIF it runs directly from its source code:
+[explorer.lif.net](https://explorer.lif.net)
 
 ## LIF handles cjs/amd/esm
 
@@ -102,10 +112,46 @@ downgrading everything to CJS.
 The service worker transpiles the source code on the fly, and caches the
 results to make future loads faster.
 
-## LIF service worker
+## LIF replaces nextjs/express/serve
 
-That is where all the magic happens. It handles all the requests to
+LIF does the server side (the NodeJS side) of these in the service worker:
+serving the pages and the files, routing, and transpiling. This is where
+all the magic happens: the service worker handles all the requests to
 `/.lif/`, and does the fetching, transpiling, caching and linking.
+
+- nextjs: [lif-os](https://github.com/lif-zone/lif-os) is a nextjs app. Its
+  client side nextjs code runs in the browser without modifications, with
+  no `next build` and no `next dev`: [os.lif.net](https://os.lif.net)
+- express: [lif-explorer](https://github.com/lif-zone/lif-explorer) was
+  served by an express server, with pug templates and a prerender server.
+  In LIF it needs none of them: [explorer.lif.net](https://explorer.lif.net)
+- serve: there is no need for a static file server (`npx serve`) to serve
+  the files of your site.
+
+## LIF provides NodeJS networking
+
+LIF gives NodeJS networking in the browser, over the LIF network:
+
+- `fetch()` and `WebSocket()` without CORS limitations
+- raw TCP sockets: the `net` module of NodeJS
+- SSL: the `tls` module of NodeJS. It even includes an SSL stack that runs
+  client side (in the browser), so the connection is encrypted end to end
+- DNS lookups: the `dns` module of NodeJS
+
+The [BlueWallet port](https://github.com/lif-zone/BlueWallet) shows it: a
+React Native Bitcoin wallet that runs in the browser, and connects to
+Electrum servers with raw TCP and SSL sockets. See how it uses the LIF
+sockets in
+[web/stubs/react-native-tcp-socket.js](https://github.com/lif-zone/BlueWallet/blob/master/web/stubs/react-native-tcp-socket.js)
+
+## LIF replaces app serving
+
+There is no need for an app serving platform, such as Vercel, Netlify,
+GitHub Pages, Cloudflare Pages or Firebase Hosting (web.app): there is
+nothing to build and nothing to deploy. Register a domain, link it to
+your source code (on GitHub, GitLab or npm), and it is served, with HTTPS,
+on all the LIF nodes. Push a new version of the source code, and the site
+is updated.
 
 ## LIF is a dns server
 

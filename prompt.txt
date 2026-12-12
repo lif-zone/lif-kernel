@@ -2502,3 +2502,18 @@ CLAUDE:
 README.md: " | " between the node links (first tried an &nbsp;; the user
 then offered " | ").
 ---
+USER:
+README: describe that LIF does the work of nextjs (in the service worker,
+as in lif-os), and of the platform of lif-explorer, instead of the 'service
+worker' item. Add NodeJS (fetch/WebSocket without CORS, raw TCP, SSL; link
+to the BlueWallet port), webpack/browserify/esm.sh, and "app serving"
+(vercel, github pages, web.app etc).
+
+CLAUDE:
+README.md: technology line and sections: "LIF replaces
+webpack/browserify/esm.sh", "LIF replaces nextjs/express/serve" (holds the
+service worker text; lif-os and lif-explorer examples), "LIF provides NodeJS
+networking" (links lif-zone/BlueWallet and its
+web/stubs/react-native-tcp-socket.js), "LIF replaces app serving". The
+"LIF service worker" section removed.
+---
