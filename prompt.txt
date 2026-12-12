@@ -2713,3 +2713,19 @@ second. res_send_file(): the __CONF__ object gets kernel_etag.
 index.html: sw_url_set() adds etag=<conf.kernel_etag> to the url of the
 service worker, so a changed version registers a new service worker.
 ---
+USER:
+Why is the kernel_etag of __CONF__ added inside the loop of the
+replacements, and not outside it? Change res_send_file() to this.
+
+CLAUDE:
+web/server_lib.js res_send_file(): a copy of opt.tr is made before the
+loop, and its __CONF__ object gets kernel_etag there. The loop of the
+replacements is generic again.
+---
+USER:
+Why typeof __CONF__=='object'? It looks defensive. Change the condition to
+if (tr.__CONF__).
+
+CLAUDE:
+web/server_lib.js res_send_file(): the condition is if (tr.__CONF__).
+---

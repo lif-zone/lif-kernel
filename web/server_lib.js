@@ -179,10 +179,11 @@ function res_send_file(req, res, _path){
   if (opt?.tr){
     let _body = fs.readFileSync(_path, 'utf8');
     let body = _body;
-    for (let [search, replace] of OE(opt.tr)){
-      // the conf of index.html: with the version of the kernel
-      if (search=='__CONF__' && typeof replace=='object')
-        replace = {...replace, kernel_etag: kernel_etag()};
+    let tr = {...opt.tr};
+    // the conf of index.html: with the version of the kernel
+    if (tr.__CONF__)
+      tr.__CONF__ = {...tr.__CONF__, kernel_etag: kernel_etag()};
+    for (let [search, replace] of OE(tr)){
       if (typeof replace!='string')
         replace = JSON.stringify(replace);
       body = body.replaceAll(search, replace);
