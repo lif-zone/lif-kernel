@@ -2842,3 +2842,25 @@ reg.js: the six example urls of api.github.com in the comments of the
 github.com sources name react/react (was facebook/react, which github
 moved and now redirects).
 ---
+USER:
+Lets continue with nodejs in lif-kernel (add the browserify built-ins of
+lif-coin to compat/ and to the kernel's table; all the files are committed
+to compat, also those taken from an npm).
+
+CLAUDE:
+The modules that are one file, from the copies on this disk (no download):
+compat/path.js (path-browserify@1.0.1), os.js (os-browserify@0.3.0
+browser.js), process.js (process@0.11.10 browser.js), tty.js
+(tty-browserify@0.0.1), vm.js (vm-browserify@1.1.2), punycode.js
+(punycode@2.3.1), constants.js (constants-browserify@1.0.0 constants.json,
+as module.exports), domain.js (domain-browser@1.2.0, changed to an ES
+module that imports ./events.js: a commonjs file cannot require() an ES
+module inside a function), console.js (our own: the console of the
+browser). Missing semicolons added by eslint --fix in domain, os, vm,
+process.
+package.json: the nine files in files and in exports (./path ...).
+kernel.js builtin_nodejs: path, os, process, tty, vm, punycode, domain,
+constants, console.
+Every copied file starts with where its from: // from
+npm:module@1.2.3/file.js
+---

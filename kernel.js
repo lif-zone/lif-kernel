@@ -1452,6 +1452,15 @@ let builtin_nodejs = {
   net: 'npm:lif-kernel/net',
   tls: 'npm:lif-kernel/tls',
   dns: 'npm:lif-kernel/dns',
+  path: 'npm:lif-kernel/path',
+  os: 'npm:lif-kernel/os',
+  process: 'npm:lif-kernel/process',
+  tty: 'npm:lif-kernel/tty',
+  vm: 'npm:lif-kernel/vm',
+  punycode: 'npm:lif-kernel/punycode',
+  domain: 'npm:lif-kernel/domain',
+  constants: 'npm:lif-kernel/constants',
+  console: 'npm:lif-kernel/console',
 };
 // lpm_pkg_t was emptied (an app is set): the built-in pkg is put back
 function builtin_pkg_set(){
