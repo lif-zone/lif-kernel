@@ -953,7 +953,10 @@ async function _boot_kernel(){
       req.request.params));
   };
   // a new version of the kernel took this page
-  sw.addEventListener('controllerchange', conn_kernel);
+  sw.addEventListener('controllerchange', async(event)=>{
+    clog('sw controllerchange', event.target?.controller||event);
+    return await conn_kernel();
+  });
   // the kernel tells that it started (kernel.js): the service worker was
   // started again under this page
   sw.addEventListener('message', event=>{

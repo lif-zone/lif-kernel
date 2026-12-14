@@ -64,11 +64,11 @@ async function kernel_register(conf){
     clog('updating sw version '+sw.controller.scriptURL+' -> '+sw_url);
   else
     clog('loadisg sw');
-  sw.addEventListener('statechange', ()=>{
+  sw.addEventListener('statechange', (event)=>{
     clog('sw statechange', event);
   });
-  sw.addEventListener('controllerchange', ()=>{
-    clog('sw controllerchange', event);
+  sw.addEventListener('controllerchange', (event)=>{
+    clog('sw controllerchange', event.target?.controller||event);
   });
   await sw.register(sw_url);
   await sw.ready;
