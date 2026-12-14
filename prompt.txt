@@ -3053,3 +3053,13 @@ is as before. A file that is not in the list, and any later try of a load, is
 fetched by the import itself. babel is not in the list: it is fetched when
 ast.js is reached.
 ---
+USER:
+Re-enable the unpkg.com source of npm files (its key was u: in place of url:,
+probably since the failures without cors were not handled then), and see the
+results.
+
+CLAUDE:
+reg.js: the unpkg.com source of npm files has url: again, so it is the second
+source of npm files, after jsdeliver.net (it has no_cors_fail: asked for a
+file only when the file is known to exist).
+---

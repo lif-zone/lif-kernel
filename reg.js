@@ -160,7 +160,7 @@ let reg_cdn = {
         // https://unpkg.com/react@18.3.1/package.json   200
         // https://unpkg.com/react@18.3.1/nope.js        404 no cors
         // https://unpkg.com/nope-pkg@1.0.0/index.js     404 no cors
-        u: u=>`https://unpkg.com/${u.name}${u.ver}${u.path}`,
+        url: u=>`https://unpkg.com/${u.name}${u.ver}${u.path}`,
         no_cors_fail: true,
       },
       {
