@@ -1570,10 +1570,7 @@ function lif_kernel_modules(){
   return res;
 }
 
-async function lif_kernel_admin(request, path, client_id){
-  if (!path.startsWith('/.lif/kernel/'))
-    return;
-  g_stats.fetch.admin++;
+async function _lif_kernel_admin(request, path, client_id){
   function do_err(err){
     return send_res({body: json({error: err}), ext: 'json', path});
   }
@@ -1624,6 +1621,16 @@ async function lif_kernel_admin(request, path, client_id){
     return do_err('lif_kernel_admin path not found '+path);
   return send_res({body: json(res), ext: 'json', path});
 }
+async function lif_kernel_admin(request, path, client_id){
+  if (!path.startsWith('/.lif/kernel/'))
+    return;
+  try {
+    g_stats.fetch.admin++;
+    return await _lif_kernel_admin(request, path, client_id);
+  } finally {
+    g_stats.fetch.admin_done++;
+  }
+}
 
 let g_stats = {
   fetch: {
@@ -1635,8 +1642,7 @@ let g_stats = {
     admin_done: 0, // answered, of admin
   },
 };
-// stat: {admin}: set here, for kernel_fetch()
-async function _kernel_fetch(event, stat){
+async function _kernel_fetch(event){
   let {request, request: {url}} = event;
   let u = T_url_parse(url);
   let ref = request.headers.get('referer');
@@ -1658,11 +1664,8 @@ async function _kernel_fetch(event, stat){
   g_stats.fetch.all++;
   if (external)
     return fetch_pass(request, 'external');
-  if (v=await lif_kernel_admin(request, path, event.clientId)){
-    if (stat)
-      stat.admin = true;
+  if (v=await lif_kernel_admin(request, path, event.clientId))
     return v;
-  }
   if (request.method!='GET' && request.method!='HEAD')
     return fetch_pass(request, 'non-get');
   // the app that was restored on the start of the service worker
@@ -1746,16 +1749,12 @@ async function kernel_fetch(event){
   let url = event.request.url;
   try {
     slow = eslow(15000, '_kernel_fetch '+url);
-    let stat = {};
-    let res = await _kernel_fetch(event, stat);
-    g_stats.fetch.done++;
-    if (stat.admin)
-      g_stats.fetch.admin_done++;
-    return res;
+    return await _kernel_fetch(event);
   } catch(err){
     cerror('kernel_fetch err '+url, err);
     return new Response(''+err, {status: 500, statusText: ''+err});
   } finally {
+    g_stats.fetch.done++;
     slow.end();
   }
 }

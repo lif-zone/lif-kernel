@@ -2999,3 +2999,17 @@ no page has to ask for it. The event comes also to the new service worker of
 its own install: ignored there (registration.installing is this service
 worker).
 ---
+USER:
+Coding style: remove the stat.admin arg. Move lif_kernel_admin() to
+_lif_kernel_admin(). lif_kernel_admin() checks if it is admin (returns if
+not), then try {g_stats.admin++; _lif_kernel_admin()} finally
+{g_stats.admin_done++;}.
+
+CLAUDE:
+kernel.js: _lif_kernel_admin() is the previous body. lif_kernel_admin()
+returns for a path that is not /.lif/kernel/, and counts admin and (in a
+finally) admin_done around it. _kernel_fetch() has no stat argument, and
+kernel_fetch() no longer counts admin_done. kernel_fetch() counts done in its
+finally: a request that threw (answered by a 500) is counted too, as
+admin_done is.
+---
