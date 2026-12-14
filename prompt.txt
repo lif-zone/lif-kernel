@@ -2936,3 +2936,16 @@ reg.js: reg_http_get(): res.blob() that throws answers status 0, as a
 fetch() that threw (it had no status). The table of reg_get(): the row
 '200, bad body' is removed, the fetch() throws row covers it.
 ---
+USER:
+Fix the jsdelivr lif-os files bug.
+
+CLAUDE:
+reg.js: a refusal of a module is remembered on the source itself
+(src.refused_t[pkg_id]), and not by the name of the source: the files
+source and the filelist source of jsdelivr are both named jsdeliver.net,
+so its refusal of the filelist of lif-os (more than 50MB) stopped also
+its files, that it serves (200). reg_refused_t is removed, and
+reg_memory_clear() clears refused_t of the sources. Comments: the files
+source of jsdelivr, and the path of the .webp sample of statically.io
+(the file did not exist).
+---

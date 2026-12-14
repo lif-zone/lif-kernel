@@ -249,7 +249,10 @@ let reg_cdn = {
           // https://cdn.jsdelivr.net/gh/react/react@d9c1dbd61772f8f8ab0cdf389e70463d704c480b/nope.js   404
           // https://cdn.jsdelivr.net/gh/lif-zone/nope-repo@main/x.js   404
           url: u=>`https://cdn.jsdelivr.net/gh/${u.name}${gh_ver(u)}${u.path}`,
-          // answers 403 for a repository of more than 50MB (all its files)
+          // the files of a repository of more than 50MB (lif-os): 200. its
+          // the filelist that is refused
+          // https://cdn.jsdelivr.net/gh/lif-zone/lif-os@654b54d223295d4090ca192f177ef90314195c3e/package.json   200
+          // a 403 of this text here was not seen
           refused: jsdelivr_refused,
         },
         {
@@ -274,7 +277,7 @@ let reg_cdn = {
           // https://cdn.statically.io/gh/lif-zone/lif-os@654b54d223295d4090ca192f177ef90314195c3e/next-env.d.ts
           //   403 'File type not allowed' no cors
           // .jpg .webp:
-          // https://cdn.statically.io/gh/lif-zone/lif-os@654b54d223295d4090ca192f177ef90314195c3e/public/System/Icons/user.webp
+          // https://cdn.statically.io/gh/lif-zone/lif-os@654b54d223295d4090ca192f177ef90314195c3e/public/System/Icons/144x144/user.webp
           //   301 to raw.githubusercontent.com
           // rate limit: 429 'Rate limit exceeded' no cors
           url: u=>`https://cdn.statically.io/gh/${u.name}${gh_ver(u)}${u.path}`,
@@ -624,22 +627,23 @@ function src_collect(list, filter){
   return srcs;
 }
 
-// cache modules the CDN refuses: statically refuses modules >=50MB
-let reg_refused_t = {};
 function reg_pkg_id(lfile){
   let u = T_lfile_parse(lfile);
   assert(!u.submod, 'reg: lfile with a submod: '+lfile);
   u.ver = '';
   return T_lmod_str(u);
 }
+// the modules that a source refuses: src.refused_t[pkg_id]. Of the source,
+// and not of its name: jsdeliver.net refuses the filelist of a repository
+// of more than 50MB, and serves its files
 function src_refused(src, pkg_id){
-  return reg_refused_t[src.name+' '+pkg_id];
+  return src.refused_t?.[pkg_id];
 }
 function src_refused_set(src, pkg_id, text){
-  let id = src.name+' '+pkg_id;
-  if (reg_refused_t[id])
+  src.refused_t ||= {};
+  if (src.refused_t[pkg_id])
     return;
-  reg_refused_t[id] = text||'refused';
+  src.refused_t[pkg_id] = text||'refused';
   clog('reg: '+src.name+' refuses '+pkg_id+', and is not asked for it'
     +' again: '+text_line(text));
 }
@@ -1364,11 +1368,12 @@ function reg_cdn_fail_clear(o){
   delete o.cdn_fail;
   delete o.cdn_fail_reset_tm;
   delete o.ping_tm;
+  delete o.refused_t;
   for (let v of Object.values(o))
     reg_cdn_fail_clear(v);
 }
 export function reg_memory_clear(){
-  for (let table of [reg_file_t, reg_filelist_t, reg_ver_t, reg_refused_t]){
+  for (let table of [reg_file_t, reg_filelist_t, reg_ver_t]){
     for (let k in table)
       delete table[k];
   }
