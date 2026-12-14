@@ -155,9 +155,8 @@ let reg_cdn = {
         url: u=>`https://cdn.jsdelivr.net/npm/${u.name}${u.ver}${u.path}`,
       },
       {
-        // package file listing+size+sha256
-        // https://unpkg.com/react@18.3.1/?meta
         name: 'unpkg.com',
+        // all failures are without cors
         // https://unpkg.com/react@18.3.1/package.json   200
         // https://unpkg.com/react@18.3.1/nope.js        404 no cors
         // https://unpkg.com/nope-pkg@1.0.0/index.js     404 no cors
@@ -165,7 +164,7 @@ let reg_cdn = {
       },
       {
         name: 'statically.io',
-        // all its failures are with no cors
+        // all failures are without cors
         // https://cdn.statically.io/npm/react@18.3.1/package.json  200
         // https://cdn.statically.io/npm/react@18.3.1/nope.js       404 no cors
         // https://cdn.statically.io/npm/nope-pkg@1.0.0/index.js    500 no cors
@@ -223,6 +222,7 @@ let reg_cdn = {
       },
       {
         name: 'unpkg.com',
+        // all failures are without cors
         // package file listing+size+sha256
         // https://unpkg.com/react@18.3.1/?meta     200
         // https://unpkg.com/nope-pkg@1.0.0/?meta   404 no cors
@@ -264,7 +264,7 @@ let reg_cdn = {
         },
         {
           name: 'statically.io',
-          // all its failures are with no cors
+          // all failures are wihtout cors
           // https://cdn.statically.io/gh/react/react@d9c1dbd61772f8f8ab0cdf389e70463d704c480b/package.json   200
           // https://cdn.statically.io/gh/react/react@d9c1dbd61772f8f8ab0cdf389e70463d704c480b/nope.js   404 no cors
           // https://cdn.statically.io/gh/lif-zone/nope-repo@main/x.js   404 no cors
@@ -419,7 +419,7 @@ let reg_cdn = {
       },
       src: [{
         name: 'statically.io',
-        // all its failures are with no cors
+        // all failures are without cors
         // https://cdn.statically.io/gl/lif-zone/lif-kernel@72caf1daefea6effbaf27e3ebfeb9c993b1a42c0/lif-kernel.service   200
         // https://cdn.statically.io/gl/lif-zone/lif-kernel@72caf1daefea6effbaf27e3ebfeb9c993b1a42c0/nope.js   404 no cors
         // https://cdn.statically.io/gl/lif-zone/lif-kernel@72caf1daefea6effbaf27e3ebfeb9c993b1a42c0/nope.ts
