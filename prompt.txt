@@ -2915,3 +2915,24 @@ fetch() throws. From curl with an Origin header, 14 Dec 2026. statically.io
 answers all its failures with no cors (404, 403, 429, 500, 400). Only
 comments.
 ---
+USER:
+Replace must_exist with no_cors_fail.
+
+CLAUDE:
+reg.js: reg_cdn: must_exist of a source is now no_cors_fail (the three
+statically.io sources), and unpkg.com has it too (files, filelist): all
+their failures are with no cors, so fetch() throws. reg_get(): a source of
+no_cors_fail is asked for a file only when it must exist. fetch() threw: a
+source with cors on its failures: 'cdn_fail', with no ping. no_cors_fail:
+not a file: 'failed'; the ping fails: 'cdn_fail'; the ping is good:
+'file_refused'. opt.must_exist of the callers is as it was.
+---
+USER:
+A body that is not read (the connection broke in the middle) is not worth
+its own case: the same as a fetch() that threw.
+
+CLAUDE:
+reg.js: reg_http_get(): res.blob() that throws answers status 0, as a
+fetch() that threw (it had no status). The table of reg_get(): the row
+'200, bad body' is removed, the fetch() throws row covers it.
+---

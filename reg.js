@@ -161,6 +161,7 @@ let reg_cdn = {
         // https://unpkg.com/react@18.3.1/nope.js        404 no cors
         // https://unpkg.com/nope-pkg@1.0.0/index.js     404 no cors
         u: u=>`https://unpkg.com/${u.name}${u.ver}${u.path}`,
+        no_cors_fail: true,
       },
       {
         name: 'statically.io',
@@ -175,7 +176,7 @@ let reg_cdn = {
         // rate limit: 429 'Rate limit exceeded' no cors
         // https://cdn.statically.io/nope/x                         400 no cors
         url: u=>`https://cdn.statically.io/npm/${u.name}${u.ver}${u.path}`,
-        must_exist: true,
+        no_cors_fail: true,
         file_allowed: statically_file_allowed,
       },
       {
@@ -228,6 +229,7 @@ let reg_cdn = {
         // https://unpkg.com/nope-pkg@1.0.0/?meta   404 no cors
         url: u=>`https://unpkg.com/${u.name}${u.ver}/?meta`,
         get_data: data=>filelist_unpkg(data.files||[]),
+        no_cors_fail: true,
       },
     ],
   },
@@ -280,7 +282,7 @@ let reg_cdn = {
           // answers 403 404 without cors, causes fetch() throw, so you cannot
           // know if not_exist or forbidden (rate limit).
           // therefore can only be used as 'positive' cdn when filelist
-          must_exist: true, // should only be used on files that exist
+          no_cors_fail: true,
           file_allowed: statically_file_allowed,
         },
         {
@@ -428,7 +430,7 @@ let reg_cdn = {
         //   429 'Rate limit exceeded' no cors (the rate limit, at this test)
         url: u=>`https://cdn.statically.io/gl/${u.name}${gh_ver(u)}${u.path}`,
         // answers 429 (without cors) on rate limit
-        must_exist: true,
+        no_cors_fail: true,
         file_allowed: statically_file_allowed,
       }, {
         name: 'gitlab.com',
@@ -758,9 +760,10 @@ export async function reg_http_get({log, url, cache, retry, refused}){
   try {
     blob = await response.blob();
   } catch(err){
+    // the connection broke in the body: as a fetch() that threw
     err = 'fetch('+url+'): '+err;
     clog(err);
-    return {err, fail: 'failed'};
+    return {err, status: 0, fail: 'failed'};
   }
   return {blob, ctype};
 }
@@ -1159,11 +1162,12 @@ function reg_is_final(reg){
 // 301 302         res.redirected            err, fail 'file_refused'
 // 403 429 5xx     res.status                err, fail 'cdn_fail'
 // other status    res.status                err, fail 'failed'
-// 200, bad body   res.blob() throws         err, fail 'failed'
-// no cors, down   fetch() throws, status 0  err, fail by the ping:
-//   the ping fails (or not a file: no ping) 'cdn_fail'
-//   the ping is good, the file must exist   'file_refused'
-//   the ping is good, otherwise             'failed'
+// no cors, down   fetch() throws, status 0  err, fail:
+//   (also a connection that broke in the body: res.blob() throws)
+//   a source with cors on failures          'cdn_fail'
+//   no_cors_fail, not a file (no ping)      'failed'
+//   no_cors_fail, the ping fails            'cdn_fail'
+//   no_cors_fail, the ping is good          'file_refused'
 // 404 of a file that the filelist has       err, fail 'file_refused'
 // 'mod_refused'   remembered for this source and module. the next source
 // 'file_refused'  the next source
@@ -1252,7 +1256,8 @@ export async function reg_get({log, lfile, opt}){
     }
   }
   let ret;
-  // a file that is in the filelist exists: also a source of must_exist does
+  // a file that is in the filelist exists: also a source of no_cors_fail
+  // is asked for it
   let must_exist = opt?.must_exist || !!fl;
   // the content of a perm lfile is hashed, and kept in the hash table
   let is_content = perm && !get_ver && !get_files;
@@ -1272,7 +1277,8 @@ export async function reg_get({log, lfile, opt}){
   // a file: not the versions, and not the filelist
   let is_file = !get_ver && !get_files;
   src ||= src_collect(list, _src=>(!filter || filter(_src)) &&
-    (!_src.must_exist || must_exist) && !src_refused(_src, pkg_id) &&
+    (!_src.no_cors_fail || !is_file || must_exist) &&
+    !src_refused(_src, pkg_id) &&
     (!is_file || !_src.file_allowed || _src.file_allowed(u.path)));
   for (let [i, _src] of OE(src)){
     let url_fn = _src.url;
@@ -1301,12 +1307,16 @@ export async function reg_get({log, lfile, opt}){
       cwarn(ret.err);
       fail = 'file_refused';
     } else if (!ret.status){
-      // fetch() threw: no cors on a failure, or the cdn is down
-      if (!is_file || !await reg_ping({log, cdn: reg.cdn, src: _src})){
+      // fetch() threw. a source with cors on its failures: the cdn is down
+      if (!_src.no_cors_fail)
         fail = 'cdn_fail';
-        if (is_file)
-          await reg_ping_others({log, cdn: reg.cdn, list, src: _src});
-      } else if (must_exist)
+      // no cors on a failure: one of a few. not a file: no ping to tell
+      else if (!is_file)
+        fail = 'failed';
+      else if (!await reg_ping({log, cdn: reg.cdn, src: _src})){
+        fail = 'cdn_fail';
+        await reg_ping_others({log, cdn: reg.cdn, list, src: _src});
+      } else
         fail = 'file_refused';
     }
     assert(fail, 'reg: no fail: '+url);
