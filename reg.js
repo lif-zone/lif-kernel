@@ -130,6 +130,9 @@ function _gh_ver(u){
 const jsdelivr_refused = text=>text.includes('Package size exceeded');
 // statically refuses to serve image and video files with 403 and
 // 302 to raw.githubusercontent.com
+// esm.sh answers 404 for a file whose name, or a directory of it, starts
+// with a dot (.eslintrc.json, public/.index/fs.json)
+const esm_sh_file_allowed = file=>!file.includes('/.');
 const statically_file_allowed = file=>!str.ends(file, '.ts', '.mp4',
   '.webm', '.jpg', '.webp');
 
@@ -219,6 +222,14 @@ let reg_cdn = {
           // answers 403 for a repository of more than 50MB (all its files)
           refused: jsdelivr_refused,
         },
+        /* {
+          name: 'esm.sh',
+          // https://raw.esm.sh/gh/react/react@v18.3.1/package.json
+          // a file that does not exist: 404 with cors. a branch, or no
+          // version: a redirect to its commit
+          url: u=>`https://raw.esm.sh/gh/${u.name}${gh_ver(u)}${u.path}`,
+          file_allowed: esm_sh_file_allowed,
+        }, */
         {
           name: 'statically.io',
           url: u=>`https://cdn.statically.io/gh/${u.name}${gh_ver(u)}${u.path}`,
@@ -1067,6 +1078,17 @@ function reg_is_final(reg){
 }
 
 // opt.no_cache: a result that is not final is fetched again
+// 200                       success
+// 404                       not_found true
+// 403 with text 'Refused'   err, fail 'refused'
+// 301 302                   err, fail 'refuse_file'
+// 403 428 5xx               err, fail 'cdn_fail'
+// 0                         err, fail 'cdn_fail'
+// bbody not read            err, fail 'fail'
+// 'mod_refused'  remembers it for this source and module, asks the next source
+// 'file_refused'  asks the next source
+// 'failed'       asks the next source
+// 'cdn_fail'     marks the CDN as failed, asks the next source
 export async function reg_get({log, lfile, opt}){
   if (opt?.no_cache){
     let reg = ecache.get_sync(reg_file_t, lfile);
@@ -1188,6 +1210,14 @@ export async function reg_get({log, lfile, opt}){
     if (ret.blob) // fetch OK
       break;
     if (ret.not_exist || ret.status && ret.status==_src.not_exist_status){
+      // a source that blocks files (file_allowed), and a file that the
+      // filelist has: what it blocks is never known in full, so the next
+      // source tells
+      if (0 && fl && _src.file_allowed){
+        cwarn('reg: '+_src.name+' has no '+url+', that the filelist has.'
+          +' asking '+(src[+i+1]?.name || 'no other source'));
+        continue;
+      }
       reg.not_exist = true;
       return reg;
     }
@@ -1202,7 +1232,7 @@ export async function reg_get({log, lfile, opt}){
     assert(ret.fail_cdn);
     // fetch() threw, at a source that is asked only for a file that exists:
     // its cdn is alive (ping): then its this file that it does not have
-    if (ret.status===0 && _src.must_exist && is_file){
+    if (ret.status==0 && _src.must_exist && is_file){
       if (await reg_ping({log, cdn: reg.cdn, src: _src})){
         // a source that blocks types of files (file_allowed): the types it
         // blocks are never known in full, so it may be a type that it

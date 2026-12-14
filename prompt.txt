@@ -2864,3 +2864,17 @@ constants, console.
 Every copied file starts with where its from: // from
 npm:module@1.2.3/file.js
 ---
+USER:
+How about adding esm.sh to the CDNs? Add esm.sh as the second GitHub file
+source.
+
+CLAUDE:
+reg.js: the github.com sources: esm.sh (raw.esm.sh/gh/<name>@<ver><path>)
+after jsdeliver.net, before statically.io. It serves a repository of more
+than 50MB, and .ts .jpg .webp; a file that does not exist is a 404 with
+cors. It answers 404 for a path with a dot file or a dot directory
+(.eslintrc.json, public/.index/x.json): esm_sh_file_allowed skips it for
+those. reg_get(): a source with file_allowed that answers not_exist for a
+file that the filelist has: a warning, and the next source is asked (was:
+not_exist).
+---
