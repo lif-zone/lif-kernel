@@ -100,62 +100,81 @@ let lif;
 const retry_key = 'lif.boot.retry';
 const retry_again_ms = 60000;
 let retry = +localStorage.getItem(retry_key)||0;
-// The error page. progress: the error of a load that does not move
-// (load_watch()): its the last progress that was seen ('kernel 12'). Its
-// page is closed when the load moves again. Any other error is fatal: its
-// page stays, and it replaces the page of a progress error.
-let in_load_error = 0, load_error_elm, load_error_progress;
-async function load_error(err, progress){
-  if (in_load_error && !(load_error_progress && !progress))
+// The error page: of a fatal error. It replaces 'Booting…'
+let in_load_error = 0, load_error_elm;
+async function load_error(err){
+  if (in_load_error)
     return;
-  load_error_elm?.remove();
   in_load_error = 1;
-  load_error_progress = !!progress;
-  if (progress){
-    clog('lif boot slow loading progress: stuck at '+progress+' ('+err
-      +')');
-  }
-  else
-    clog('lif boot failed loading');
+  clog('lif boot failed loading');
+  booting_close();
   sw_update_refresh();
   load_error_elm = progress_error(err);
 }
-// got: the new progress ('kernel 13')
-function load_error_progress_close(got){
-  if (!in_load_error || !load_error_progress)
+
+// 'Booting… N': shown when boot.js is not loaded booting_ms after the start
+// of the page, and no error page is shown. A fast load shows nothing.
+// N: only goes up: every move of the progress is added to it (of sw_boot.js
+// while the kernel loads, and then of the kernel while boot.js loads). No
+// N: no progress was seen yet.
+// Closed when boot.js is loaded (before it runs), or by the error page.
+// A micro version of load_progress.js:load_progress(): nothing is imported,
+// since the kernel is what loads.
+const booting_ms = 3000;
+let booting_elm, booting_n = 0, booting_closed;
+let booting_timer = setTimeout(booting_show, booting_ms);
+function booting_text(){
+  return 'Booting…'+(booting_n ? ' '+booting_n : '');
+}
+function booting_show(){
+  if (booting_closed || in_load_error || booting_elm)
     return;
-  clog('lif boot load moves again: closing the error page (got progress '
-    +got+')');
-  load_error_elm?.remove();
-  in_load_error = 0;
+  // a phone shows a page without a viewport meta smaller: enlarge the text
+  let w = screen.width;
+  let scale = w && innerWidth>w ? innerWidth/w : 1;
+  // the styles: identical to load_progress.js:load_progress()
+  let elm = booting_elm = document.createElement('div');
+  elm.id = 'lif-booting';
+  elm.style.cssText =
+    'position:fixed;top:0;left:0;width:100%;height:100%;display:flex;'
+    +'align-items:center;justify-content:center;font-family:sans-serif;'
+    +'color:#888;pointer-events:none;z-index:2147483646';
+  elm.style.fontSize = scale==1 ? 'clamp(18px,4vw,24px)' : 24*scale+'px';
+  elm.textContent = booting_text();
+  document.body.appendChild(elm);
+}
+function booting_add(n){
+  booting_n += n;
+  if (booting_elm)
+    booting_elm.textContent = booting_text();
+}
+function booting_close(){
+  booting_closed = true;
+  clearTimeout(booting_timer);
+  booting_elm?.remove();
+  booting_elm = undefined;
 }
 
 // The rule of every wait for a load, by its progress:
-// no progress for slow_ms: the slow page is shown ('did not complete
-// loading'). The pings of the status go on, every slow_ping_ms.
-// a progress: the slow page is closed, and slow_ms start again.
-// no progress for no_response_ms more: the pings stop, and the error is
-// fatal ('no response').
-const slow_ms = 10000, slow_ping_ms = 1000, no_response_ms = 60000;
-const slow_err = 'Service Worker did not complete loading';
+// a progress: it is added to 'Booting… N', and no_response_ms start again.
+// no progress for no_response_ms: the pings of the status stop, and the
+// error is fatal ('no response').
+const no_response_ms = 60000;
 const no_response_err = 'Service Worker: no response';
 // w: the state of the wait: {tm: when it started}
 // key: the progress now ('sw_boot 12'). undefined: no answer
+// n: its number (12)
 // Returns the fatal error, when there was no progress for too long
-function load_step(w, key){
+function load_step(w, key, n){
   if (key && key!=w.key){
+    // a number that went back (another counter): a move of 1
+    booting_add(n>w.n ? n-w.n : 1);
     w.key = key;
+    w.n = n;
     w.tm = Date.now();
-    w.slow = false;
-    load_error_progress_close(key);
     return;
   }
-  let ms = Date.now()-w.tm;
-  if (!w.slow && ms>=slow_ms){
-    w.slow = true;
-    load_error(slow_err, w.key||'no status yet');
-  }
-  else if (w.slow && ms>=slow_ms+no_response_ms)
+  if (Date.now()-w.tm>=no_response_ms)
     return no_response_err+' (stuck at '+(w.key||'no status yet')+')';
 }
 
@@ -192,11 +211,11 @@ async function kernel_wait(){
       return st.error;
     let run = st?.status=='running';
     if (run && sw.controller?.scriptURL==sw_url){
-      load_error_progress_close('kernel running');
       clog('sw loaded '+sw_url);
       return 'ok';
     }
-    let err = load_step(w, st && st.instance+' '+st.status+' '+st.progress);
+    let err = load_step(w, st && st.instance+' '+st.status+' '+st.progress,
+      st?.progress);
     if (err){
       if (run && sw.controller){
         cerror('sw did not change '+sw.controller.scriptURL+' -> '+sw_url);
@@ -208,7 +227,7 @@ async function kernel_wait(){
       cerror('sw kernel did not load: '+err);
       return err;
     }
-    await esleep(w.slow ? slow_ping_ms : 200);
+    await esleep(200);
   }
 }
 
@@ -239,10 +258,10 @@ async function load_watch(){
       return;
     if (st?.error)
       return load_error(st.error);
-    let err = load_step(w, st && st.module+' '+st.progress);
+    let err = load_step(w, st && st.module+' '+st.progress, st?.progress);
     if (err)
       return load_error(err);
-    await esleep(w.slow ? slow_ping_ms : 500);
+    await esleep(500);
   }
 }
 
@@ -262,8 +281,7 @@ async function boot_sw(conf){
     await load_error(err);
     throw err;
   }
-  // the page of a progress error: the load completed after it
-  load_error_progress_close('boot.js loaded');
+  booting_close();
   await lif.boot.boot_app(conf.boot_pkg);
 }
 

@@ -3024,3 +3024,19 @@ boot.js _boot_kernel(): removed the check of the registration
 conn_kernel() (if (0 && ...)). The comment above the controllerchange
 listener says what it is for now: a new version of the kernel took the page.
 ---
+USER:
+The UI of index.html on a slow load: nothing for 3 seconds, then
+'Booting… N' (as the 'Loading… N' of hi.js), with one number that only goes
+up. It closes when boot.js is loaded, or when a fatal error page appears. The
+slow page is no longer shown. No progress for 60 seconds: the fatal page.
+
+CLAUDE:
+index.html: 'Booting… N' (booting_show(), booting_add(), booting_close()): a
+micro version of load_progress.js:load_progress(), shown booting_ms (3000)
+after the start of the page when boot.js is not loaded and no error page is
+shown. N adds every move of the progress, of sw_boot.js and then of the
+kernel. The slow page ('did not complete loading') and its code are removed:
+load_error() is of a fatal error only, and it closes 'Booting…'. load_step():
+no progress for no_response_ms (60000) is the fatal 'Service Worker: no
+response'.
+---
