@@ -115,7 +115,7 @@ async function sw_claim(){
 async function _on_fetch(event){
   if (sw_boot.on_fetch){
     try {
-      return sw_boot.on_fetch(event);
+      return await sw_boot.on_fetch(event);
     } catch(err){
       cerror('lif kernel sw: '+err);
       return await fetch(event.request);
