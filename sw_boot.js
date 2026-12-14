@@ -315,6 +315,23 @@ let sw_q = new URLSearchParams(location.search);
 let lif_kernel_base = sw_boot.lif_kernel_base = sw_q.get('lif_kernel_base');
 let local_dev_enable = sw_boot.local_dev_enable = sw_q.get('local_dev_enable');
 let import_modules = {};
+// faster load of kernel files in parallel
+const kernel_files = ['util.js', 'kernel.js', 'rpc.js', 'compat/events.js',
+  'lpm.js', 'mime_db.js', 'semver.js', 'semver_full.js', 'reg.js',
+  'sha256.js', 'sha1.js', 'ast.js'];
+let prefetch_t = {}; // fetch() result - the first import fetch() uses it
+function kernel_prefetch(){
+  for (let file of kernel_files){
+    let url = new URL(file, lif_kernel_base+'/').href;
+    let res = prefetch_t[url] = fetch(url, fetch_opt(url));
+    res.catch(err=>{}); // its failure is thrown to the import that takes it
+  }
+}
+function prefetch_take(url){
+  let res = prefetch_t[url];
+  delete prefetch_t[url];
+  return res;
+}
 async function import_module(url, mod_self=lif_kernel_base+'/'){
   let imod;
   let v;
@@ -325,7 +342,7 @@ async function import_module(url, mod_self=lif_kernel_base+'/'){
     return await imod.wait;
   imod = import_modules[url] = {url, wait: ewait()};
   try {
-    let response = await fetch(url, fetch_opt(url));
+    let response = await (prefetch_take(url) || fetch(url, fetch_opt(url)));
     if (response.status!=200)
       throw Error('sw import_module('+url+') failed fetch');
     sw_boot.progress++;
@@ -411,5 +428,6 @@ function test_kernel(){
     'exports.split_words = split_words; *function split_words(');
 }
 test_kernel();
+kernel_prefetch();
 kernel_boot();
 
