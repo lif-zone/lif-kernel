@@ -188,14 +188,15 @@ function on_fetch(event){
 }
 // service worker must register handlers on first run (not async)
 function sw_init_pre(){
+  clog('sw_boot init');
   globalThis.addEventListener('install', event=>event.waitUntil((async()=>{
     await globalThis.skipWaiting(); // force sw reload - dont wait for pages to close
-    clog('kernel install', sw_boot_version);
+    clog('sw_boot kernel install', sw_boot_version);
   })()));
   // this is needed to activate the worker immediately without reload
   // @see https://developers.google.com/web/fundamentals/primers/service-workers/lifecycle#clientsclaim
   globalThis.addEventListener('activate', event=>event.waitUntil((async()=>{
-    clog('kernel activate');
+    clog('sw_boot kernel activate');
     let reason = await pending_wait();
     if (reason){
       cwarn('kernel activate ended: '+reason);
@@ -232,7 +233,7 @@ function sw_init_pre(){
   globalThis.registration.addEventListener('updatefound', ()=>{
     if (globalThis.registration.installing==globalThis.serviceWorker)
       return;
-    clog('sw update found: pending events ended ('+pending.size+')');
+    clog('sw_boot update found: pending events ended ('+pending.size+')');
     sw_boot_terminate_pending();
   });
   globalThis.addEventListener('fetch', on_fetch);
@@ -240,7 +241,6 @@ function sw_init_pre(){
   globalThis.addEventListener('online', ()=>kernel_boot());
 }
 sw_init_pre();
-clog('pre_init');
 // pages that this service worker controls, at its start: it was started
 // again under them (the kernel they talked to is gone). 0: a first start,
 // or no page is open.
@@ -381,12 +381,12 @@ async function kernel_boot(){
   kernel_loading = false;
 }
 async function _kernel_boot(){
-  clog('kernel import');
+  clog('sw_boot kernel import');
   let util = await import_module('./util.js');
   $lif.assert = util.assert;
   $lif.Buffer = util.Buffer;
   let kernel = await import_module('./kernel.js');
-  clog('kernel import end');
+  clog('sw_boot kernel import end');
   kernel.boot(sw_boot);
   sw_boot.status = 'running';
   sw_boot.load_failed = false;
