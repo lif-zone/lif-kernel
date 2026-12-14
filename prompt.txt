@@ -2878,3 +2878,14 @@ those. reg_get(): a source with file_allowed that answers not_exist for a
 file that the filelist has: a warning, and the next source is asked (was:
 not_exist).
 ---
+USER:
+Fix the table of the answers of a source in reg.js: the names match in
+both halves, not_exist, 429, the status numbers and how the code sees
+each. Only comments.
+
+CLAUDE:
+reg.js: the comment above reg_get(): status, how the code sees it
+(res.redirected, fetch() throws), and the result: not_exist, or err with
+fail 'mod_refused', 'file_refused', 'cdn_fail', 'failed'. A fetch that
+throws is decided by the ping. No code change.
+---

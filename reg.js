@@ -222,14 +222,14 @@ let reg_cdn = {
           // answers 403 for a repository of more than 50MB (all its files)
           refused: jsdelivr_refused,
         },
-        /* {
+        {
           name: 'esm.sh',
           // https://raw.esm.sh/gh/react/react@v18.3.1/package.json
           // a file that does not exist: 404 with cors. a branch, or no
           // version: a redirect to its commit
           url: u=>`https://raw.esm.sh/gh/${u.name}${gh_ver(u)}${u.path}`,
           file_allowed: esm_sh_file_allowed,
-        }, */
+        },
         {
           name: 'statically.io',
           url: u=>`https://cdn.statically.io/gh/${u.name}${gh_ver(u)}${u.path}`,
@@ -1078,17 +1078,23 @@ function reg_is_final(reg){
 }
 
 // opt.no_cache: a result that is not final is fetched again
-// 200                       success
-// 404                       not_found true
-// 403 with text 'Refused'   err, fail 'refused'
-// 301 302                   err, fail 'refuse_file'
-// 403 428 5xx               err, fail 'cdn_fail'
-// 0                         err, fail 'cdn_fail'
-// bbody not read            err, fail 'fail'
-// 'mod_refused'  remembers it for this source and module, asks the next source
-// 'file_refused'  asks the next source
-// 'failed'       asks the next source
-// 'cdn_fail'     marks the CDN as failed, asks the next source
+// the answers of a source (planned. today: fail_cdn, refused 'mod'|'file')
+// status          how the code sees it      result
+// 200             res.ok                    success (blob)
+// 404             res.status                not_exist true
+// 403 'Refused'   refused(text) of the src  err, fail 'mod_refused'
+// 301 302         res.redirected            err, fail 'file_refused'
+// 403 429 5xx     res.status                err, fail 'cdn_fail'
+// other status    res.status                err, fail 'failed'
+// 200, bad body   res.blob() throws         err, fail 'failed'
+// no cors, down   fetch() throws, status 0  err, fail by the ping:
+//   the ping fails                          'cdn_fail'
+//   the ping is good, the file must exist   'file_refused'
+//   the ping is good, otherwise             'failed'
+// 'mod_refused'   remembered for this source and module. the next source
+// 'file_refused'  the next source
+// 'failed'        the next source
+// 'cdn_fail'      the CDN is marked as failed. the next source
 export async function reg_get({log, lfile, opt}){
   if (opt?.no_cache){
     let reg = ecache.get_sync(reg_file_t, lfile);
@@ -1213,7 +1219,7 @@ export async function reg_get({log, lfile, opt}){
       // a source that blocks files (file_allowed), and a file that the
       // filelist has: what it blocks is never known in full, so the next
       // source tells
-      if (0 && fl && _src.file_allowed){
+      if (fl && _src.file_allowed){
         cwarn('reg: '+_src.name+' has no '+url+', that the filelist has.'
           +' asking '+(src[+i+1]?.name || 'no other source'));
         continue;
