@@ -3077,3 +3077,14 @@ and .webp 200), statically.io on npm (.webp 200, where on github its a 301),
 and esm.sh on npm and on github: a file in a .github directory is a 403
 without cors, of cloudflare.
 ---
+USER:
+Add these samples to the esm.sh comments in reg.js (the text of its 404
+answers).
+
+CLAUDE:
+reg.js: comments of the two esm.sh sources (npm, github): a 404 tells by its
+text what it is of: a file that does not exist ('File Not Found' on npm,
+'Not Found' on github), a package, version or repository that does not exist
+(its own text), and a dot file or a file in a dot directory, that exists or
+not, which is not served ('not found'). With a sample url of each.
+---

@@ -157,11 +157,16 @@ let reg_cdn = {
       {
         name: 'esm.sh',
         // https://raw.esm.sh/react@18.3.1/package.json   200
+        // a 404 tells by its text what it is of.
+        // a file that does not exist: 'File Not Found'
         // https://raw.esm.sh/react@18.3.1/nope.js        404
+        // a package or a version that does not exist:
+        //   "version 1.0.0 of 'nope-pkg' not found"
         // https://raw.esm.sh/nope-pkg@1.0.0/index.js     404
         // https://raw.esm.sh/react/index.js              302 to react@19.3.1
-        // a dot file that exists:
+        // a dot file, that exists or not: its not served: 'not found'
         // https://raw.esm.sh/eslint-config-airbnb@19.0.4/.eslintrc   404
+        // https://raw.esm.sh/eslint-config-airbnb@19.0.4/.nope       404
         // a file in a .github directory (also one that does not exist):
         // https://raw.esm.sh/minimist@1.2.8/.github/FUNDING.yml   403 no cors
         //   (the block page of cloudflare, not of esm.sh)
@@ -271,12 +276,17 @@ let reg_cdn = {
         {
           name: 'esm.sh',
           // https://raw.esm.sh/gh/react/react@d9c1dbd61772f8f8ab0cdf389e70463d704c480b/package.json   200
+          // a 404 tells by its text what it is of.
+          // a file that does not exist: 'Not Found'
           // https://raw.esm.sh/gh/react/react@d9c1dbd61772f8f8ab0cdf389e70463d704c480b/nope.js   404
+          // a repository that does not exist:
+          //   "repository 'https://github.com/lif-zone/nope-repo' not found"
           // https://raw.esm.sh/gh/lif-zone/nope-repo@main/x.js   404
-          // a dot file that exists:
+          // a dot file, or a file in a dot directory, that exists or not: its
+          // not served: 'not found'
           // https://raw.esm.sh/gh/react/react@d9c1dbd61772f8f8ab0cdf389e70463d704c480b/.editorconfig   404
-          // a file in a dot directory, that exists:
           // https://raw.esm.sh/gh/lif-zone/lif-os@654b54d223295d4090ca192f177ef90314195c3e/public/.index/desktopIcons.json   404
+          // https://raw.esm.sh/gh/lif-zone/lif-os@654b54d223295d4090ca192f177ef90314195c3e/public/.index/nope.json   404
           // a file in a .github directory (also one that does not exist):
           // https://raw.esm.sh/gh/react/react@d9c1dbd61772f8f8ab0cdf389e70463d704c480b/.github/PULL_REQUEST_TEMPLATE.md   403 no cors
           //   (the block page of cloudflare, not of esm.sh)
