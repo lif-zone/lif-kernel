@@ -8,6 +8,9 @@
 const clog = console.log.bind(console);
 const cerror = console.error.bind(console);
 const sw = navigator.serviceWorker;
+function esleep(ms){
+  return new Promise(resolve=>setTimeout(resolve, ms));
+}
 let sw_url;
 
 // conf.lif_kernel_base: where the files of the kernel are: on this server
@@ -90,7 +93,7 @@ async function kernel_register(conf){
       clog('sw loaded '+sw_url);
       return 'ok';
     }
-    await new Promise(resolve=>setTimeout(resolve, 100));
+    await esleep(100);
   }
   if (!sw.controller){
     cerror('sw controller did not load');
@@ -188,7 +191,7 @@ async function load_watch(){
       shown = true;
       load_error(err, key||'no status yet');
     }
-    await new Promise(resolve=>setTimeout(resolve, 500));
+    await esleep(500);
   }
 }
 
