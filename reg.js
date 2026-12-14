@@ -155,6 +155,18 @@ let reg_cdn = {
         url: u=>`https://cdn.jsdelivr.net/npm/${u.name}${u.ver}${u.path}`,
       },
       {
+        name: 'esm.sh',
+        // https://raw.esm.sh/react@18.3.1/package.json   200
+        // https://raw.esm.sh/react@18.3.1/nope.js        404
+        // https://raw.esm.sh/nope-pkg@1.0.0/index.js     404
+        // https://raw.esm.sh/react/index.js              302 to react@19.3.1
+        // https://raw.esm.sh/eslint-config-airbnb@19.0.4/.eslintrc   404 (exists)
+        // ?meta gives a tiny build entry JSON
+        // https://esm.sh/react@18.3.1?meta
+        url: u=>`https://raw.esm.sh/${u.name}${u.ver}${u.path}`,
+        file_allowed: esm_sh_file_allowed,
+      },
+      {
         name: 'unpkg.com',
         // all failures are without cors
         // https://unpkg.com/react@18.3.1/package.json   200
@@ -178,14 +190,6 @@ let reg_cdn = {
         url: u=>`https://cdn.statically.io/npm/${u.name}${u.ver}${u.path}`,
         no_cors_fail: true,
         file_allowed: statically_file_allowed,
-      },
-      {
-        name: 'esm.sh',
-        // https://raw.esm.sh/react@18.3.1/package.json   200
-        // https://raw.esm.sh/react@18.3.1/nope.js        404
-        // https://raw.esm.sh/nope-pkg@1.0.0/index.js     404
-        // https://raw.esm.sh/react/index.js              302 to react@19.3.1
-        url: u=>`https://raw.esm.sh/${u.name}${u.ver}${u.path}`,
       },
     ],
     src_ver: [

@@ -3063,3 +3063,14 @@ reg.js: the unpkg.com source of npm files has url: again, so it is the second
 source of npm files, after jsdeliver.net (it has no_cors_fail: asked for a
 file only when the file is known to exist).
 ---
+USER:
+Upgrade esm.sh to the 2nd source of npm files, after jsdelivr, since it
+handles everything nicely on npm.
+
+CLAUDE:
+reg.js: in the npm sources of reg_cdn the esm.sh entry is moved from the end
+to after jsdeliver.net (the order: jsdeliver.net, esm.sh, unpkg.com,
+statically.io). It has file_allowed: esm_sh_file_allowed, as its github
+entry: it answers 404 for a dot file that exists (a sample is in its
+comment).
+---
