@@ -163,7 +163,9 @@ function kernel_etag(){
 let tr_cache_t = {};
 // checked when the file changed, or a second after the last check. The
 // body is made again only if the file or the version of the kernel changed
-function tr_file_get(_path, tr, e){
+// url: of the request. printed with the version of the kernel, when its
+// first calculated and when it changes
+function tr_file_get(_path, tr, e, url){
   let c = tr_cache_t[_path];
   let now = Date.now();
   let file_same = c && c.tr==tr && c.e.mtimeMs==e.mtimeMs &&
@@ -175,6 +177,8 @@ function tr_file_get(_path, tr, e){
     c.tm = now;
     return c;
   }
+  if (etag && c?.etag!=etag)
+    console.log('kernel etag '+etag+' '+url);
   c = tr_cache_t[_path] = {tm: now, tr, e, etag};
   let body = fs.readFileSync(_path, 'utf8');
   let _tr = {...tr};
@@ -208,7 +212,7 @@ function res_send_file(req, res, _path){
   let h = {};
   headers_set({h, ctype});
   if (opt?.tr){
-    let {body, body_etag: etag} = tr_file_get(_path, opt.tr, e);
+    let {body, body_etag: etag} = tr_file_get(_path, opt.tr, e, req.url);
     h['etag'] = etag;
     if (req_not_modified(req, {etag}))
       return res.writeHead(304, h).end();
