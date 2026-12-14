@@ -136,6 +136,9 @@ const esm_sh_file_allowed = file=>!file.includes('/.');
 const statically_file_allowed = file=>!str.ends(file, '.ts', '.mp4',
   '.webm', '.jpg', '.webp');
 
+// the samples of a source: a url, and its answer (curl with an Origin,
+// 14 Dec 2026). no cors: fetch() throws, and the code sees status 0.
+// 301 302: fetch() follows it, and the code sees res.redirected
 let reg_cdn = {
   npm: {
     src_ping: {
@@ -146,38 +149,56 @@ let reg_cdn = {
     src: [
       {
         name: 'jsdeliver.net',
-        // https://cdn.jsdelivr.net/npm/react@18.3.1/package.json
+        // https://cdn.jsdelivr.net/npm/react@18.3.1/package.json   200
+        // https://cdn.jsdelivr.net/npm/react@18.3.1/nope.js        404
+        // https://cdn.jsdelivr.net/npm/nope-pkg@1.0.0/index.js     404
         url: u=>`https://cdn.jsdelivr.net/npm/${u.name}${u.ver}${u.path}`,
       },
       {
         // package file listing+size+sha256
         // https://unpkg.com/react@18.3.1/?meta
         name: 'unpkg.com',
-        // https://unpkg.com/react@18.3.1/package.json
+        // https://unpkg.com/react@18.3.1/package.json   200
+        // https://unpkg.com/react@18.3.1/nope.js        404 no cors
+        // https://unpkg.com/nope-pkg@1.0.0/index.js     404 no cors
         u: u=>`https://unpkg.com/${u.name}${u.ver}${u.path}`,
       },
       {
         name: 'statically.io',
-        // https://cdn.statically.io/npm/react@18.3.1/package.json
+        // all its failures are with no cors
+        // https://cdn.statically.io/npm/react@18.3.1/package.json  200
+        // https://cdn.statically.io/npm/react@18.3.1/nope.js       404 no cors
+        // https://cdn.statically.io/npm/nope-pkg@1.0.0/index.js    500 no cors
+        // https://cdn.statically.io/npm/typescript@5.4.5/lib/lib.d.ts
+        //   403 'File type not allowed' no cors
+        // https://cdn.statically.io/npm/react@99.99.99/index.js
+        //   200, of another version: a version that does not exist
+        // rate limit: 429 'Rate limit exceeded' no cors
+        // https://cdn.statically.io/nope/x                         400 no cors
         url: u=>`https://cdn.statically.io/npm/${u.name}${u.ver}${u.path}`,
         must_exist: true,
         file_allowed: statically_file_allowed,
       },
       {
         name: 'esm.sh',
-        // https://raw.esm.sh/react@18.3.1/package.json
+        // https://raw.esm.sh/react@18.3.1/package.json   200
+        // https://raw.esm.sh/react@18.3.1/nope.js        404
+        // https://raw.esm.sh/nope-pkg@1.0.0/index.js     404
+        // https://raw.esm.sh/react/index.js              302 to react@19.3.1
         url: u=>`https://raw.esm.sh/${u.name}${u.ver}${u.path}`,
       },
     ],
     src_ver: [
       {
         name: 'npmjs.org',
-        // https://registry.npmjs.com/react
+        // https://registry.npmjs.com/react      200
+        // https://registry.npmjs.com/nope-pkg   404
         url: u=>`https://registry.npmjs.com/${u.name}`,
       },
       {
         name: 'yarnpkg.com',
-        // https://registry.yarnpkg.com/react
+        // https://registry.yarnpkg.com/react      200
+        // https://registry.yarnpkg.com/nope-pkg   404
         url: u=>`https://registry.yarnpkg.com/${u.name}`,
       },
       {
@@ -185,7 +206,9 @@ let reg_cdn = {
         // https://registry.npmmirror.com/react/18.3.1/files/
         // https://registry.npmmirror.com/react/18.3.1/files/umd/
         name: 'npmmirror.com',
-        // https://registry.npmmirror.com/react
+        // cors only for a request with an Origin (a browser sends it)
+        // https://registry.npmmirror.com/react      200
+        // https://registry.npmmirror.com/nope-pkg   404
         url: u=>`https://registry.npmmirror.com/${u.name}`,
       },
     ],
@@ -193,14 +216,16 @@ let reg_cdn = {
       {
         name: 'jsdeliver.net',
         // package file listing+size+sha256
-        // https://data.jsdelivr.com/v1/packages/npm/react@18.3.1
+        // https://data.jsdelivr.com/v1/packages/npm/react@18.3.1     200
+        // https://data.jsdelivr.com/v1/packages/npm/nope-pkg@1.0.0   404
         url: u=> `https://data.jsdelivr.com/v1/packages/npm/${u.name}${u.ver}`,
         get_data: data=>filelist_jsdelivr(data.files||[], '/', {}),
       },
       {
         name: 'unpkg.com',
         // package file listing+size+sha256
-        // https://unpkg.com/react@18.3.1/?meta
+        // https://unpkg.com/react@18.3.1/?meta     200
+        // https://unpkg.com/nope-pkg@1.0.0/?meta   404 no cors
         url: u=>`https://unpkg.com/${u.name}${u.ver}/?meta`,
         get_data: data=>filelist_unpkg(data.files||[]),
       },
@@ -218,20 +243,38 @@ let reg_cdn = {
       src: [
         {
           name: 'jsdeliver.net',
+          // https://cdn.jsdelivr.net/gh/react/react@d9c1dbd61772f8f8ab0cdf389e70463d704c480b/package.json   200
+          // https://cdn.jsdelivr.net/gh/react/react@d9c1dbd61772f8f8ab0cdf389e70463d704c480b/nope.js   404
+          // https://cdn.jsdelivr.net/gh/lif-zone/nope-repo@main/x.js   404
           url: u=>`https://cdn.jsdelivr.net/gh/${u.name}${gh_ver(u)}${u.path}`,
           // answers 403 for a repository of more than 50MB (all its files)
           refused: jsdelivr_refused,
         },
         {
           name: 'esm.sh',
-          // https://raw.esm.sh/gh/react/react@v18.3.1/package.json
-          // a file that does not exist: 404 with cors. a branch, or no
-          // version: a redirect to its commit
+          // https://raw.esm.sh/gh/react/react@d9c1dbd61772f8f8ab0cdf389e70463d704c480b/package.json   200
+          // https://raw.esm.sh/gh/react/react@d9c1dbd61772f8f8ab0cdf389e70463d704c480b/nope.js   404
+          // https://raw.esm.sh/gh/lif-zone/nope-repo@main/x.js   404
+          // a dot file, or a file in a dot directory, that exists:
+          // https://raw.esm.sh/gh/react/react@d9c1dbd61772f8f8ab0cdf389e70463d704c480b/.editorconfig   404
+          // a branch, or no version: to its commit
+          // https://raw.esm.sh/gh/react/react@main/package.json   302 to react/react@7e9ed6e
           url: u=>`https://raw.esm.sh/gh/${u.name}${gh_ver(u)}${u.path}`,
           file_allowed: esm_sh_file_allowed,
         },
         {
           name: 'statically.io',
+          // all its failures are with no cors
+          // https://cdn.statically.io/gh/react/react@d9c1dbd61772f8f8ab0cdf389e70463d704c480b/package.json   200
+          // https://cdn.statically.io/gh/react/react@d9c1dbd61772f8f8ab0cdf389e70463d704c480b/nope.js   404 no cors
+          // https://cdn.statically.io/gh/lif-zone/nope-repo@main/x.js   404 no cors
+          // .ts .mp4 .webm:
+          // https://cdn.statically.io/gh/lif-zone/lif-os@654b54d223295d4090ca192f177ef90314195c3e/next-env.d.ts
+          //   403 'File type not allowed' no cors
+          // .jpg .webp:
+          // https://cdn.statically.io/gh/lif-zone/lif-os@654b54d223295d4090ca192f177ef90314195c3e/public/System/Icons/user.webp
+          //   301 to raw.githubusercontent.com
+          // rate limit: 429 'Rate limit exceeded' no cors
           url: u=>`https://cdn.statically.io/gh/${u.name}${gh_ver(u)}${u.path}`,
           // returns 403 on rate limit, but without CORS
           // answers 403 404 without cors, causes fetch() throw, so you cannot
@@ -242,6 +285,9 @@ let reg_cdn = {
         },
         {
           name: 'raw.githubusercontent.com',
+          // https://raw.githubusercontent.com/react/react/d9c1dbd61772f8f8ab0cdf389e70463d704c480b/package.json   200
+          // https://raw.githubusercontent.com/react/react/d9c1dbd61772f8f8ab0cdf389e70463d704c480b/nope.js   404
+          // https://raw.githubusercontent.com/lif-zone/nope-repo/main/x.js   404
           url: u=>`https://raw.githubusercontent.com/${u.name}/${_gh_ver(u)}${u.path}`,
         },
       ],
@@ -273,6 +319,12 @@ let reg_cdn = {
           // https://api.github.com/repos/lif-zone/lif-kernel/commits?per_page=1&until=2025-12-19T19:49:18Z&sha=main
           // ref: the commit of one ref (u.ref: a branch, a tag, a commit id
           // that may be partial, HEAD)
+          // https://api.github.com/repos/react/react/commits/v18.3.1    200
+          // https://api.github.com/repos/react/react/commits/nope-ref   422
+          // https://api.github.com/repos/lif-zone/nope-repo/commits/main   404
+          // a repository that moved (to react/react):
+          // https://api.github.com/repos/facebook/react/commits/v18.3.1   301
+          // rate limit: 403 with a text (not tested)
           ref: true,
           url: u=>`https://api.github.com/repos/${u.name}/commits/${u.ref}`,
           get_data: data=>data.sha,
@@ -282,7 +334,8 @@ let reg_cdn = {
         },
         {
           // branch: the commit of the branch u.ref. 404: its not a branch
-          // https://api.github.com/repos/lif-zone/lif-kernel/branches/main
+          // https://api.github.com/repos/lif-zone/lif-kernel/branches/main   200
+          // https://api.github.com/repos/react/react/branches/nope-br   404
           name: 'api.github.com',
           branch: true,
           url: u=>`https://api.github.com/repos/${u.name}/branches/${u.ref}`,
@@ -292,7 +345,8 @@ let reg_cdn = {
         {
           // at: the last commit of u.ref (a branch, HEAD) that is not after
           // the date u.at. []: it has none
-          // https://api.github.com/repos/lif-zone/lif-kernel/commits?per_page=1&until=2025-12-19T19:49:17Z&sha=main
+          // https://api.github.com/repos/lif-zone/lif-kernel/commits?per_page=1&until=2025-12-19T19:49:17Z&sha=main   200
+          // https://api.github.com/repos/lif-zone/lif-kernel/commits?per_page=1&until=2000-01-01T00:00:00Z&sha=main   200 []
           name: 'api.github.com',
           at: true,
           url: u=>`https://api.github.com/repos/${u.name}/commits?per_page=1&until=${u.at}&sha=${encodeURIComponent(u.ref)}`,
@@ -324,6 +378,9 @@ let reg_cdn = {
           // https://data.jsdelivr.com/v1/packages/gh/jquery/jquery@3.7.1
           // https://data.jsdelivr.com/v1/packages/gh/jquery/jquery@f79d5f1a337528940ab7029d4f8bbba72326f269
           // https://data.jsdelivr.com/v1/packages/gh/lif-zone/lif-coin@de93ceccfe56b8e8631bef8f85f2f252e4d2bf0f
+          // https://data.jsdelivr.com/v1/packages/gh/lif-zone/nope-repo@main   404
+          // https://data.jsdelivr.com/v1/packages/gh/lif-zone/lif-os@654b54d223295d4090ca192f177ef90314195c3e
+          //   403 'Package size exceeded the configured limit of 50 MB'
           url: u=> `https://data.jsdelivr.com/v1/packages/gh/${u.name}${u.ver}`,
           get_data: data=>filelist_jsdelivr(data.files||[], '/', {}),
           // answers 403 for a repository of more than 50MB
@@ -335,6 +392,7 @@ let reg_cdn = {
           // (blob/tree/commit), .sha (git hash), .size. truncated: true
           // above 100,000 entries. 60 requests per hour without a login
           // https://api.github.com/repos/lif-zone/lif-os/git/trees/76aaf454f4fde9b27e584be96cda153302b2a2a4?recursive=1
+          // https://api.github.com/repos/lif-zone/nope-repo/git/trees/main?recursive=1   404
           url: u=>`https://api.github.com/repos/${u.name}/git/trees/${u.ver.slice(1)}?recursive=1`,
           // a list that was cut is not a filelist
           get_data: data=>!data.truncated && filelist_git(data.tree, 'sha'),
@@ -361,6 +419,13 @@ let reg_cdn = {
       },
       src: [{
         name: 'statically.io',
+        // all its failures are with no cors
+        // https://cdn.statically.io/gl/lif-zone/lif-kernel@72caf1daefea6effbaf27e3ebfeb9c993b1a42c0/lif-kernel.service   200
+        // https://cdn.statically.io/gl/lif-zone/lif-kernel@72caf1daefea6effbaf27e3ebfeb9c993b1a42c0/nope.js   404 no cors
+        // https://cdn.statically.io/gl/lif-zone/lif-kernel@72caf1daefea6effbaf27e3ebfeb9c993b1a42c0/nope.ts
+        //   403 'File type not allowed' no cors
+        // https://cdn.statically.io/gl/lif-zone/nope-repo@main/x.js
+        //   429 'Rate limit exceeded' no cors (the rate limit, at this test)
         url: u=>`https://cdn.statically.io/gl/${u.name}${gh_ver(u)}${u.path}`,
         // answers 429 (without cors) on rate limit
         must_exist: true,
@@ -369,6 +434,8 @@ let reg_cdn = {
         name: 'gitlab.com',
         // content-type is always text/plain
         // https://gitlab.com/api/v4/projects/gitlab-org%2Fgitlab-runner/repository/files/docs%2F_index.md/raw?ref=d41e103b8f560e2e1c84f40e30063ed9f53e205e
+        // https://gitlab.com/api/v4/projects/lif-zone%2Flif-kernel/repository/files/lif-kernel.service/raw?ref=72caf1daefea6effbaf27e3ebfeb9c993b1a42c0   200
+        // https://gitlab.com/api/v4/projects/lif-zone%2Flif-kernel/repository/files/nope.js/raw?ref=72caf1daefea6effbaf27e3ebfeb9c993b1a42c0   404
         url: u=>`https://gitlab.com/api/v4/projects/${encodeURIComponent(u.name)}/repository/files/${encodeURIComponent(u.path.slice(1))}/raw?ref=${u.ver.slice(1)}`,
       }],
       src_ver: [{
@@ -379,6 +446,8 @@ let reg_cdn = {
         // specific tag/branch: id
         // https://gitlab.com/api/v4/projects/gitlab-org%2Fgitlab/repository/commits/master
         // https://gitlab.com/api/v4/projects/gitlab-org%2Fgitlab/repository/commits/v18.11.2-ee
+        // https://gitlab.com/api/v4/projects/lif-zone%2Flif-kernel/repository/commits/nope-ref   404
+        // https://gitlab.com/api/v4/projects/lif-zone%2Fnope-repo/repository/commits/main   404
         ref: true,
         url: u=>`https://gitlab.com/api/v4/projects/${encodeURIComponent(u.name)}/repository/commits/${u.ref}`,
         get_data: data=>data.id,
@@ -408,6 +477,8 @@ let reg_cdn = {
         // https://gitlab.com/api/v4/projects/gitlab-org%2Fgitlab-runner/repository/tree?ref=main&recursive=true&per_page=100&page=1
         // one directory:
         // https://gitlab.com/api/v4/projects/gitlab-org%2Fgitlab-runner/repository/tree?ref=main&path=docs
+        // a ref that does not exist:
+        // https://gitlab.com/api/v4/projects/lif-zone%2Flif-kernel/repository/tree?ref=nope-ref&recursive=true&per_page=100&page=1   404
         url: u=>`https://gitlab.com/api/v4/projects/${encodeURIComponent(u.name)}/repository/tree?ref=${u.ver.slice(1)}&recursive=true&per_page=100&page=${u.page}`,
         get_data: data=>filelist_git(data, 'id'),
         // the answer is in pages: is there a page after this one

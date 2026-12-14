@@ -2904,3 +2904,14 @@ the ping is good and the file must exist: 'file_refused' (was: not_exist
 for a source with no file_allowed); otherwise 'failed'. 'mod_refused' is
 remembered, 'cdn_fail' marks the cdn, all ask the next source.
 ---
+USER:
+Add as comments to reg_cdn sample requests and the answer of each: the
+status, and where the answer has no cors (fetch() throws).
+
+CLAUDE:
+reg.js: reg_cdn: each source has its sample urls with the answer: 200,
+404, 422, 403 with its text, 301/302 and where to, and 'no cors' where
+fetch() throws. From curl with an Origin header, 14 Dec 2026. statically.io
+answers all its failures with no cors (404, 403, 429, 500, 400). Only
+comments.
+---
