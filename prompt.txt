@@ -2889,3 +2889,18 @@ reg.js: the comment above reg_get(): status, how the code sees it
 fail 'mod_refused', 'file_refused', 'cdn_fail', 'failed'. A fetch that
 throws is decided by the ping. No code change.
 ---
+USER:
+Handle all the questions above: the answers of a source, as in the table.
+
+CLAUDE:
+reg.js: reg_http_get() answers blob, or not_exist, or err with fail:
+'mod_refused' (403 that refused() accepts), 'file_refused' (a redirect),
+'cdn_fail' (403, 429, 5xx), 'failed' (another status, a body that is not
+read, fetch() that threw: status 0). fail_cdn and refused 'mod'|'file'
+are removed.
+reg_get(): one place decides. A 404 of a file that the filelist has:
+'file_refused'. fetch() threw: not a file, or the ping fails: 'cdn_fail';
+the ping is good and the file must exist: 'file_refused' (was: not_exist
+for a source with no file_allowed); otherwise 'failed'. 'mod_refused' is
+remembered, 'cdn_fail' marks the cdn, all ask the next source.
+---

@@ -630,10 +630,9 @@ async function res_refused(response, refused){
 // retry: (cache: 'force-cache') an answer that is not 200 is asked again,
 // from the source. Not a refusal: asking again does not change it
 // refused: refused() of the source: an answer of 403 that it accepts is
-// returned with refused: 'mod'.
-// The answer, refused: the source refuses to answer, and its cdn did not
-// fail. 'mod': the whole module (all its versions and files). 'file': just
-// this file.
+// fail 'mod_refused'.
+// The answer: blob, or not_exist, or err with fail (the table of reg_get()).
+// fetch() threw: status 0, fail 'failed': reg_get() decides, by the ping
 export async function reg_http_get({log, url, cache, retry, refused}){
   let response, err, blob;
   let slow = eslow(5000, 'fetch '+url);
@@ -651,7 +650,7 @@ export async function reg_http_get({log, url, cache, retry, refused}){
     // jsdelivr 503 is due to rate limit appear as fetch-throw
     err = 'module('+log.mod+') failed fetch('+url+'): '+_err;
     clog(err);
-    return {err, status: 0, fail_cdn: true};
+    return {err, status: 0, fail: 'failed'};
   } finally {
     slow.end();
   }
@@ -666,20 +665,23 @@ export async function reg_http_get({log, url, cache, retry, refused}){
     } catch(_err){}
     err = 'cdn 403 '+url+': '+text_line(text);
     if (refused?.(text))
-      return {status: 403, err, text, refused: 'mod'};
+      return {status: 403, err, text, fail: 'mod_refused'};
     cerror(err);
-    return {status: 403, err, text, fail_cdn: true};
+    return {status: 403, err, text, fail: 'cdn_fail'};
   }
   if (response.redirected){
     // statically redirects jps webp... to raw.githubusercontent.com
     cwarn('reg_http_fetch('+url+') CDN bug: got 302 redirect: '+response.url);
     return {status: response.status, err: 'cdn redirect '+url,
-      refused: 'file'};
+      fail: 'file_refused'};
   }
   if (response.status!=200){
     err = 'cdn failed fetch '+response.status+' '+url;
     clog(err);
-    return {status: response.status, err, fail_cdn: true};
+    // 429 5xx: the cdn limits, or is down. another status: not decided
+    let fail = response.status==429 || response.status>=500 ? 'cdn_fail' :
+      'failed';
+    return {status: response.status, err, fail};
   }
   let ctype = response.headers.get('content-type');
   try {
@@ -687,7 +689,7 @@ export async function reg_http_get({log, url, cache, retry, refused}){
   } catch(err){
     err = 'fetch('+url+'): '+err;
     clog(err);
-    return {err, fail_cdn: true};
+    return {err, fail: 'failed'};
   }
   return {blob, ctype};
 }
@@ -1078,7 +1080,7 @@ function reg_is_final(reg){
 }
 
 // opt.no_cache: a result that is not final is fetched again
-// the answers of a source (planned. today: fail_cdn, refused 'mod'|'file')
+// the answers of a source
 // status          how the code sees it      result
 // 200             res.ok                    success (blob)
 // 404             res.status                not_exist true
@@ -1088,9 +1090,10 @@ function reg_is_final(reg){
 // other status    res.status                err, fail 'failed'
 // 200, bad body   res.blob() throws         err, fail 'failed'
 // no cors, down   fetch() throws, status 0  err, fail by the ping:
-//   the ping fails                          'cdn_fail'
+//   the ping fails (or not a file: no ping) 'cdn_fail'
 //   the ping is good, the file must exist   'file_refused'
 //   the ping is good, otherwise             'failed'
+// 404 of a file that the filelist has       err, fail 'file_refused'
 // 'mod_refused'   remembered for this source and module. the next source
 // 'file_refused'  the next source
 // 'failed'        the next source
@@ -1215,47 +1218,35 @@ export async function reg_get({log, lfile, opt}){
       ret = await reg_http_get({log, url, refused});
     if (ret.blob) // fetch OK
       break;
+    let fail = ret.fail;
     if (ret.not_exist || ret.status && ret.status==_src.not_exist_status){
-      // a source that blocks files (file_allowed), and a file that the
-      // filelist has: what it blocks is never known in full, so the next
-      // source tells
-      if (fl && _src.file_allowed){
-        cwarn('reg: '+_src.name+' has no '+url+', that the filelist has.'
-          +' asking '+(src[+i+1]?.name || 'no other source'));
-        continue;
-      }
-      reg.not_exist = true;
-      return reg;
-    }
-    // the source refuses to answer: its cdn did not fail, and the next
-    // source is asked. A refusal of the module is remembered, of a file is
-    // not
-    if (ret.refused){
-      if (ret.refused=='mod')
-        src_refused_set(_src, pkg_id, ret.text);
-      continue;
-    }
-    assert(ret.fail_cdn);
-    // fetch() threw, at a source that is asked only for a file that exists:
-    // its cdn is alive (ping): then its this file that it does not have
-    if (ret.status==0 && _src.must_exist && is_file){
-      if (await reg_ping({log, cdn: reg.cdn, src: _src})){
-        // a source that blocks types of files (file_allowed): the types it
-        // blocks are never known in full, so it may be a type that it
-        // blocks, of a file that exists. The next source tells
-        if (_src.file_allowed){
-          cwarn('reg: '+_src.name+' failed for '+url+' (a type of file it'
-            +' blocks?). asking '+(src[+i+1]?.name || 'no other source'));
-          continue;
-        }
+      if (!is_file || !fl){
         reg.not_exist = true;
         return reg;
       }
-      await reg_ping_others({log, cdn: reg.cdn, list, src: _src});
+      // the filelist has the file: the source refuses it
+      ret = {status: ret.status, err: 'cdn '+ret.status+' '+url+
+        ', that the filelist has'};
+      cwarn(ret.err);
+      fail = 'file_refused';
+    } else if (!ret.status){
+      // fetch() threw: no cors on a failure, or the cdn is down
+      if (!is_file || !await reg_ping({log, cdn: reg.cdn, src: _src})){
+        fail = 'cdn_fail';
+        if (is_file)
+          await reg_ping_others({log, cdn: reg.cdn, list, src: _src});
+      } else if (must_exist)
+        fail = 'file_refused';
     }
-    cwarn('cdn failed '+_src.name+'. '+
-      'switching cdn '+(src[+i+1]?.name || 'all cdns failed'));
-    _src.cdn_fail = Date.now();
+    assert(fail, 'reg: no fail: '+url);
+    let next = src[+i+1]?.name || 'no other source';
+    if (fail=='mod_refused')
+      src_refused_set(_src, pkg_id, ret.text);
+    else if (fail=='cdn_fail'){
+      cwarn('cdn failed '+_src.name+'. switching cdn '+next);
+      _src.cdn_fail = Date.now();
+    } else
+      cwarn('reg: '+_src.name+' '+fail+' '+url+'. asking '+next);
   }
   // versions: the sources failed. the last answer that the browser has
   // stored, however old
