@@ -60,7 +60,7 @@ function sw_url_set(conf){
 async function kernel_register(conf){
   if (sw.controller?.scriptURL==sw_url)
     return 'ok';
-  if (sw.controller.scriptURL)
+  if (sw.controller?.scriptURL)
     clog('updating sw version '+sw.controller.scriptURL+' -> '+sw_url);
   else
     clog('loadisg sw');
@@ -90,24 +90,7 @@ async function kernel_register(conf){
         clog('new worker ready');
     });
   });
-  // at first load, or a kernel of another base: until this kernel takes the
-  // page (its clients.claim())
-  for (let i=0; i<5000; i+=100){
-    if (sw.controller?.scriptURL==sw_url){
-      clog('sw loaded '+sw_url);
-      return 'ok';
-    }
-    await esleep(100);
-  }
-  if (!sw.controller){
-    cerror('sw controller did not load');
-    return 'Failed to start Service Worker';
-  }
-  cerror('sw did not change '+sw.controller.scriptURL+' -> '+sw_url);
-  return 'Old ServiceWorker running in other tabs.\n'
-    +'Close all open tabs of '+location.hostname+' and then reload this page.\n'
-    +'\n'
-    +'Failed updating '+sw.controller.scriptURL+' -> '+sw_url+'\n';
+  return 'ok';
 }
 
 let lif;
@@ -147,6 +130,88 @@ function load_error_progress_close(got){
   in_load_error = 0;
 }
 
+// The rule of every wait for a load, by its progress:
+// no progress for slow_ms: the slow page is shown ('did not complete
+// loading'). The pings of the status go on, every slow_ping_ms.
+// a progress: the slow page is closed, and slow_ms start again.
+// no progress for no_response_ms more: the pings stop, and the error is
+// fatal ('no response').
+const slow_ms = 10000, slow_ping_ms = 1000, no_response_ms = 60000;
+const slow_err = 'Service Worker did not complete loading';
+const no_response_err = 'Service Worker: no response';
+// w: the state of the wait: {tm: when it started}
+// key: the progress now ('sw_boot 12'). undefined: no answer
+// Returns the fatal error, when there was no progress for too long
+function load_step(w, key){
+  if (key && key!=w.key){
+    w.key = key;
+    w.tm = Date.now();
+    w.slow = false;
+    load_error_progress_close(key);
+    return;
+  }
+  let ms = Date.now()-w.tm;
+  if (!w.slow && ms>=slow_ms){
+    w.slow = true;
+    load_error(slow_err, w.key||'no status yet');
+  }
+  else if (w.slow && ms>=slow_ms+no_response_ms)
+    return no_response_err+' (stuck at '+(w.key||'no status yet')+')';
+}
+
+// the service worker of this version: it controls the page, or it is on its
+// way (a first visit: until it claims the page. a move of a version: until
+// it replaces the previous one)
+function sw_worker_get(reg){
+  return [sw.controller, reg?.installing, reg?.waiting, reg?.active]
+    .find(worker=>worker?.scriptURL==sw_url);
+}
+// the status of sw_boot.js, by a message: it reaches a service worker that
+// did not claim this page yet. sw_st: its last answer
+let sw_st;
+function sw_status_ping(worker){
+  let chan = new MessageChannel();
+  chan.port1.onmessage = event=>{
+    sw_st = event.data;
+  };
+  worker.postMessage({type: 'sw_boot_status'}, [chan.port2]);
+}
+// Waits for the kernel: until it runs, and controls this page. boot.js is
+// imported only after it, so no request of this page is pending in a
+// service worker that is still loading. The same for a first visit, a move
+// of a version, and a service worker that was started again.
+async function kernel_wait(){
+  let reg = await sw.getRegistration();
+  let w = {tm: Date.now()};
+  for (;;){
+    let worker = sw_worker_get(reg);
+    if (worker)
+      sw_status_ping(worker);
+    let st = sw_st;
+    if (st?.error)
+      return st.error;
+    let run = st?.status=='running';
+    if (run && sw.controller?.scriptURL==sw_url){
+      load_error_progress_close('kernel running');
+      clog('sw loaded '+sw_url);
+      return 'ok';
+    }
+    let err = load_step(w, st && st.instance+' '+st.status+' '+st.progress);
+    if (err){
+      if (run && sw.controller){
+        cerror('sw did not change '+sw.controller.scriptURL+' -> '+sw_url);
+        return 'Old ServiceWorker running in other tabs.\n'
+          +'Close all open tabs of '+location.hostname
+          +' and then reload this page.\n\n'
+          +'Failed updating '+sw.controller.scriptURL+' -> '+sw_url+'\n';
+      }
+      cerror('sw kernel did not load: '+err);
+      return err;
+    }
+    await esleep(w.slow ? slow_ping_ms : 200);
+  }
+}
+
 // the status of the load of the kernel, from the service worker:
 // {module: 'sw_boot'|'kernel', progress, error}. undefined: no answer
 // within 2000ms.
@@ -161,46 +226,31 @@ async function status_get(){
     return await res.json();
   } catch(err){}
 }
-// Watches the load of the kernel, until boot.js is loaded.
+// Watches the load of boot.js by the kernel, until it is loaded: by the
+// rule of load_step().
 // error in the status: a fatal error, shown at once.
-// the progress did not move for 5000ms (also when there is no answer): a
-// progress error. Its page is closed when the progress moves again. The
-// change of the module (sw_boot -> kernel: the kernel is loaded) is a move
-// too.
 // boot_failed: the import of boot.js failed: nothing more to watch
 let boot_failed;
 async function load_watch(){
-  // shown: the page of this stop of the progress was shown (the user may
-  // have closed it: its not shown again)
-  let key, tm = Date.now(), shown;
+  let w = {tm: Date.now()};
   while (!lif && !boot_failed){
     let st = await status_get();
     if (lif || boot_failed)
       return;
     if (st?.error)
       return load_error(st.error);
-    let _key = st && st.module+' '+st.progress;
-    let err;
-    if (st && _key!=key){
-      key = _key;
-      tm = Date.now();
-      shown = false;
-      load_error_progress_close(key);
-    }
-    else if (Date.now()-tm>=5000){
-      err = st ? 'Service Worker did not complete loading' :
-        'Service Worker does not answer';
-    }
-    if (err && !shown){
-      shown = true;
-      load_error(err, key||'no status yet');
-    }
-    await esleep(500);
+    let err = load_step(w, st && st.module+' '+st.progress);
+    if (err)
+      return load_error(err);
+    await esleep(w.slow ? slow_ping_ms : 500);
   }
 }
 
 async function boot_sw(conf){
   let res = await kernel_register(conf);
+  if (res!='ok')
+    throw res;
+  res = await kernel_wait();
   if (res!='ok')
     throw res;
   load_watch();

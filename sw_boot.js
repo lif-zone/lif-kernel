@@ -157,6 +157,12 @@ function json_response(o, status){
 // (/.lif/kernel/<cmd> are requests to the kernel: they wait for it, as
 // any other request)
 let sw_boot_url = location.origin+'/.lif/sw_boot/';
+function sw_boot_status(){
+  return {module: 'sw_boot', status: sw_boot.status,
+    progress: sw_boot.progress, error: sw_boot.error, claimed: !!claimed,
+    load_failed: sw_boot.load_failed, version: sw_boot_version,
+    instance: sw_boot.instance};
+}
 function sw_boot_fetch(cmd){
   if (cmd=='terminate_pending'){
     sw_boot_terminate_pending();
@@ -165,12 +171,8 @@ function sw_boot_fetch(cmd){
   // the status of the load of the kernel (index.html watches it).
   // progress: it moves as long as the load goes on. error: the load failed.
   // status 'running': the kernel runs, and answers /.lif/kernel/status
-  if (cmd=='status'){
-    return json_response({module: 'sw_boot', status: sw_boot.status,
-      progress: sw_boot.progress, error: sw_boot.error, claimed: !!claimed,
-      load_failed: sw_boot.load_failed, version: sw_boot_version,
-      instance: sw_boot.instance});
-  }
+  if (cmd=='status')
+    return json_response(sw_boot_status());
   return json_response({error: 'no such sw_boot command: '+cmd}, 404);
 }
 function on_fetch(event){
@@ -203,6 +205,15 @@ function sw_init_pre(){
   globalThis.addEventListener('message', event=>event.waitUntil((async()=>{
     if (event.data?.type=='sw_boot_terminate_pending')
       return sw_boot_terminate_pending();
+    // the status, by a message: a page that this service worker did not
+    // claim yet cannot fetch it. answered at once, never pending, before and
+    // after the kernel runs. {type: 'sw_boot_status'}, with a port for the
+    // answer
+    if (event.data?.type=='sw_boot_status'){
+      if (sw_boot.status!='running')
+        kernel_boot(); // a load that failed is tried again
+      return event.ports[0]?.postMessage(sw_boot_status());
+    }
     if (sw_boot.status=='loading')
       cwarn('sw message event before inited', event);
     let reason = await pending_wait();

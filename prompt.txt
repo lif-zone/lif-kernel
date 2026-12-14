@@ -2966,3 +2966,24 @@ boot.js failed (boot_failed).
 web/server_lib.js: tr_file_get() prints 'kernel etag <etag> <url>' when the
 etag is first calculated for a file, and when it changes.
 ---
+USER:
+The progress rule is on every phase of waiting for the kernel, not only
+boot.js. boot.js is imported only after the kernel runs. No progress for 10
+seconds: the slow page, with pings every 1000ms for up to 60 seconds; a
+progress closes it and the 10 seconds start again; after the 60 seconds the
+pings stop and a fatal page with a different text ('no response') is shown.
+
+CLAUDE:
+index.html: kernel_wait() waits, after kernel_register(), until the kernel
+runs and controls the page, and only then boot.js is imported: the same for a
+first visit, a move of a version and a service worker that was started again.
+It replaces the fixed 5 second wait for the claim. The status is read by a
+message to the service worker of this version (sw_worker_get(),
+sw_status_ping()), which reaches it before it claims the page. load_step() is
+the rule of the progress (slow_ms 10000, slow_ping_ms 1000, no_response_ms
+60000), used by kernel_wait() and by load_watch() (the load of boot.js).
+kernel_register(): sw.controller?.scriptURL (it threw on a first visit, where
+there is no controller).
+sw_boot.js: sw_boot_status(), and the message {type: 'sw_boot_status'} with a
+port for the answer: answered at once, before and after the kernel runs.
+---
