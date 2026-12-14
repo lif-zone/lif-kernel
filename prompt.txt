@@ -3013,3 +3013,14 @@ kernel_fetch() no longer counts admin_done. kernel_fetch() counts done in its
 finally: a request that threw (answered by a 500) is counted too, as
 admin_done is.
 ---
+USER:
+boot.js:_boot_kernel() has old code, of the time that boot.js registered and
+loaded the kernel. Now boot.js is never called when the kernel is down.
+Remove it. Keep the !sw.controller check.
+
+CLAUDE:
+boot.js _boot_kernel(): removed the check of the registration
+(sw.getRegistration()), the wait for sw.ready, and the dead 'reload' block in
+conn_kernel() (if (0 && ...)). The comment above the controllerchange
+listener says what it is for now: a new version of the kernel took the page.
+---
