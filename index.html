@@ -60,6 +60,10 @@ function sw_url_set(conf){
 async function kernel_register(conf){
   if (sw.controller?.scriptURL==sw_url)
     return 'ok';
+  if (sw.controller.scriptURL)
+    clog('updating sw version '+sw.controller.scriptURL+' -> '+sw_url);
+  else
+    clog('loadisg sw');
   sw.addEventListener('statechange', ()=>{
     clog('sw statechange', event);
   });
