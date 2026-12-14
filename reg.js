@@ -264,7 +264,7 @@ let reg_cdn = {
         },
         {
           name: 'statically.io',
-          // all failures are wihtout cors
+          // all failures are without cors
           // https://cdn.statically.io/gh/react/react@d9c1dbd61772f8f8ab0cdf389e70463d704c480b/package.json   200
           // https://cdn.statically.io/gh/react/react@d9c1dbd61772f8f8ab0cdf389e70463d704c480b/nope.js   404 no cors
           // https://cdn.statically.io/gh/lif-zone/nope-repo@main/x.js   404 no cors
