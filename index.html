@@ -63,7 +63,7 @@ async function kernel_register(conf){
   if (sw.controller?.scriptURL)
     clog('updating sw version '+sw.controller.scriptURL+' -> '+sw_url);
   else
-    clog('loadisg sw');
+    clog('loading sw');
   sw.addEventListener('statechange', (event)=>{
     clog('sw statechange', event);
   });
