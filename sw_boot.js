@@ -143,8 +143,9 @@ async function _on_fetch(event){
 }
 // end the pending events now, so that a service worker that waits behind
 // this one can take over. this service worker keeps working.
-// by message {type: 'sw_boot_terminate_pending'}, or by url
-// /.lif/sw_boot/terminate_pending
+// by message {type: 'sw_boot_terminate_pending'}, by url
+// /.lif/sw_boot/terminate_pending, or by itself when a new version is
+// installing (updatefound)
 function sw_boot_terminate_pending(){
   pending_end('terminate_pending');
 }
@@ -223,6 +224,17 @@ function sw_init_pre(){
     }
     sw_boot.on_message(event);
   })()));
+  // a new version of the service worker is installing. it waits behind this
+  // one as long as this one has pending events: they are ended now, without
+  // waiting for a page to ask for it.
+  // the event comes also to the new service worker itself, of its own
+  // install
+  globalThis.registration.addEventListener('updatefound', ()=>{
+    if (globalThis.registration.installing==globalThis.serviceWorker)
+      return;
+    clog('sw update found: pending events ended ('+pending.size+')');
+    sw_boot_terminate_pending();
+  });
   globalThis.addEventListener('fetch', on_fetch);
   // a load that failed is tried again
   globalThis.addEventListener('online', ()=>kernel_boot());

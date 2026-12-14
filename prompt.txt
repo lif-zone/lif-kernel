@@ -2987,3 +2987,15 @@ there is no controller).
 sw_boot.js: sw_boot_status(), and the message {type: 'sw_boot_status'} with a
 port for the answer: answered at once, before and after the kernel runs.
 ---
+USER:
+Handle updatefound: the old service worker ends its pending requests by
+itself when a new version starts installing.
+
+CLAUDE:
+sw_boot.js: an 'updatefound' listener on the registration (sw_init_pre()). A
+new version is installing: sw_boot_terminate_pending() is called, so that the
+new service worker does not wait behind the pending events of this one, and
+no page has to ask for it. The event comes also to the new service worker of
+its own install: ignored there (registration.installing is this service
+worker).
+---
