@@ -160,7 +160,14 @@ let reg_cdn = {
         // https://raw.esm.sh/react@18.3.1/nope.js        404
         // https://raw.esm.sh/nope-pkg@1.0.0/index.js     404
         // https://raw.esm.sh/react/index.js              302 to react@19.3.1
-        // https://raw.esm.sh/eslint-config-airbnb@19.0.4/.eslintrc   404 (exists)
+        // a dot file that exists:
+        // https://raw.esm.sh/eslint-config-airbnb@19.0.4/.eslintrc   404
+        // a file in a .github directory (also one that does not exist):
+        // https://raw.esm.sh/minimist@1.2.8/.github/FUNDING.yml   403 no cors
+        //   (the block page of cloudflare, not of esm.sh)
+        // .ts and .webp are served:
+        // https://raw.esm.sh/typescript@5.4.5/lib/lib.d.ts   200
+        // https://raw.esm.sh/webp-hero@0.0.2/libwebp/dist/google/test_webp_js.webp   200
         // ?meta gives a tiny build entry JSON
         // https://esm.sh/react@18.3.1?meta
         url: u=>`https://raw.esm.sh/${u.name}${u.ver}${u.path}`,
@@ -183,6 +190,8 @@ let reg_cdn = {
         // https://cdn.statically.io/npm/nope-pkg@1.0.0/index.js    500 no cors
         // https://cdn.statically.io/npm/typescript@5.4.5/lib/lib.d.ts
         //   403 'File type not allowed' no cors
+        // .webp is served on npm (on github its a 301):
+        // https://cdn.statically.io/npm/webp-hero@0.0.2/libwebp/dist/google/test_webp_js.webp   200
         // https://cdn.statically.io/npm/react@99.99.99/index.js
         //   200, of another version: a version that does not exist
         // rate limit: 429 'Rate limit exceeded' no cors
@@ -264,8 +273,13 @@ let reg_cdn = {
           // https://raw.esm.sh/gh/react/react@d9c1dbd61772f8f8ab0cdf389e70463d704c480b/package.json   200
           // https://raw.esm.sh/gh/react/react@d9c1dbd61772f8f8ab0cdf389e70463d704c480b/nope.js   404
           // https://raw.esm.sh/gh/lif-zone/nope-repo@main/x.js   404
-          // a dot file, or a file in a dot directory, that exists:
+          // a dot file that exists:
           // https://raw.esm.sh/gh/react/react@d9c1dbd61772f8f8ab0cdf389e70463d704c480b/.editorconfig   404
+          // a file in a dot directory, that exists:
+          // https://raw.esm.sh/gh/lif-zone/lif-os@654b54d223295d4090ca192f177ef90314195c3e/public/.index/desktopIcons.json   404
+          // a file in a .github directory (also one that does not exist):
+          // https://raw.esm.sh/gh/react/react@d9c1dbd61772f8f8ab0cdf389e70463d704c480b/.github/PULL_REQUEST_TEMPLATE.md   403 no cors
+          //   (the block page of cloudflare, not of esm.sh)
           // a branch, or no version: to its commit
           // https://raw.esm.sh/gh/react/react@main/package.json   302 to react/react@7e9ed6e
           url: u=>`https://raw.esm.sh/gh/${u.name}${gh_ver(u)}${u.path}`,

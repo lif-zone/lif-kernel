@@ -3072,5 +3072,8 @@ reg.js: in the npm sources of reg_cdn the esm.sh entry is moved from the end
 to after jsdeliver.net (the order: jsdeliver.net, esm.sh, unpkg.com,
 statically.io). It has file_allowed: esm_sh_file_allowed, as its github
 entry: it answers 404 for a dot file that exists (a sample is in its
-comment).
+comment). Samples added to the comments: esm.sh on npm (a dot file 404, .ts
+and .webp 200), statically.io on npm (.webp 200, where on github its a 301),
+and esm.sh on npm and on github: a file in a .github directory is a 403
+without cors, of cloudflare.
 ---
