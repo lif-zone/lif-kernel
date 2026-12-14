@@ -160,13 +160,15 @@ async function status_get(){
 // progress error. Its page is closed when the progress moves again. The
 // change of the module (sw_boot -> kernel: the kernel is loaded) is a move
 // too.
+// boot_failed: the import of boot.js failed: nothing more to watch
+let boot_failed;
 async function load_watch(){
   // shown: the page of this stop of the progress was shown (the user may
   // have closed it: its not shown again)
   let key, tm = Date.now(), shown;
-  while (!lif){
+  while (!lif && !boot_failed){
     let st = await status_get();
-    if (lif)
+    if (lif || boot_failed)
       return;
     if (st?.error)
       return load_error(st.error);
@@ -198,6 +200,7 @@ async function boot_sw(conf){
   try {
     lif = (await import(boot_js)).default;
   } catch(err){
+    boot_failed = true;
     cerror('index.html boot failed', err);
     await load_error(err);
     throw err;

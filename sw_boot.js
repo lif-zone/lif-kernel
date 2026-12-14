@@ -24,7 +24,8 @@ let sw_boot = {
   status: 'loading', // loading -> running
   // a load of the kernel failed. while still loading: it is tried again
   load_failed: false,
-  // the resources of the kernel that were loaded so far
+  // the progress of the load of the kernel: it moves by every file that
+  // was loaded, and by every chunk of the body of a file
   progress: 0,
   // the error of the load that failed
   error: undefined,
@@ -66,6 +67,8 @@ function str_is(s, ...list){
 // events (fetch, activate, message) wait for the kernel to load. the wait
 // always ends: by the kernel (no reason: the kernel handles the event), by
 // a failed load, by terminate_pending, or by its timeout.
+// the timeout: the load did not move (sw_boot.progress) for pending_timeout.
+// a slow load that moves does not end the wait.
 const pending_timeout = 10000;
 let pending = new Set();
 async function pending_wait(){
@@ -73,10 +76,19 @@ async function pending_wait(){
     return;
   kernel_boot(); // a load that failed is tried again
   let wait = ewait();
-  let timer = setTimeout(()=>wait.return('timeout'), pending_timeout);
+  let progress = sw_boot.progress, tm = Date.now();
+  let timer = setInterval(()=>{
+    if (sw_boot.progress!=progress){
+      progress = sw_boot.progress;
+      tm = Date.now();
+      return;
+    }
+    if (Date.now()-tm>=pending_timeout)
+      wait.return('timeout');
+  }, 500);
   pending.add(wait);
   let reason = await wait;
-  clearTimeout(timer);
+  clearInterval(timer);
   pending.delete(wait);
   return reason;
 }
@@ -248,6 +260,24 @@ function esm_kernel_tr(src){
   });
 }
 
+// the text of the body. every chunk moves the progress: a large file on a
+// slow connection is a load that moves
+async function response_text(response){
+  if (!response.body)
+    return await response.text();
+  let reader = response.body.getReader();
+  let decoder = new TextDecoder();
+  let text = '';
+  for (;;){
+    let {done, value} = await reader.read();
+    if (done)
+      break;
+    text += decoder.decode(value, {stream: true});
+    sw_boot.progress++;
+  }
+  return text+decoder.decode();
+}
+
 const kernel_cdn = 'https://unpkg.com/';
 async function import_npm(npm){
    return await import_module(kernel_cdn+npm);
@@ -275,7 +305,8 @@ async function import_module(url, mod_self=lif_kernel_base+'/'){
     let response = await fetch(url, fetch_opt(url));
     if (response.status!=200)
       throw Error('sw import_module('+url+') failed fetch');
-    let body = await response.text();
+    sw_boot.progress++;
+    let body = await response_text(response);
     sw_boot.progress++;
     let tr = esm_kernel_tr(body);
     imod.script = 

@@ -2949,3 +2949,20 @@ reg_memory_clear() clears refused_t of the sources. Comments: the files
 source of jsdelivr, and the path of the .webp sample of statically.io
 (the file did not exist).
 ---
+USER:
+A site that had a service worker registered failed its first load after a new
+version (500 sw timeout of /.lif/npm/lif-kernel/boot.js after 10 seconds), and
+loaded after F5. Also: web/server_lib.js should print the url and the etag
+when the etag of the kernel is first calculated, and when it changes.
+Make the three changes.
+
+CLAUDE:
+sw_boot.js: pending_wait() ends by timeout only when sw_boot.progress did not
+move for 10 seconds (was: 10 seconds in total). The progress moves also when
+the fetch of a file is answered, and by every chunk of its body
+(response_text()), so a large file on a slow connection is a load that moves.
+index.html: load_watch() stops polling /.lif/kernel/status when the import of
+boot.js failed (boot_failed).
+web/server_lib.js: tr_file_get() prints 'kernel etag <etag> <url>' when the
+etag is first calculated for a file, and when it changes.
+---
