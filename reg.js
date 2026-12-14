@@ -132,8 +132,8 @@ const jsdelivr_refused = text=>text.includes('Package size exceeded');
 // 302 to raw.githubusercontent.com
 // esm.sh answers 404 for a file whose name, or a directory of it, starts
 // with a dot (.eslintrc.json, public/.index/fs.json)
-const esm_sh_file_allowed = file=>!file.includes('/.');
-const statically_file_allowed = file=>!str.ends(file, '.ts', '.mp4',
+const esm_sh_file_blocked = file=>file.includes('/.');
+const statically_file_blocked = file=>str.ends(file, '.ts', '.mp4',
   '.webm', '.jpg', '.webp');
 
 // the samples of a source: a url, and its answer (curl with an Origin,
@@ -176,7 +176,7 @@ let reg_cdn = {
         // ?meta gives a tiny build entry JSON
         // https://esm.sh/react@18.3.1?meta
         url: u=>`https://raw.esm.sh/${u.name}${u.ver}${u.path}`,
-        file_allowed: esm_sh_file_allowed,
+        file_blocked: esm_sh_file_blocked,
       },
       {
         name: 'unpkg.com',
@@ -203,7 +203,7 @@ let reg_cdn = {
         // https://cdn.statically.io/nope/x                         400 no cors
         url: u=>`https://cdn.statically.io/npm/${u.name}${u.ver}${u.path}`,
         no_cors_fail: true,
-        file_allowed: statically_file_allowed,
+        file_blocked: statically_file_blocked,
       },
     ],
     src_ver: [
@@ -293,7 +293,7 @@ let reg_cdn = {
           // a branch, or no version: to its commit
           // https://raw.esm.sh/gh/react/react@main/package.json   302 to react/react@7e9ed6e
           url: u=>`https://raw.esm.sh/gh/${u.name}${gh_ver(u)}${u.path}`,
-          file_allowed: esm_sh_file_allowed,
+          file_blocked: esm_sh_file_blocked,
         },
         {
           name: 'statically.io',
@@ -314,7 +314,7 @@ let reg_cdn = {
           // know if not_exist or forbidden (rate limit).
           // therefore can only be used as 'positive' cdn when filelist
           no_cors_fail: true,
-          file_allowed: statically_file_allowed,
+          file_blocked: statically_file_blocked,
         },
         {
           name: 'raw.githubusercontent.com',
@@ -462,7 +462,7 @@ let reg_cdn = {
         url: u=>`https://cdn.statically.io/gl/${u.name}${gh_ver(u)}${u.path}`,
         // answers 429 (without cors) on rate limit
         no_cors_fail: true,
-        file_allowed: statically_file_allowed,
+        file_blocked: statically_file_blocked,
       }, {
         name: 'gitlab.com',
         // content-type is always text/plain
@@ -1311,7 +1311,7 @@ export async function reg_get({log, lfile, opt}){
   src ||= src_collect(list, _src=>(!filter || filter(_src)) &&
     (!_src.no_cors_fail || !is_file || must_exist) &&
     !src_refused(_src, pkg_id) &&
-    (!is_file || !_src.file_allowed || _src.file_allowed(u.path)));
+    !(is_file && _src.file_blocked?.(u.path)));
   for (let [i, _src] of OE(src)){
     let url_fn = _src.url;
     let url = url_fn(u);

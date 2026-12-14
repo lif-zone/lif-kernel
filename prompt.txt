@@ -3088,3 +3088,14 @@ text what it is of: a file that does not exist ('File Not Found' on npm,
 (its own text), and a dot file or a file in a dot directory, that exists or
 not, which is not served ('not found'). With a sample url of each.
 ---
+USER:
+Change file_allowed to file_blocked: the name is more logical, we are talking
+about CDNs blocking specific files.
+
+CLAUDE:
+reg.js: file_allowed of a source is file_blocked, with the opposite meaning:
+it returns true for a file that the source does not serve.
+esm_sh_file_blocked and statically_file_blocked replace esm_sh_file_allowed
+and statically_file_allowed. The filter of the sources in reg_get() skips a
+source whose file_blocked gives true for the file.
+---
