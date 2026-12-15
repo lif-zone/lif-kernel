@@ -127,7 +127,7 @@ function _gh_ver(u){
 }
 // jsdelivr refuses serving >=50MB git repositories with 403 and the text
 // 'Package size exceeded the configured limit of 50 MB....'
-const jsdelivr_refused = text=>text.includes('Package size exceeded');
+const jsdelivr_mod_body_blocked = text=>text.includes('Package size exceeded');
 // statically refuses to serve image and video files with 403 and
 // 302 to raw.githubusercontent.com
 // esm.sh answers 404 for a file whose name, or a directory of it, starts
@@ -276,7 +276,7 @@ let reg_cdn = {
           // the filelist that is refused
           // https://cdn.jsdelivr.net/gh/lif-zone/lif-os@654b54d223295d4090ca192f177ef90314195c3e/package.json   200
           // a 403 of this text here was not seen
-          refused: jsdelivr_refused,
+          mod_body_blocked: jsdelivr_mod_body_blocked,
         },
         {
           name: 'esm.sh',
@@ -423,7 +423,7 @@ let reg_cdn = {
           url: u=> `https://data.jsdelivr.com/v1/packages/gh/${u.name}${u.ver}`,
           get_data: data=>filelist_jsdelivr(data.files||[], '/', {}),
           // answers 403 for a repository of more than 50MB
-          refused: jsdelivr_refused,
+          mod_body_blocked: jsdelivr_mod_body_blocked,
         },
         {
           name: 'api.github.com',
@@ -667,17 +667,17 @@ function reg_pkg_id(lfile){
   u.ver = '';
   return T_lmod_str(u);
 }
-// the modules that a source refuses: src.refused_t[pkg_id]. Of the source,
+// the modules that a source refuses: src.mod_blocked_t[pkg_id]. Of the source,
 // and not of its name: jsdeliver.net refuses the filelist of a repository
 // of more than 50MB, and serves its files
-function src_refused(src, pkg_id){
-  return src.refused_t?.[pkg_id];
+function src_mod_blocked(src, pkg_id){
+  return src.mod_blocked_t?.[pkg_id];
 }
-function src_refused_set(src, pkg_id, text){
-  src.refused_t ||= {};
-  if (src.refused_t[pkg_id])
+function src_mod_blocked_set(src, pkg_id, text){
+  src.mod_blocked_t ||= {};
+  if (src.mod_blocked_t[pkg_id])
     return;
-  src.refused_t[pkg_id] = text||'refused';
+  src.mod_blocked_t[pkg_id] = text||'blocked';
   clog('reg: '+src.name+' refuses '+pkg_id+', and is not asked for it'
     +' again: '+text_line(text));
 }
@@ -726,13 +726,13 @@ async function reg_ping_others({log, cdn, list, src}){
   }));
 }
 
-// a 403 answer that refused() of the source accepts: a refusal of the
+// a 403 answer that mod_body_blocked() of the source accepts: a refusal of the
 // package, not a rate limit. The answer is read from a copy of it
-async function res_refused(response, refused){
-  if (response.status!=403 || !refused)
+async function res_mod_body_blocked(response, mod_body_blocked){
+  if (response.status!=403 || !mod_body_blocked)
     return false;
   try {
-    return !!refused(await response.clone().text());
+    return !!mod_body_blocked(await response.clone().text());
   } catch(err){
     return false;
   }
@@ -740,15 +740,15 @@ async function res_refused(response, refused){
 
 // retry: (cache: 'force-cache') an answer that is not 200 is asked again,
 // from the source. Not a refusal: asking again does not change it
-// refused: refused() of the source: an answer of 403 that it accepts is
-// fail 'mod_refused'.
+// mod_body_blocked: mod_body_blocked() of the source: an answer of 403 that
+// it accepts is fail 'mod_blocked'.
 // file_body_blocked: file_body_blocked() of the source: it checks the body
 // of a 404 answer, to decide if the source blocks this file (fail
-// 'file_refused'). If not: the file does not exist (not_exist).
+// 'file_blocked'). If not: the file does not exist (not_exist).
 // The answer: blob, or not_exist, or err with fail (the table of reg_get()).
 // fetch() threw: status 0, fail 'failed': reg_get() decides, by the ping
-export async function reg_http_get({log, url, cache, retry, refused,
-  file_body_blocked})
+export async function reg_http_get({log, url, cache, retry,
+  mod_body_blocked, file_body_blocked})
 {
   let response, err, blob;
   let slow = eslow(5000, 'fetch '+url);
@@ -758,7 +758,7 @@ export async function reg_http_get({log, url, cache, retry, refused,
     // a failure may be an old answer, stored by the browser: only the
     // content is forever. ask the cdn itself
     if (retry && response.status!=200 &&
-      !await res_refused(response, refused))
+      !await res_mod_body_blocked(response, mod_body_blocked))
     {
       response = await fetch(url, {cache: 'reload'});
     }
@@ -782,7 +782,7 @@ export async function reg_http_get({log, url, cache, retry, refused,
     if (!file_body_blocked(text))
       return {status: 404, not_exist: true};
     err = 'cdn 404 '+url+': '+text_line(text);
-    return {status: 404, err, fail: 'file_refused'};
+    return {status: 404, err, fail: 'file_blocked'};
   }
   if (response.status==403){
     // a rate limit, or a refusal of the package (jsdelivr: a repository of
@@ -792,8 +792,8 @@ export async function reg_http_get({log, url, cache, retry, refused,
       text = await response.text();
     } catch(_err){}
     err = 'cdn 403 '+url+': '+text_line(text);
-    if (refused?.(text))
-      return {status: 403, err, text, fail: 'mod_refused'};
+    if (mod_body_blocked?.(text))
+      return {status: 403, err, text, fail: 'mod_blocked'};
     cerror(err);
     return {status: 403, err, text, fail: 'cdn_fail'};
   }
@@ -801,7 +801,7 @@ export async function reg_http_get({log, url, cache, retry, refused,
     // statically redirects jps webp... to raw.githubusercontent.com
     cwarn('reg_http_fetch('+url+') CDN bug: got 302 redirect: '+response.url);
     return {status: response.status, err: 'cdn redirect '+url,
-      fail: 'file_refused'};
+      fail: 'file_blocked'};
   }
   if (response.status!=200){
     err = 'cdn failed fetch '+response.status+' '+url;
@@ -1013,7 +1013,7 @@ async function reg_filelist_get({log, lfile, opt}){
     }
   }
   let pkg_id = reg_pkg_id(lfile);
-  for (let src of src_collect(list, _src=>!src_refused(_src, pkg_id))){
+  for (let src of src_collect(list, _src=>!src_mod_blocked(_src, pkg_id))){
     let i = list.indexOf(src);
     t.src = i;
     t.dirs = {};
@@ -1213,9 +1213,9 @@ function reg_is_final(reg){
 // status          how the code sees it      result
 // 200             res.ok                    success (blob)
 // 404             res.status                not_exist true
-// 404 'not found' file_body_blocked(text)   err, fail 'file_refused'
-// 403 'Refused'   refused(text) of the src  err, fail 'mod_refused'
-// 301 302         res.redirected            err, fail 'file_refused'
+// 404 'not found' file_body_blocked(text)   err, fail 'file_blocked'
+// 403 'Blocked'   mod_body_blocked(text)    err, fail 'mod_blocked'
+// 301 302         res.redirected            err, fail 'file_blocked'
 // 403 429 5xx     res.status                err, fail 'cdn_fail'
 // other status    res.status                err, fail 'failed'
 // no cors, down   fetch() throws, status 0  err, fail:
@@ -1223,10 +1223,10 @@ function reg_is_final(reg){
 //   a source with cors on failures          'cdn_fail'
 //   no_cors_fail, not a file (no ping)      'failed'
 //   no_cors_fail, the ping fails            'cdn_fail'
-//   no_cors_fail, the ping is good          'file_refused'
-// 404 of a file that the filelist has       err, fail 'file_refused'
-// 'mod_refused'   remembered for this source and module. the next source
-// 'file_refused'  the next source
+//   no_cors_fail, the ping is good          'file_blocked'
+// 404 of a file that the filelist has       err, fail 'file_blocked'
+// 'mod_blocked'   remembered for this source and module. the next source
+// 'file_blocked'  the next source
 // 'failed'        the next source
 // 'cdn_fail'      the CDN is marked as failed. the next source
 export async function reg_get({log, lfile, opt}){
@@ -1335,22 +1335,24 @@ export async function reg_get({log, lfile, opt}){
   let is_file = !get_ver && !get_files;
   src ||= src_collect(list, _src=>(!filter || filter(_src)) &&
     (!_src.no_cors_fail || !is_file || must_exist) &&
-    !src_refused(_src, pkg_id) &&
+    !src_mod_blocked(_src, pkg_id) &&
     !(is_file && _src.file_blocked?.(u.path)));
   for (let [i, _src] of OE(src)){
     let url_fn = _src.url;
     let url = url_fn(u);
     reg.url = url;
     reg.src_ver = _src;
-    let refused = _src.refused;
+    let mod_body_blocked = _src.mod_body_blocked;
     let file_body_blocked = is_file && _src.file_body_blocked;
     if (perm && get_files){
       ret = await reg_http_get({log, url, cache: 'force-cache', retry: true,
-        refused});
+        mod_body_blocked});
     } else if (get_ver && opt?.no_cache)
-      ret = await reg_http_get({log, url, cache: 'no-cache', refused});
+      ret = await reg_http_get({log, url, cache: 'no-cache',
+        mod_body_blocked});
     else
-      ret = await reg_http_get({log, url, refused, file_body_blocked});
+      ret = await reg_http_get({log, url, mod_body_blocked,
+        file_body_blocked});
     if (ret.blob) // fetch OK
       break;
     let fail = ret.fail;
@@ -1363,7 +1365,7 @@ export async function reg_get({log, lfile, opt}){
       ret = {status: ret.status,
         err: 'cdn '+ret.status+' '+url+', that the filelist has'};
       cwarn(ret.err);
-      fail = 'file_refused';
+      fail = 'file_blocked';
     } else if (!ret.status){
       // fetch() threw. a source with cors on its failures: the cdn is down
       if (!_src.no_cors_fail)
@@ -1375,12 +1377,12 @@ export async function reg_get({log, lfile, opt}){
         fail = 'cdn_fail';
         await reg_ping_others({log, cdn: reg.cdn, list, src: _src});
       } else
-        fail = 'file_refused';
+        fail = 'file_blocked';
     }
     assert(fail, 'reg: no fail: '+url);
     let next = src[+i+1]?.name || 'no other source';
-    if (fail=='mod_refused')
-      src_refused_set(_src, pkg_id, ret.text);
+    if (fail=='mod_blocked')
+      src_mod_blocked_set(_src, pkg_id, ret.text);
     else if (fail=='cdn_fail'){
       cwarn('cdn failed '+_src.name+'. switching cdn '+next);
       _src.cdn_fail = Date.now();
@@ -1422,7 +1424,7 @@ function reg_cdn_fail_clear(o){
   delete o.cdn_fail;
   delete o.cdn_fail_reset_tm;
   delete o.ping_tm;
-  delete o.refused_t;
+  delete o.mod_blocked_t;
   for (let v of Object.values(o))
     reg_cdn_fail_clear(v);
 }

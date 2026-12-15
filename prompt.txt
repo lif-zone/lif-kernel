@@ -3133,3 +3133,15 @@ esm_sh_file_refused is esm_sh_file_body_blocked, and the argument of
 reg_http_get() is file_body_blocked. The fail value 'file_refused' is not
 changed.
 ---
+USER:
+Rename both to blocked in reg.js: the fail values file_refused and
+mod_refused, and the refused family of names.
+
+CLAUDE:
+reg.js: the fail values are 'file_blocked' and 'mod_blocked'. The key of a
+source that checks the body of a 403 is mod_body_blocked (was refused), with
+jsdelivr_mod_body_blocked, res_mod_body_blocked(), and the mod_body_blocked
+argument of reg_http_get(). The memory of the modules that a source blocks:
+src_mod_blocked(), src_mod_blocked_set(), mod_blocked_t. The table above
+reg_get() has the new names. Names only: the behaviour is not changed.
+---
