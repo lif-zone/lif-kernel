@@ -726,7 +726,7 @@ async function reg_ping_others({log, cdn, list, src}){
   }));
 }
 
-// a 403 answer that mod_body_blocked() of the source accepts: a refusal of the
+// a 403 answer that mod_body_blocked() of the source accepts: a blocked
 // package, not a rate limit. The answer is read from a copy of it
 async function res_mod_body_blocked(response, mod_body_blocked){
   if (response.status!=403 || !mod_body_blocked)
@@ -739,7 +739,7 @@ async function res_mod_body_blocked(response, mod_body_blocked){
 }
 
 // retry: (cache: 'force-cache') an answer that is not 200 is asked again,
-// from the source. Not a refusal: asking again does not change it
+// from the source. Not blocked: asking again does not change it
 // mod_body_blocked: mod_body_blocked() of the source: an answer of 403 that
 // it accepts is fail 'mod_blocked'.
 // file_body_blocked: file_body_blocked() of the source: it checks the body
@@ -785,7 +785,7 @@ export async function reg_http_get({log, url, cache, retry,
     return {status: 404, err, fail: 'file_blocked'};
   }
   if (response.status==403){
-    // a rate limit, or a refusal of the package (jsdelivr: a repository of
+    // a rate limit, or a blocked package (jsdelivr: a repository of
     // more than 50MB). The text of the answer tells which.
     let text = '';
     try {
