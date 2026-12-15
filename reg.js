@@ -133,6 +133,9 @@ const jsdelivr_refused = text=>text.includes('Package size exceeded');
 // esm.sh answers 404 for a file whose name, or a directory of it, starts
 // with a dot (.eslintrc.json, public/.index/fs.json)
 const esm_sh_file_blocked = file=>file.includes('/.');
+// the text of its 404 for a file that it does not serve, that exists or not
+// ('File Not Found', 'Not Found': a file that does not exist)
+const esm_sh_file_refused = text=>text.trim()=='not found';
 const statically_file_blocked = file=>str.ends(file, '.ts', '.mp4',
   '.webm', '.jpg', '.webp');
 
@@ -164,8 +167,9 @@ let reg_cdn = {
         //   "version 1.0.0 of 'nope-pkg' not found"
         // https://raw.esm.sh/nope-pkg@1.0.0/index.js     404
         // https://raw.esm.sh/react/index.js              302 to react@19.3.1
-        // a dot file, that exists or not: its not served: 'not found'
+        // a dot file that exists: 'not found'
         // https://raw.esm.sh/eslint-config-airbnb@19.0.4/.eslintrc   404
+        // a dot file that does not exist: 'not found' instead of 'Not Found'
         // https://raw.esm.sh/eslint-config-airbnb@19.0.4/.nope       404
         // a file in a .github directory (also one that does not exist):
         // https://raw.esm.sh/minimist@1.2.8/.github/FUNDING.yml   403 no cors
@@ -177,6 +181,7 @@ let reg_cdn = {
         // https://esm.sh/react@18.3.1?meta
         url: u=>`https://raw.esm.sh/${u.name}${u.ver}${u.path}`,
         file_blocked: esm_sh_file_blocked,
+        file_refused: esm_sh_file_refused,
       },
       {
         name: 'unpkg.com',
@@ -294,6 +299,7 @@ let reg_cdn = {
           // https://raw.esm.sh/gh/react/react@main/package.json   302 to react/react@7e9ed6e
           url: u=>`https://raw.esm.sh/gh/${u.name}${gh_ver(u)}${u.path}`,
           file_blocked: esm_sh_file_blocked,
+          file_refused: esm_sh_file_refused,
         },
         {
           name: 'statically.io',
@@ -736,9 +742,13 @@ async function res_refused(response, refused){
 // from the source. Not a refusal: asking again does not change it
 // refused: refused() of the source: an answer of 403 that it accepts is
 // fail 'mod_refused'.
+// file_refused: file_refused() of the source: an answer of 404 that it
+// accepts is fail 'file_refused': the source does not serve this file.
 // The answer: blob, or not_exist, or err with fail (the table of reg_get()).
 // fetch() threw: status 0, fail 'failed': reg_get() decides, by the ping
-export async function reg_http_get({log, url, cache, retry, refused}){
+export async function reg_http_get({log, url, cache, retry, refused,
+  file_refused})
+{
   let response, err, blob;
   let slow = eslow(5000, 'fetch '+url);
   try {
@@ -759,8 +769,20 @@ export async function reg_http_get({log, url, cache, retry, refused}){
   } finally {
     slow.end();
   }
-  if (response.status==404)
-    return {status: response.status, not_exist: true};
+  if (response.status==404){
+    if (!file_refused)
+      return {status: 404, not_exist: true};
+    // esm.sh: a file that it does not serve, or one that does not exist.
+    // The text of the answer tells which.
+    let text = '';
+    try {
+      text = await response.text();
+    } catch(_err){}
+    if (!file_refused(text))
+      return {status: 404, not_exist: true};
+    err = 'cdn 404 '+url+': '+text_line(text);
+    return {status: 404, err, fail: 'file_refused'};
+  }
   if (response.status==403){
     // a rate limit, or a refusal of the package (jsdelivr: a repository of
     // more than 50MB). The text of the answer tells which.
@@ -1190,6 +1212,7 @@ function reg_is_final(reg){
 // status          how the code sees it      result
 // 200             res.ok                    success (blob)
 // 404             res.status                not_exist true
+// 404 'not found' file_refused(text) of src err, fail 'file_refused'
 // 403 'Refused'   refused(text) of the src  err, fail 'mod_refused'
 // 301 302         res.redirected            err, fail 'file_refused'
 // 403 429 5xx     res.status                err, fail 'cdn_fail'
@@ -1318,13 +1341,14 @@ export async function reg_get({log, lfile, opt}){
     reg.url = url;
     reg.src_ver = _src;
     let refused = _src.refused;
+    let file_refused = is_file && _src.file_refused;
     if (perm && get_files){
       ret = await reg_http_get({log, url, cache: 'force-cache', retry: true,
         refused});
     } else if (get_ver && opt?.no_cache)
       ret = await reg_http_get({log, url, cache: 'no-cache', refused});
     else
-      ret = await reg_http_get({log, url, refused});
+      ret = await reg_http_get({log, url, refused, file_refused});
     if (ret.blob) // fetch OK
       break;
     let fail = ret.fail;

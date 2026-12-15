@@ -3099,3 +3099,16 @@ esm_sh_file_blocked and statically_file_blocked replace esm_sh_file_allowed
 and statically_file_allowed. The filter of the sources in reg_get() skips a
 source whose file_blocked gives true for the file.
 ---
+USER:
+Add the esm.sh 'not found' support.
+
+CLAUDE:
+reg.js: file_refused of a source: a function of the text of a 404 answer.
+esm_sh_file_refused accepts the text 'not found', that esm.sh gives for a
+file that it does not serve (a dot file, a file in a dot directory), that
+exists or not. It is on the two esm.sh sources (npm, github).
+reg_http_get() has a file_refused argument: a 404 whose text it accepts is
+err with fail 'file_refused' (the next source is asked), and any other 404 is
+not_exist as before. The text of a 404 is read only for a source that has
+file_refused, and only for a file. The table above reg_get() has the new row.
+---
