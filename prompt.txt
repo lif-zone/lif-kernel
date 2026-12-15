@@ -3112,3 +3112,13 @@ err with fail 'file_refused' (the next source is asked), and any other 404 is
 not_exist as before. The text of a 404 is read only for a source that has
 file_refused, and only for a file. The table above reg_get() has the new row.
 ---
+USER:
+Replace the strange comment in reg_get() ("a file of this hash was already
+fetched, under another lfile: from the url it was fetched from").
+
+CLAUDE:
+reg.js: the comment above reg_hash_get() in reg_get() says what it does: the
+same content, by its hash from the filelist, was already fetched under
+another lfile, and is taken from the url it was fetched from then, that the
+browser has stored.
+---

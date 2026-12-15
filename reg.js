@@ -1316,8 +1316,9 @@ export async function reg_get({log, lfile, opt}){
   let must_exist = opt?.must_exist || !!fl;
   // the content of a perm lfile is hashed, and kept in the hash table
   let is_content = perm && !get_ver && !get_files;
-  // a file of this hash was already fetched, under another lfile: from the
-  // url it was fetched from
+  // the content is already in the cache (due to hash match, from filelist).
+  // to to fetch it now from cache use the URL that was used before when
+  // was inserted into the cache.
   let h = is_content && fl && await reg_hash_get(fl);
   if (h){
     ret = await reg_http_get({log, url: h.url, cache: 'force-cache',
