@@ -3122,3 +3122,14 @@ same content, by its hash from the filelist, was already fetched under
 another lfile, and is taken from the url it was fetched from then, that the
 browser has stored.
 ---
+USER:
+Change file_refused, in the context of "the body of a 404 decides if the CDN
+is blocking a file", to file_body_blocked. It checks the body to decide if
+the CDN is blocking this file (if not, then its a not_exist).
+
+CLAUDE:
+reg.js: the key file_refused of a source is file_body_blocked,
+esm_sh_file_refused is esm_sh_file_body_blocked, and the argument of
+reg_http_get() is file_body_blocked. The fail value 'file_refused' is not
+changed.
+---
