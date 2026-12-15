@@ -1360,8 +1360,8 @@ export async function reg_get({log, lfile, opt}){
         return reg;
       }
       // the filelist has the file: the source refuses it
-      ret = {status: ret.status, err: 'cdn '+ret.status+' '+url+
-        ', that the filelist has'};
+      ret = {status: ret.status,
+        err: 'cdn '+ret.status+' '+url+', that the filelist has'};
       cwarn(ret.err);
       fail = 'file_refused';
     } else if (!ret.status){
