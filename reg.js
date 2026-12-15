@@ -125,10 +125,10 @@ function _gh_ver(u){
     return 'latest';
   return _ver;
 }
-// jsdelivr refuses serving >=50MB git repositories with 403 and the text
+// jsdelivr blocks serving >=50MB git repositories with 403 and the text
 // 'Package size exceeded the configured limit of 50 MB....'
 const jsdelivr_mod_body_blocked = text=>text.includes('Package size exceeded');
-// statically refuses to serve image and video files with 403 and
+// statically blocks serving image and video files with 403 and
 // 302 to raw.githubusercontent.com
 // esm.sh answers 404 for a file whose name, or a directory of it, starts
 // with a dot (.eslintrc.json, public/.index/fs.json)
@@ -273,7 +273,7 @@ let reg_cdn = {
           // https://cdn.jsdelivr.net/gh/lif-zone/nope-repo@main/x.js   404
           url: u=>`https://cdn.jsdelivr.net/gh/${u.name}${gh_ver(u)}${u.path}`,
           // the files of a repository of more than 50MB (lif-os): 200. its
-          // the filelist that is refused
+          // the filelist that is blocked
           // https://cdn.jsdelivr.net/gh/lif-zone/lif-os@654b54d223295d4090ca192f177ef90314195c3e/package.json   200
           // a 403 of this text here was not seen
           mod_body_blocked: jsdelivr_mod_body_blocked,
@@ -667,8 +667,8 @@ function reg_pkg_id(lfile){
   u.ver = '';
   return T_lmod_str(u);
 }
-// the modules that a source refuses: src.mod_blocked_t[pkg_id]. Of the source,
-// and not of its name: jsdeliver.net refuses the filelist of a repository
+// the modules that a source blocks: src.mod_blocked_t[pkg_id]. Of the source,
+// and not of its name: jsdeliver.net blocks the filelist of a repository
 // of more than 50MB, and serves its files
 function src_mod_blocked(src, pkg_id){
   return src.mod_blocked_t?.[pkg_id];
@@ -678,7 +678,7 @@ function src_mod_blocked_set(src, pkg_id, text){
   if (src.mod_blocked_t[pkg_id])
     return;
   src.mod_blocked_t[pkg_id] = text||'blocked';
-  clog('reg: '+src.name+' refuses '+pkg_id+', and is not asked for it'
+  clog('reg: '+src.name+' blocks '+pkg_id+', and is not asked for it'
     +' again: '+text_line(text));
 }
 // the text of an answer in one line, for a log
@@ -1361,7 +1361,7 @@ export async function reg_get({log, lfile, opt}){
         reg.not_exist = true;
         return reg;
       }
-      // the filelist has the file: the source refuses it
+      // the filelist has the file: the source blocks it
       ret = {status: ret.status,
         err: 'cdn '+ret.status+' '+url+', that the filelist has'};
       cwarn(ret.err);
