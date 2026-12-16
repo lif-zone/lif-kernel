@@ -40,10 +40,10 @@ let g_indexedDB = globalThis.indexedDB;
 let g_caches = globalThis.caches;
 // micro idb npm implementation, that works also on storageBuckets
 function idb_wrap(request){
-  return new Promise((resolve, reject)=>{
-    request.onsuccess = ()=>resolve(request.result);
-    request.onerror = ()=>reject(request.error);
-  });
+  let wait = ewait();
+  request.onsuccess = ()=>wait.return(request.result);
+  request.onerror = ()=>wait.throw(request.error);
+  return wait;
 }
 function idb_wrap_db(raw_db){
   raw_db.get = (table, key)=>
@@ -173,10 +173,9 @@ function memory_clear(){
     cache_opt_local.refresh_tm = Date.now();
 }
 
-async function caches_delete_all() {
-  return await g_caches.keys().then(names=>
-    Promise.all(names.map(name => g_caches.delete(name)))
-  );
+async function caches_delete_all(){
+  let names = await g_caches.keys();
+  return await Promise.all(names.map(name=>g_caches.delete(name)));
 }
 
 function db_delete(){

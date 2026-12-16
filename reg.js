@@ -1643,8 +1643,7 @@ export async function reg_ver_git({log, lmod, opt, date}){
     if (need_at && !(reg_get_cdn(u).src_ver||[]).some(src=>src.at)){
       cwarn(id+'@'+ref+': no source of a commit at a date, '+
         'using its latest');
-    }
-    else if (need_at){
+    } else if (need_at){
       let at = (row.at ||= {})[ref] ||= {};
       if (at[date]==null){
         let ver_file = id+'@'+ref+'/--at/'+new Date(date).toISOString();
@@ -1658,8 +1657,7 @@ export async function reg_ver_git({log, lmod, opt, date}){
         if (!reg.stale){
           at[date] = v.sha||'';
           await reg_ver_set(row);
-        }
-        else if (v.sha)
+        } else if (v.sha)
           c = {sha: v.sha, date: v.date||0};
       }
       if (at[date])

@@ -3226,3 +3226,12 @@ CLAUDE:
 reg.js: the url of statically.io is x_url in the cdns of npm, github.com and
 gitlab.com: its not asked and not pinged. To turn it on again: url.
 ---
+USER:
+Fix the coding convention mistakes in web/ssl_s.js, net/tcpip_s.js and
+kernel.js, in one separate style commit.
+
+CLAUDE:
+Style only: web/ssl_s.js: catch on the line of the closing brace.
+net/tcpip_s.js http_req_checked() and kernel.js idb_wrap(): ewait() in place
+of new Promise. kernel.js caches_delete_all(): await in place of .then().
+---

@@ -210,14 +210,16 @@ const _acme_check_if_need_ssl = async()=>{
         continue;
       }
       let o = get_acme_cert_files(name);
-      try { fs.writeFileSync(o.cert, cert.toString()); }
-      catch(err){
+      try {
+        fs.writeFileSync(o.cert, cert.toString());
+      } catch(err){
         console.error('ssl: failed save cert %s %s', o.cert, err);
-      } try {
-        key_write(o.key, acme_cert_key.toString());
       }
-      catch(err){
-        console.error('ssl: failed save key %s %s', o.key, err); }
+      try {
+        key_write(o.key, acme_cert_key.toString());
+      } catch(err){
+        console.error('ssl: failed save key %s %s', o.key, err);
+      }
       await set_cert(name, o.cert, o.key, cert, acme_cert_key);
     }
   } catch(err){ console.error('acme: check_if_need_ssl failed %O',

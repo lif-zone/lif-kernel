@@ -176,13 +176,13 @@ async function http_req_checked({url, method='GET', headers={}, body}){
       req_opt.servername = host;
     let res, chunks = [];
     try {
-      res = await new Promise((resolve, reject)=>{
-        let req = (is_https ? https : http).request(req_opt);
-        req.on('response', resolve);
-        req.on('error', reject);
-        req.on('timeout', ()=>req.destroy(Error('timeout')));
-        req.end(body);
-      });
+      let wait = ewait();
+      let req = (is_https ? https : http).request(req_opt);
+      req.on('response', wait.return);
+      req.on('error', wait.throw);
+      req.on('timeout', ()=>req.destroy(Error('timeout')));
+      req.end(body);
+      res = await wait;
       let loc = res.headers.location;
       if (loc && str.is(''+res.statusCode, '301', '302', '303', '307', '308')){
         res.resume();
