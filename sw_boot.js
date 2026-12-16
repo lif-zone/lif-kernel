@@ -130,7 +130,7 @@ async function _on_fetch(event){
     return await fetch(request);
   }
   if (u.pathname=='/.lif/kernel/status')
-    return sw_boot_fetch('status');
+    return sw_boot_fetch('/.lif/sw_boot/status');
   cwarn('sw pending fetch('+url+') event before inited');
   let reason = await pending_wait();
   if (reason){
@@ -153,35 +153,35 @@ function json_response(o, status){
   return new Response(JSON.stringify(o),
     {status: status||200, headers: {'content-type': 'application/json'}});
 }
-// The requests to sw_boot.js itself: /.lif/sw_boot/<cmd>
-// answered at once, never pending, before and after the kernel runs.
-// (/.lif/kernel/<cmd> are requests to the kernel: they wait for it, as
-// any other request)
-let sw_boot_url = location.origin+'/.lif/sw_boot/';
 function sw_boot_status(){
   return {module: 'sw_boot', status: sw_boot.status,
     progress: sw_boot.progress, error: sw_boot.error, claimed: !!claimed,
     load_failed: sw_boot.load_failed, version: sw_boot_version,
     instance: sw_boot.instance};
 }
-function sw_boot_fetch(cmd){
-  if (cmd=='terminate_pending'){
+function sw_boot_fetch(path){
+  if (path=='/.lif/sw_boot/terminate_pending'){
     sw_boot_terminate_pending();
     return json_response({ok: true, msg: 'pending events terminated'});
   }
   // the status of the load of the kernel (index.html watches it).
   // progress: it moves as long as the load goes on. error: the load failed.
   // status 'running': the kernel runs, and answers /.lif/kernel/status
-  if (cmd=='status')
+  if (path=='/.lif/sw_boot/status')
     return json_response(sw_boot_status());
-  return json_response({error: 'no such sw_boot command: '+cmd}, 404);
+  return json_response({error: 'no such sw_boot command: '+path}, 404);
 }
+// The files of the kernel itself, on this server: not handled here (no
+// respondWith()), the browser fetches them by itself. So such a request of a
+// page does not wait for the kernel, and is never a pending event.
+let kernel_files_url = location.origin+'/.lif.lif-kernel/';
+let sw_boot_url = location.origin+'/.lif/sw_boot/';
 function on_fetch(event){
   let url = event.request.url;
-  if (url.startsWith(sw_boot_url)){
-    return event.respondWith(
-      sw_boot_fetch(url.slice(sw_boot_url.length)));
-  }
+  if (url.startsWith(kernel_files_url))
+    return; // passthrough
+  if (url.startsWith(sw_boot_url))
+    return event.respondWith(sw_boot_fetch(url.slice(location.origin.length)));
   if (sw_boot.status!='running')
     kernel_boot(); // a load that failed is tried again
   event.respondWith(_on_fetch(event));
@@ -261,7 +261,7 @@ sw_start_log();
 // 0 no-cache, 1 cache registry, 2 cache http/https, 3 cache local
 let enable_cache = 1;
 function fetch_opt(url){
-  let no_cache = url.startsWith('/') ? !enable_cache : false;
+  let no_cache = url[0]=='/' ? !enable_cache : false;
   return no_cache ? {headers: {'Cache-Control': 'no-cache'}}: {};
 }
 function esm_kernel_tr(src){

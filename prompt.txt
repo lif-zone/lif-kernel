@@ -3187,3 +3187,13 @@ order is package.json (does the version exist), the filelist (with the first
 other file), the files. A version that does not exist: no filelist is
 requested.
 ---
+USER:
+Add the passthrough for /.lif.lif-kernel. Today its files are requested only
+from within the service worker, but for the future, to make the update work
+better.
+
+CLAUDE:
+sw_boot.js: on_fetch() does not handle a request to /.lif.lif-kernel/ (no
+respondWith()): the browser fetches it by itself, with no wait for the kernel
+and no pending event.
+---
