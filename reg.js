@@ -1223,8 +1223,11 @@ function reg_is_final(reg){
 //   a source with cors on failures          'cdn_fail'
 //   no_cors_fail, not a file (no ping)      'failed'
 //   no_cors_fail, the ping fails            'cdn_fail'
-//   no_cors_fail, the ping is good          'file_blocked'
+//   no_cors_fail, the ping is good          'failed'
+//     the same, package.json of npm         not_exist true
 // 404 of a file that the filelist has       err, fail 'file_blocked'
+// 404 of package.json of npm, of a version
+//   that the version list has               err, fail 'failed'
 // 'mod_blocked'   remembered for this source and module. the next source
 // 'file_blocked'  the next source
 // 'failed'        the next source
@@ -1312,9 +1315,14 @@ export async function reg_get({log, lfile, opt}){
     }
   }
   let ret;
-  // a file that is in the filelist exists: also a source of no_cors_fail
-  // is asked for it
-  let must_exist = opt?.must_exist || !!fl;
+  // a file: not the versions, and not the filelist
+  let is_file = !get_ver && !get_files;
+  // package.json of npm: the test if a module exists. Every version has it,
+  // and no cdn of npm blocks it, so all of them are asked
+  let is_npm_pkg = is_file && u.reg=='npm' && u.path=='/package.json';
+  // a list has the file: the filelist, or the version list, for package.json
+  // of npm. Without it, the request tests if it exists
+  let must_exist = !!fl || is_npm_pkg && await reg_ver_npm_has(u);
   // the content of a perm lfile is hashed, and kept in the hash table
   let is_content = perm && !get_ver && !get_files;
   // the content is already in the cache (due to hash match, from filelist).
@@ -1331,12 +1339,10 @@ export async function reg_get({log, lfile, opt}){
     } else
       ret = undefined;
   }
-  // a file: not the versions, and not the filelist
-  let is_file = !get_ver && !get_files;
   src ||= src_collect(list, _src=>(!filter || filter(_src)) &&
-    (!_src.no_cors_fail || !is_file || must_exist) &&
+    (!_src.no_cors_fail || !is_file || must_exist || is_npm_pkg) &&
     !src_mod_blocked(_src, pkg_id) &&
-    !(is_file && _src.file_blocked?.(u.path)));
+    !(is_file && !is_npm_pkg && _src.file_blocked?.(u.path)));
   for (let [i, _src] of OE(src)){
     let url_fn = _src.url;
     let url = url_fn(u);
@@ -1357,15 +1363,16 @@ export async function reg_get({log, lfile, opt}){
       break;
     let fail = ret.fail;
     if (ret.not_exist || ret.status && ret.status==_src.not_exist_status){
-      if (!is_file || !fl){
+      if (!is_file || !must_exist){
         reg.not_exist = true;
         return reg;
       }
-      // the filelist has the file: the source blocks it
-      ret = {status: ret.status,
-        err: 'cdn '+ret.status+' '+url+', that the filelist has'};
+      // the filelist has the file: the cdn blocks it. Only the version list
+      // has it: not known why the cdn does not (a new version?)
+      ret = {status: ret.status, err: 'cdn '+ret.status+' '+url+', that the '+
+        (fl ? 'filelist' : 'version list')+' has'};
       cwarn(ret.err);
-      fail = 'file_blocked';
+      fail = fl ? 'file_blocked' : 'failed';
     } else if (!ret.status){
       // fetch() threw. a source with cors on its failures: the cdn is down
       if (!_src.no_cors_fail)
@@ -1376,8 +1383,16 @@ export async function reg_get({log, lfile, opt}){
       else if (!await reg_ping({log, cdn: reg.cdn, src: _src})){
         fail = 'cdn_fail';
         await reg_ping_others({log, cdn: reg.cdn, list, src: _src});
-      } else
-        fail = 'file_blocked';
+      } else if (is_npm_pkg && !must_exist){
+        // the cdn is up, and does not block it: the version does not exist
+        reg.not_exist = true;
+        return reg;
+      } else {
+        // not expected: a list has the version, and no npm cdn blocks it
+        if (is_npm_pkg)
+          cwarn('reg: invalid: a list has '+lfile+', but failed '+url);
+        fail = 'failed';
+      }
     }
     assert(fail, 'reg: no fail: '+url);
     let next = src[+i+1]?.name || 'no other source';
@@ -1522,6 +1537,13 @@ export async function reg_ver_npm({log, lmod, opt}){
     await reg_ver_set(row);
     return row;
   });
+}
+
+// is the version of u (a parsed lfile of npm) in the version list that we
+// already have. The list is not fetched for it
+async function reg_ver_npm_has(u){
+  return await reg_ver_run(u.reg+'/'+u.name,
+    async row=>!!row.time?.[u.ver.slice(1)]);
 }
 
 // the commit of an answer of a version source: {sha, date}. none: an

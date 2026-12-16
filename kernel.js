@@ -582,8 +582,7 @@ async function lpm_file_get_alt({log, lfile, alt}){
   let first;
   alt = ['', ...(alt||[])];
   for (let a of alt){
-    let f = await lpm_file_get({log, lfile: path_append(lfile, a),
-      opt: {must_exist: false}});
+    let f = await lpm_file_get({log, lfile: path_append(lfile, a)});
     first ||= f;
     f = {...f};
     f.alt = a;
@@ -763,9 +762,7 @@ async function lpm_pkg_get({log, lmod, lmod_self}){
   }
   // fetch pkg
   let pkg_json = lmod+'/package.json';
-  let f = await lpm_file_get({log, lfile: pkg_json,
-    // only a package of npm must have a package.json
-    opt: {must_exist: u.reg=='npm' && !u.submod}});
+  let f = await lpm_file_get({log, lfile: pkg_json});
   if (f.not_exist){
     if (u.reg!='git' || u.submod || u.ver_type!='final' ||
       !allow_no_package_json)

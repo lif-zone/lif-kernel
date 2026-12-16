@@ -3145,3 +3145,26 @@ argument of reg_http_get(). The memory of the modules that a source blocks:
 src_mod_blocked(), src_mod_blocked_set(), mod_blocked_t. The table above
 reg_get() has the new names. Names only: the behaviour is not changed.
 ---
+USER:
+npm, a request that fails with no known reason on a cdn with no cors on its
+failures:
+1. must_exist only when a list says so: the filelist, or the version list for
+package.json.
+2. package.json of npm is not checked against the blocked rules of the cdns,
+since no npm cdn blocks it. If it throws on a no_cors_fail cdn, a ping is
+done: the ping is good: not_exist.
+3. A throw with a good ping is 'failed', not 'file_blocked'.
+
+CLAUDE:
+reg.js: reg_ver_npm_has(u): is the version in the version list that we
+already have (memory or db, it is not fetched). reg_get() itself decides
+must_exist: by the filelist, or for package.json of npm by the version list.
+There is no must_exist option any more. package.json of
+npm is asked from all the cdns, with no check of no_cors_fail and
+file_blocked. Its fetch threw and the ping is good: not_exist, unless it must
+exist: then its 'failed', with a warning in the log, since its not expected.
+Any other file: 'failed' (was 'file_blocked'). A 404 of a file that
+must exist by the version list only: 'failed', the next cdn is asked. The
+ping failed: 'cdn_fail', as before. The table above reg_get() is updated.
+kernel.js: lpm_pkg_get() and lpm_file_get_alt() do not pass must_exist.
+---
