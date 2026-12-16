@@ -3,7 +3,7 @@ let reg_version = '2026.10.19';
 export const version = reg_version;
 let D = 0; // Debug
 
-const {str, assert, OE, ecache, eslow, ewait, str_to_buf,
+const {str, assert, OE, ecache, eslow, ewait, str_to_buf, assert_eq,
   } = await import('./util.js');
 const sha256 = (await import('./sha256.js')).default;
 const sha1 = (await import('./sha1.js')).default;
@@ -1670,3 +1670,15 @@ export async function reg_ver_git({log, lmod, opt, date}){
     return {lmod: T_lmod_str(u), date: c.date||undefined, kind};
   });
 }
+
+function test_reg(){
+  let t;
+  t = (lpm_ver, v)=>assert_eq(v, gh_ver(lpm_ver));
+  t('', '');
+  t('@', '@');
+  t('@1.2.3', '@1.2.3');
+  t('@semver:=1.2.3', '@=1.2.3');
+  0 && t('@^147a849fbc1', '@147a849fbc1'); // XXX git ^commitid
+}
+test_reg();
+

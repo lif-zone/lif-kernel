@@ -7,7 +7,7 @@ const is_browser = globalThis.process?.versions?.node===undefined;
 const util = await import('./util.js');
 const {str, OE, OA, OV, assert, ecache, json_cp, ewait, Donce,
   _path_ext, path_starts, qs_enc, qs_append, uri_dec,
-  T_url_parse, str_to_buf, eslow, Scroll, assert_eq, assert_obj_f,
+  T_url_parse, str_to_buf, eslow, Scroll, assert_obj_f,
 } = util;
 const {ipc_postmessage} = await import('./rpc.js');
 const {lfile_ver_from_base, lfile_to_sw_passthrough,
@@ -20,7 +20,7 @@ const {lfile_ver_from_base, lfile_to_sw_passthrough,
   pkg_patches_lmod, patch_replace_line, patches_lfiles, patches_has,
   pkg_transform_type, npm_ver_lookup, patch_json, lfile_is_perm, imp_uri,
 } = await import('./lpm.js');
-const {reg_cache_enable, gh_ver, reg_get, reg_http_get,
+const {reg_cache_enable, reg_get, reg_http_get,
   reg_db_init, reg_ver_npm, reg_ver_git, reg_memory_clear,
 } = await import('./reg.js');
 const {tr_tsx_to_js, tr_js_to_meta} = await import('./ast.js');
@@ -1758,12 +1758,6 @@ async function kernel_fetch(event){
 
 function test_kernel(){
   let t, pkg;
-  t = (lpm_ver, v)=>assert_eq(v, gh_ver(lpm_ver));
-  t('', '');
-  t('@', '@');
-  t('@1.2.3', '@1.2.3');
-  t('@semver:=1.2.3', '@=1.2.3');
-  0 && t('@^147a849fbc1', '@147a849fbc1'); // XXX git ^commitid
   t = (file, alt, v)=>assert_obj_f(v, pkg_alt_get({lif: {alt}}, file));
   t('a/file.js', undefined, undefined);
   t('a/file', undefined, ['.js']);
