@@ -5,8 +5,8 @@ let D = 0; // Debug
 
 const {str, assert, OE, ecache, eslow, ewait, str_to_buf,
   } = await import('./util.js');
-const sha256 = await import('./sha256.js');
-const sha1 = await import('./sha1.js');
+const sha256 = (await import('./sha256.js')).default;
+const sha1 = (await import('./sha1.js')).default;
 const {T_lfile_parse, lfile_ver_missing, lfile_is_perm, T_lmod_parse,
   T_lmod_str} = await import('./lpm.js');
 const {semver_parse} = await import('./semver.js');

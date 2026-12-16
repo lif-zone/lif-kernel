@@ -3168,3 +3168,12 @@ must exist by the version list only: 'failed', the next cdn is asked. The
 ping failed: 'cdn_fail', as before. The table above reg_get() is updated.
 kernel.js: lpm_pkg_get() and lpm_file_get_alt() do not pass must_exist.
 ---
+USER:
+Fix the import lines of sha256.js and sha1.js: in node reg_get() failed with
+"sha256.Buffer is not a constructor".
+
+CLAUDE:
+reg.js, kernel.js: sha256 and sha1 are the default export of their import, as
+in boot.js. In node import() gives {default}, and in the service worker
+import_module() gives the export itself, which also has .default.
+---

@@ -29,7 +29,7 @@ const clog = console.log.bind(console);
 const cerror = console.error.bind(console);
 const cwarn = console.warn.bind(console);
 const json = JSON.stringify;
-const sha256 = await import('./sha256.js');
+const sha256 = (await import('./sha256.js')).default;
 // where the kernel itself fetches its files from: the server, or a cdn
 let lif_kernel_base;
 // boot.js for a page and for a worker: by the kernel, as index.html does:
