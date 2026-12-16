@@ -136,6 +136,8 @@ const esm_sh_file_blocked = file=>file.includes('/.');
 // the text of its 404 for a file that it does not serve, that exists or not
 // ('File Not Found', 'Not Found': a file that does not exist)
 const esm_sh_file_body_blocked = text=>text.trim()=='not found';
+// statically.io currently down (1.3KB/s speed), 16 Dec 2026: turned off
+// (x_url)
 const statically_file_blocked = file=>str.ends(file, '.ts', '.mp4',
   '.webm', '.jpg', '.webp');
 
@@ -206,7 +208,7 @@ let reg_cdn = {
         //   200, of another version: a version that does not exist
         // rate limit: 429 'Rate limit exceeded' no cors
         // https://cdn.statically.io/nope/x                         400 no cors
-        url: u=>`https://cdn.statically.io/npm/${u.name}${u.ver}${u.path}`,
+        x_url: u=>`https://cdn.statically.io/npm/${u.name}${u.ver}${u.path}`,
         no_cors_fail: true,
         file_blocked: statically_file_blocked,
       },
@@ -272,10 +274,11 @@ let reg_cdn = {
           // https://cdn.jsdelivr.net/gh/react/react@d9c1dbd61772f8f8ab0cdf389e70463d704c480b/nope.js   404
           // https://cdn.jsdelivr.net/gh/lif-zone/nope-repo@main/x.js   404
           url: u=>`https://cdn.jsdelivr.net/gh/${u.name}${gh_ver(u)}${u.path}`,
-          // the files of a repository of more than 50MB (lif-os): 200. its
-          // the filelist that is blocked
+          // a repository of more than 50MB (lif-os): its filelist is blocked
+          // (403), and sometimes also a file: the same file may be 403 now,
+          // and 200 a few minutes later
           // https://cdn.jsdelivr.net/gh/lif-zone/lif-os@654b54d223295d4090ca192f177ef90314195c3e/package.json   200
-          // a 403 of this text here was not seen
+          // https://cdn.jsdelivr.net/gh/lif-zone/lif-os@654b54d223295d4090ca192f177ef90314195c3e/utils/constants.ts   403, and later 200
           mod_body_blocked: jsdelivr_mod_body_blocked,
         },
         {
@@ -302,6 +305,13 @@ let reg_cdn = {
           file_body_blocked: esm_sh_file_body_blocked,
         },
         {
+          name: 'raw.githubusercontent.com',
+          // https://raw.githubusercontent.com/react/react/d9c1dbd61772f8f8ab0cdf389e70463d704c480b/package.json   200
+          // https://raw.githubusercontent.com/react/react/d9c1dbd61772f8f8ab0cdf389e70463d704c480b/nope.js   404
+          // https://raw.githubusercontent.com/lif-zone/nope-repo/main/x.js   404
+          url: u=>`https://raw.githubusercontent.com/${u.name}/${_gh_ver(u)}${u.path}`,
+        },
+        {
           name: 'statically.io',
           // all failures are without cors
           // https://cdn.statically.io/gh/react/react@d9c1dbd61772f8f8ab0cdf389e70463d704c480b/package.json   200
@@ -314,20 +324,13 @@ let reg_cdn = {
           // https://cdn.statically.io/gh/lif-zone/lif-os@654b54d223295d4090ca192f177ef90314195c3e/public/System/Icons/144x144/user.webp
           //   301 to raw.githubusercontent.com
           // rate limit: 429 'Rate limit exceeded' no cors
-          url: u=>`https://cdn.statically.io/gh/${u.name}${gh_ver(u)}${u.path}`,
+          x_url: u=>`https://cdn.statically.io/gh/${u.name}${gh_ver(u)}${u.path}`,
           // returns 403 on rate limit, but without CORS
           // answers 403 404 without cors, causes fetch() throw, so you cannot
           // know if not_exist or forbidden (rate limit).
           // therefore can only be used as 'positive' cdn when filelist
           no_cors_fail: true,
           file_blocked: statically_file_blocked,
-        },
-        {
-          name: 'raw.githubusercontent.com',
-          // https://raw.githubusercontent.com/react/react/d9c1dbd61772f8f8ab0cdf389e70463d704c480b/package.json   200
-          // https://raw.githubusercontent.com/react/react/d9c1dbd61772f8f8ab0cdf389e70463d704c480b/nope.js   404
-          // https://raw.githubusercontent.com/lif-zone/nope-repo/main/x.js   404
-          url: u=>`https://raw.githubusercontent.com/${u.name}/${_gh_ver(u)}${u.path}`,
         },
       ],
       src_ver: [
@@ -457,6 +460,13 @@ let reg_cdn = {
         url_ver: 'https://gitlab.com/lif-zone/lif-kernel/-/raw/v2.0.0/lif-kernel.service?ref_type=tags',
       },
       src: [{
+        name: 'gitlab.com',
+        // content-type is always text/plain
+        // https://gitlab.com/api/v4/projects/gitlab-org%2Fgitlab-runner/repository/files/docs%2F_index.md/raw?ref=d41e103b8f560e2e1c84f40e30063ed9f53e205e
+        // https://gitlab.com/api/v4/projects/lif-zone%2Flif-kernel/repository/files/lif-kernel.service/raw?ref=72caf1daefea6effbaf27e3ebfeb9c993b1a42c0   200
+        // https://gitlab.com/api/v4/projects/lif-zone%2Flif-kernel/repository/files/nope.js/raw?ref=72caf1daefea6effbaf27e3ebfeb9c993b1a42c0   404
+        url: u=>`https://gitlab.com/api/v4/projects/${encodeURIComponent(u.name)}/repository/files/${encodeURIComponent(u.path.slice(1))}/raw?ref=${u.ver.slice(1)}`,
+      }, {
         name: 'statically.io',
         // all failures are without cors
         // https://cdn.statically.io/gl/lif-zone/lif-kernel@72caf1daefea6effbaf27e3ebfeb9c993b1a42c0/lif-kernel.service   200
@@ -465,17 +475,10 @@ let reg_cdn = {
         //   403 'File type not allowed' no cors
         // https://cdn.statically.io/gl/lif-zone/nope-repo@main/x.js
         //   429 'Rate limit exceeded' no cors (the rate limit, at this test)
-        url: u=>`https://cdn.statically.io/gl/${u.name}${gh_ver(u)}${u.path}`,
+        x_url: u=>`https://cdn.statically.io/gl/${u.name}${gh_ver(u)}${u.path}`,
         // answers 429 (without cors) on rate limit
         no_cors_fail: true,
         file_blocked: statically_file_blocked,
-      }, {
-        name: 'gitlab.com',
-        // content-type is always text/plain
-        // https://gitlab.com/api/v4/projects/gitlab-org%2Fgitlab-runner/repository/files/docs%2F_index.md/raw?ref=d41e103b8f560e2e1c84f40e30063ed9f53e205e
-        // https://gitlab.com/api/v4/projects/lif-zone%2Flif-kernel/repository/files/lif-kernel.service/raw?ref=72caf1daefea6effbaf27e3ebfeb9c993b1a42c0   200
-        // https://gitlab.com/api/v4/projects/lif-zone%2Flif-kernel/repository/files/nope.js/raw?ref=72caf1daefea6effbaf27e3ebfeb9c993b1a42c0   404
-        url: u=>`https://gitlab.com/api/v4/projects/${encodeURIComponent(u.name)}/repository/files/${encodeURIComponent(u.path.slice(1))}/raw?ref=${u.ver.slice(1)}`,
       }],
       src_ver: [{
         name: "gitlab.com",
@@ -668,8 +671,8 @@ function reg_pkg_id(lfile){
   return T_lmod_str(u);
 }
 // the modules that a source blocks: src.mod_blocked_t[pkg_id]. Of the source,
-// and not of its name: jsdeliver.net blocks the filelist of a repository
-// of more than 50MB, and serves its files
+// and not of its name: of a repository of more than 50MB, jsdeliver.net
+// blocks the filelist, and sometimes also a file
 function src_mod_blocked(src, pkg_id){
   return src.mod_blocked_t?.[pkg_id];
 }

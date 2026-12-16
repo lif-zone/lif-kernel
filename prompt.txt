@@ -3197,3 +3197,32 @@ sw_boot.js: on_fetch() does not handle a request to /.lif.lif-kernel/ (no
 respondWith()): the browser fetches it by itself, with no wait for the kernel
 and no pending event.
 ---
+USER:
+Loading os.pub.site: cdn.jsdelivr.net answered utils/constants.ts of lif-os
+with "Package size exceeded the configured limit of 50 MB". Move
+raw.githubusercontent.com before statically.io and fix the comment.
+
+CLAUDE:
+reg.js: the order of the cdns of github.com: jsdeliver.net, esm.sh,
+raw.githubusercontent.com, statically.io. After the 403 of jsdelivr,
+public/.index/fs.9p.json (a dot directory: not asked from esm.sh) came from
+statically.io in 53 seconds, and the page waited for it. The comments: the
+403 of jsdelivr for a file of a repository of more than 50MB was seen, and is
+temporary.
+---
+USER:
+Replace the comment about the slow statically.io: it has no relation to a
+project or a file. Move gitlab.com before statically.io.
+
+CLAUDE:
+reg.js: one comment above statically_file_blocked: statically.io is currently
+down (1.3KB/s speed). The comment at its github cdn is removed. The cdns of gitlab.com: gitlab.com, statically.io. So
+statically.io is the last cdn of npm, github.com and gitlab.com.
+---
+USER:
+Turn off statically.io in the three lists.
+
+CLAUDE:
+reg.js: the url of statically.io is x_url in the cdns of npm, github.com and
+gitlab.com: its not asked and not pinged. To turn it on again: url.
+---
