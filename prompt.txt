@@ -3177,3 +3177,13 @@ reg.js, kernel.js: sha256 and sha1 are the default export of their import, as
 in boot.js. In node import() gives {default}, and in the service worker
 import_module() gives the export itself, which also has .default.
 ---
+USER:
+Always start with package.json for npm packages: the filelist was requested
+before it is known that the version exists.
+
+CLAUDE:
+reg.js: reg_get() does not ask for the filelist for package.json of npm. The
+order is package.json (does the version exist), the filelist (with the first
+other file), the files. A version that does not exist: no filelist is
+requested.
+---

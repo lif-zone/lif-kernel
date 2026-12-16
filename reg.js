@@ -1257,6 +1257,9 @@ export async function reg_get({log, lfile, opt}){
   // the sources are collected from list, those that filter accepts. src:
   // the sources, when the request names its one source
   let src, list = reg.cdn.src, filter;
+  // package.json of npm: the test if a module exists. Every version has it,
+  // and no cdn of npm blocks it, so all of them are asked
+  let is_npm_pkg = u.reg=='npm' && u.path=='/package.json';
   if (u.path=='/--ver'){
     // with no version: the version table. with one: the commit of this ref
     get_ver = true;
@@ -1304,8 +1307,10 @@ export async function reg_get({log, lfile, opt}){
     if (lfile_ver_missing(u))
       throw Error('reg_get missing ver: '+lfile);
     // check filelist to avoid unnecessary fetches for alt searches.
-    // only a perm lfile has a filelist that is final
-    if (perm && reg.cdn.src_files){
+    // only a perm lfile has a filelist that is final.
+    // package.json of npm is asked first, before the filelist: there is no
+    // filelist of a version that does not exist
+    if (perm && reg.cdn.src_files && !is_npm_pkg){
       fl = await reg_filelist_has({log, lfile, opt});
       if (fl==false){
         // not in the filelist: does not exist, for sure and forever
@@ -1317,9 +1322,6 @@ export async function reg_get({log, lfile, opt}){
   let ret;
   // a file: not the versions, and not the filelist
   let is_file = !get_ver && !get_files;
-  // package.json of npm: the test if a module exists. Every version has it,
-  // and no cdn of npm blocks it, so all of them are asked
-  let is_npm_pkg = is_file && u.reg=='npm' && u.path=='/package.json';
   // a list has the file: the filelist, or the version list, for package.json
   // of npm. Without it, the request tests if it exists
   let must_exist = !!fl || is_npm_pkg && await reg_ver_npm_has(u);
