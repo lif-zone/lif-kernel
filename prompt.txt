@@ -3252,3 +3252,12 @@ import ... with {type: 'css'} (the web standard): ast.js sets is_css, the url
 gets ?css, and the css file itself is sent. Also for import() (boot.js).
 cache_ver 36: the cache may hold the old answers. Added tests in ast.js.
 ---
+USER:
+Add compat/empty.js, with exports ./empty, and use it in colab-editor.
+
+CLAUDE:
+compat/empty.js: an empty module, for nodejs modules that are not needed in the
+browser. An app uses it by its package.json:
+lif: {dependencies: {util: 'npm:lif-kernel/empty'}}.
+package.json: ./empty in exports, and the file in files.
+---
