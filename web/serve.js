@@ -43,4 +43,4 @@ map['/'+pkg.name] = '.';
 let peers = [
   'ws://localhost:1842/.lif.net',
 ];
-server({map, root, peers});
+server({map, root, peers, port: 1800});
