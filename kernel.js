@@ -75,7 +75,7 @@ let idb_api = {
   },
 };
 
-let cache_ver = 35;
+let cache_ver = 36;
 let storage_bucket;
 // set by db_delete() (cache clear): the storage is being deleted and opened
 // again. storage users wait for it
@@ -332,12 +332,13 @@ function tr_mjs_import(f){
   for (let d of f.meta.imports||[]){
     let imp = d.module;
     if (url_uri_type(imp)=='rel'){
-      let qs = d.is_json ? '?json' : '?mjs';
+      let qs = d.is_json ? '?json' : d.is_css ? '?css' : '?mjs';
       s.splice(d.start, d.end, json(imp+qs));
       continue;
     }
-    _v = tr_import_lpm({imp, imported: d.imported,
-      lfile_self: f.lfile, pkg: f.lpm_pkg.pkg});
+    _v = d.is_css ? lfile_imp_rel(imp, f.lfile)+'?css' :
+      tr_import_lpm({imp, imported: d.imported,
+        lfile_self: f.lfile, pkg: f.lpm_pkg.pkg});
     if (d.imported_dyn){
       let dyn = d.imported_dyn;
       let name = f.js.slice(dyn.name_start, dyn.name_end);
@@ -420,6 +421,12 @@ function mjs_import_cjs(path, q){
   js += `if (exports.__esModule && exports.default) exports = exports.default;\n`;
   js += `export default exports;\n`;
   return js;
+}
+
+// import './file.css': not a web standard. vite and webpack add the css to
+// the page
+function mjs_import_css(path){
+  return `await globalThis.$lif.boot.import_css(${json(path)});\n`;
 }
 
 function mjs_import_amd(path, q){
@@ -1134,8 +1141,12 @@ async function responce_tr_send({f, qs, lfile}){
   let cache = f.cache===false || is_imp ? 0 : 1;
   if (!q.has('mjs') && !q.has('imp') && !q.has('cjs') && !q.has('amd'))
     return {body: f.blob, ext, cache};
-  if (str.is(ext, 'json', 'css', 'wasm', 'text'))
+  if (str.is(ext, 'json', 'wasm', 'text'))
     return {body: f.blob, ext, cache};
+  // import './file.css'. the css itself is without ?mjs/?imp: for <link>,
+  // and for import ... with {type: 'css'} (?css)
+  if (ext=='css')
+    return {body: mjs_import_css('/.lif/'+lfile), ext: 'js', cache};
   ext = 'js';
   let v;
   let js = await file_tsx_to_js(f);

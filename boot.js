@@ -6,7 +6,7 @@ let in_test;
 import {ewait, eslow, assert_eq, str,
   Buffer, path_file, path_dir, _path_ext, OE, OA, assert, TUf,
   qs_enc, qs_trim, qs_split, json, json_cp, str_to_buf,
-  version as util_version, T_url_parse,
+  version as util_version, T_url_parse, html_elm,
 } from './util.js';
 import {
   T_npm_to_lfile, T_lfile_to_npm, T_npm_url_base, url_uri_type, npm_norm,
@@ -154,7 +154,9 @@ function npm_imp_q(opt){
   let q = {};
   if (opt?.worker)
     q.worker = '';
-  if (opt?.type=='module')
+  if (opt?.with?.type=='css')
+    q.css = '';
+  else if (opt?.type=='module')
     q.imp = '';
   return q;
 }
@@ -847,6 +849,16 @@ async function import_esm(uri_self, [imp, opt={}]){
   }
 }
 
+// import './file.css': adds the css to the page
+async function import_css(url){
+  let wait = ewait();
+  let link = html_elm('link', {rel: 'stylesheet', href: url,
+    onload: ()=>wait.return(),
+    onerror: ()=>wait.throw(Error('failed loading css '+url))});
+  document.head.appendChild(link);
+  await wait;
+}
+
 function import_cjs_namespace(module_ns){
   return module_ns.__es_lif_cjs ? module_ns.default : module_ns;
 }
@@ -1186,6 +1198,7 @@ lif.boot = {
   import_amd,
   define_amd_get_mod,
   import_cjs_namespace,
+  import_css,
   kernel_stats,
   // the id of the kernel this page is connected to
   kernel_instance: ()=>kernel_instance,

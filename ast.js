@@ -148,9 +148,10 @@ function tr_js_to_ast(js){
     }
   };
 
-  function _has_json_attr(n){
+  // import ... with {type: 'json'}
+  function _has_type_attr(n, type){
     return n.attributes?.some(a=>a.key?.name=='type'
-      && a.value?.value=='json');
+      && a.value?.value==type);
   }
 
   let scan_ast = ()=>{
@@ -198,8 +199,10 @@ function tr_js_to_ast(js){
         imports.imported = imported;
       if (imported_dyn)
         imports.imported_dyn = imported_dyn;
-      if (_has_json_attr(n))
+      if (_has_type_attr(n, 'json'))
         imports.is_json = true;
+      if (_has_type_attr(n, 'css'))
+        imports.is_css = true;
       ast.imports.push(imports);
     }
     function _handle_export_source(path){
@@ -253,8 +256,10 @@ function tr_js_to_ast(js){
         imports.imported = imported;
       if (imported_dyn)
         imports.imported_dyn = imported_dyn;
-      if (_has_json_attr(n))
+      if (_has_type_attr(n, 'json'))
         imports.is_json = true;
+      if (_has_type_attr(n, 'css'))
+        imports.is_css = true;
       ast.imports.push(imports);
     }
     function handle_import_source(path){
@@ -574,6 +579,12 @@ function test_ast(){
       {imported: ['a'], module: './data.json', start: 16, end: 29,
         is_json: true}]
     });
+  t(`import sheet from "./file.css" with {type: "css"};`,
+    {type: 'mjs', imports: [
+      {module: './file.css', start: 18, end: 30, is_css: true}]
+    });
+  t(`import "./file.css";`,
+    {type: 'mjs', imports: [{module: './file.css', start: 7, end: 19}]});
   t(`import data from "./data.json";`,
     {type: 'mjs', imports: [
       {module: './data.json', start: 17, end: 30}]

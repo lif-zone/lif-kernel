@@ -3235,3 +3235,20 @@ Style only: web/ssl_s.js: catch on the line of the closing brace.
 net/tcpip_s.js http_req_checked() and kernel.js idb_wrap(): ewait() in place
 of new Promise. kernel.js caches_delete_all(): await in place of .then().
 ---
+USER:
+Set the default port of serve to 1800.
+
+CLAUDE:
+web/serve.js: port: 1800 (without -p it was 1842, the default of the gateway).
+---
+USER:
+Support import './file.css' and import ... with {type: 'css'} in the kernel.
+
+CLAUDE:
+import './file.css' (as in vite and webpack, not a web standard): the kernel
+answers css with ?mjs/?imp with a JS module that calls the new import_css() of
+boot.js: it adds a <link> and waits until its loaded.
+import ... with {type: 'css'} (the web standard): ast.js sets is_css, the url
+gets ?css, and the css file itself is sent. Also for import() (boot.js).
+cache_ver 36: the cache may hold the old answers. Added tests in ast.js.
+---
