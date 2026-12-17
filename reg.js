@@ -144,7 +144,7 @@ const statically_file_blocked = file=>str.ends(file, '.ts', '.mp4',
 // the samples of a source: a url, and its answer (curl with an Origin,
 // 14 Dec 2026). no cors: fetch() throws, and the code sees status 0.
 // 301 302: fetch() follows it, and the code sees res.redirected
-let reg_cdn = {
+let reg_cdn_t = {
   npm: {
     src_ping: {
       lfile: 'npm/react@18.3.1/index.js',
@@ -597,7 +597,7 @@ function ver_table_github(data){
 }
 
 function reg_get_cdn(u){
-  let cdn = reg_cdn;
+  let cdn = reg_cdn_t;
   if (typeof u=='string')
     u = T_lfile_parse(u);
   switch (u.reg){
@@ -648,7 +648,7 @@ export function fetch_opt(url, cache){
 
 // cdn_fail: a source whose cdn failed is marked: src.cdn_fail = Date.now().
 // It is left out, until all the sources of its list failed: then the list
-// (the array in reg_cdn) gets cdn_fail_reset_tm = Date.now(), which brings
+// (the array in reg_cdn_t) gets cdn_fail_reset_tm = Date.now(), which brings
 // them all back. There is no time limit
 function src_active(list, src){
   return !(src.cdn_fail>(list.cdn_fail_reset_tm||0));
@@ -1453,7 +1453,7 @@ export function reg_memory_clear(){
     for (let k in table)
       delete table[k];
   }
-  reg_cdn_fail_clear(reg_cdn);
+  reg_cdn_fail_clear(reg_cdn_t);
 }
 
 // reg_ver: the versions of the packages, kept in the db: the table reg_ver,
@@ -1620,7 +1620,7 @@ export async function reg_ver_git({log, lmod, opt, date}){
         kind = reg.not_exist ? 'tag' : 'branch';
       }
       kind ||= 'unknown';
-      // the commit of the ref, from the source (src_ver of reg_cdn)
+      // the commit of the ref, from the source (src_ver of reg_cdn_t)
       if (kind!='branch'){
         ver_file = id+'@'+ref+'/--ver';
         reg = await reg_get({log, lfile: ver_file, opt});
