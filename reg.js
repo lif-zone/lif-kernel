@@ -9,7 +9,7 @@ const sha256 = (await import('./sha256.js')).default;
 const sha1 = (await import('./sha1.js')).default;
 const {T_lfile_parse, lfile_ver_missing, lfile_is_perm, T_lmod_parse,
   T_lmod_str} = await import('./lpm.js');
-const {semver_parse} = await import('./semver.js');
+const {semver_parse, semver_range_includes} = await import('./semver.js');
 const clog = console.log.bind(console);
 const cerror = console.error.bind(console);
 const cwarn = console.warn.bind(console);
@@ -157,7 +157,12 @@ let reg_cdn_t = {
         // https://cdn.jsdelivr.net/npm/react@18.3.1/package.json   200
         // https://cdn.jsdelivr.net/npm/react@18.3.1/nope.js        404
         // https://cdn.jsdelivr.net/npm/nope-pkg@1.0.0/index.js     404
+        // https://cdn.jsdelivr.net/npm/react@^18.2.0/package.json  200
+        //   package.json:version 18.3.1
+        // https://cdn.jsdelivr.net/npm/react@^99.0.0/package.json  404
+        // https://data.jsdelivr.com/v1/packages/npm/react/resolved?specifier=^18.2.0
         url: u=>`https://cdn.jsdelivr.net/npm/${u.name}${u.ver}${u.path}`,
+        semver: true,
       },
       {
         name: 'esm.sh',
@@ -181,7 +186,11 @@ let reg_cdn_t = {
         // https://raw.esm.sh/webp-hero@0.0.2/libwebp/dist/google/test_webp_js.webp   200
         // ?meta gives a tiny build entry JSON
         // https://esm.sh/react@18.3.1?meta
+        // https://raw.esm.sh/react@^18.2.0/package.json   302
+        //   302 to react@18.3.1/package.json
+        // https://raw.esm.sh/react@^99.0.0/package.json   404
         url: u=>`https://raw.esm.sh/${u.name}${u.ver}${u.path}`,
+        semver: true,
         file_blocked: esm_sh_file_blocked,
         file_body_blocked: esm_sh_file_body_blocked,
       },
@@ -191,8 +200,12 @@ let reg_cdn_t = {
         // https://unpkg.com/react@18.3.1/package.json   200
         // https://unpkg.com/react@18.3.1/nope.js        404 no cors
         // https://unpkg.com/nope-pkg@1.0.0/index.js     404 no cors
+        // https://unpkg.com/react@^18.2.0/package.json  302
+        //   302 to react@18.3.1/package.json
+        // https://unpkg.com/react@^99.0.0/package.json   404 no cors
         url: u=>`https://unpkg.com/${u.name}${u.ver}${u.path}`,
         no_cors_fail: true,
+        semver: true,
       },
       {
         name: 'statically.io',
@@ -748,10 +761,12 @@ async function res_mod_body_blocked(response, mod_body_blocked){
 // file_body_blocked: file_body_blocked() of the source: it checks the body
 // of a 404 answer, to decide if the source blocks this file (fail
 // 'file_blocked'). If not: the file does not exist (not_exist).
+// redirect_ok: a redirect is the answer that is asked for (package.json by
+// a range: reg_ver_npm_semver()), not a block of the file.
 // The answer: blob, or not_exist, or err with fail (the table of reg_get()).
 // fetch() threw: status 0, fail 'failed': reg_get() decides, by the ping
 export async function reg_http_get({log, url, cache, retry,
-  mod_body_blocked, file_body_blocked})
+  mod_body_blocked, file_body_blocked, redirect_ok})
 {
   let response, err, blob;
   let slow = eslow(5000, 'fetch '+url);
@@ -800,7 +815,7 @@ export async function reg_http_get({log, url, cache, retry,
     cerror(err);
     return {status: 403, err, text, fail: 'cdn_fail'};
   }
-  if (response.redirected){
+  if (response.redirected && !redirect_ok){
     // statically redirects jps webp... to raw.githubusercontent.com
     cwarn('reg_http_fetch('+url+') CDN bug: got 302 redirect: '+response.url);
     return {status: response.status, err: 'cdn redirect '+url,
@@ -1219,6 +1234,7 @@ function reg_is_final(reg){
 // 404 'not found' file_body_blocked(text)   err, fail 'file_blocked'
 // 403 'Blocked'   mod_body_blocked(text)    err, fail 'mod_blocked'
 // 301 302         res.redirected            err, fail 'file_blocked'
+//   (not of package.json by a range: reg_ver_npm_semver())
 // 403 429 5xx     res.status                err, fail 'cdn_fail'
 // other status    res.status                err, fail 'failed'
 // no cors, down   fetch() throws, status 0  err, fail:
@@ -1462,7 +1478,7 @@ export function reg_memory_clear(){
 // What may change (the table of npm gets new versions, a ref of git moves)
 // is kept with the time it was received (tm), and is asked again when
 // opt.refresh_tm is after it.
-// npm: {lmod, time: {ver: publish date}, tm}
+// npm: {lmod, time: {ver: publish date}, tm, semver: {range: {ver, tm}}}
 // git: {lmod, refs: {ref: {sha, tm, kind}}, at: {ref: {date: sha}}}. Its
 // commits: the table reg_ver_commit, a row per commit
 // XXX to be moved to reg_ver.js
@@ -1543,6 +1559,72 @@ export async function reg_ver_npm({log, lmod, opt}){
     return row;
   });
 }
+
+// fast semver: the version of a range of a package of npm (lmod:
+// npm/<name>), with no version list. A cdn of npm with semver is asked for
+// package.json, with the range in place of the version: it answers with
+// package.json of the version that it chose (the cdn chooses, not
+// npm_ver_lookup(). its answer may be a little stale).
+// The answer is kept in the row of the package: semver: {range: {ver, tm}},
+// and is asked again as the version list is (opt.refresh_tm).
+// The package.json is put in reg_file_t: it is the next that is asked for.
+// undefined: no answer. the version list is to be used. Also when the list
+// is already there
+export async function reg_ver_npm_semver({log, lmod, range, opt}){
+  return await reg_ver_run(lmod, async row=>
+{
+  let fresh = tm=>tm && !(opt?.refresh_tm>tm);
+  let s = row.semver?.[range];
+  if (fresh(s?.tm))
+    return s.ver;
+  if (fresh(row.tm))
+    return;
+  let u = T_lmod_parse(lmod);
+  let cdn = reg_cdn_t.npm;
+  let srcs = src_collect(cdn.src, src=>src.semver &&
+    !src_mod_blocked(src, lmod));
+  for (let src of srcs){
+    let url = src.url({...u, path: '/package.json',
+      ver: range ? '@'+encodeURIComponent(range) : ''});
+    let ret = await reg_http_get({log, url, redirect_ok: true,
+      cache: opt?.no_cache ? 'no-cache' : undefined,
+      mod_body_blocked: src.mod_body_blocked});
+    // no version in the range, or no such package: the list tells which
+    if (ret.not_exist)
+      return;
+    if (!ret.blob){
+      if (ret.fail=='cdn_fail' || !ret.status && !src.no_cors_fail){
+        cwarn('cdn failed '+src.name);
+        src.cdn_fail = Date.now();
+      }
+      continue;
+    }
+    let pkg;
+    try {
+      pkg = JSON.parse(await ret.blob.text());
+    } catch(err){}
+    let ver = pkg?.version;
+    // an answer that is not of the range (a range that is a tag of npm:
+    // 'next'): the list tells
+    if (pkg?.name!=u.name || typeof ver!='string' ||
+      range && !semver_range_includes(ver, range))
+    {
+      cwarn('reg: '+src.name+' semver answer not in range '+url+': '+ver);
+      return;
+    }
+    let lfile = lmod+'@'+ver+'/package.json';
+    let reg = {id: lfile, tm: Date.now(), wait: ewait(), lfile, log,
+      u: T_lfile_parse(lfile), cdn, src_ver: src, blob: ret.blob};
+    reg.url = src.url(reg.u);
+    await reg_hash_set(reg);
+    reg.wait_complete = true;
+    reg.wait.return(reg);
+    reg_file_t[lfile] ||= reg;
+    (row.semver ||= {})[range] = {ver, tm: Date.now()};
+    await reg_ver_set(row);
+    return ver;
+  }
+}); }
 
 // is the version of u (a parsed lfile of npm) in the version list that we
 // already have. The list is not fetched for it

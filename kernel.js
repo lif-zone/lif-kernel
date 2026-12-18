@@ -21,7 +21,8 @@ const {lfile_ver_from_base, lfile_to_sw_passthrough,
   pkg_transform_type, npm_ver_lookup, patch_json, lfile_is_perm, imp_uri,
 } = await import('./lpm.js');
 const {reg_cache_enable, reg_get, reg_http_get,
-  reg_db_init, reg_ver_npm, reg_ver_git, reg_memory_clear,
+  reg_db_init, reg_ver_npm, reg_ver_npm_semver, reg_ver_git,
+  reg_memory_clear,
 } = await import('./reg.js');
 const {tr_tsx_to_js, tr_js_to_meta} = await import('./ast.js');
 const {qw} = str;
@@ -311,6 +312,12 @@ let lpm_pkg_app;
 // npm: the version that existed then. git: the last commit then of a
 // branch (or of no name). A tag and a commit id of git are not changed.
 let webapp_dep_at_publish = 0;
+// fast_semver does semver resolution at server. when disabled, the full
+// version history is requested from npmjs.com, and resolved in reg.js.
+// dep_at_publish cannot work when fast_semver enabled.
+let webapp_fast_semver = 0;
+// of the webapp that is loaded
+let lpm_fast_semver;
 // the date the webapp was published: an npm dependency resolves to a version
 // that existed then. undefined: no limit
 let lpm_app_date;
@@ -470,12 +477,18 @@ async function npm_ver_resolve({log, lmod}){
   let u = T_lmod_parse(lmod);
   assert(!lfile_ver_final(u));
   assert(u.reg=='npm');
-  let pv = await reg_ver_npm({log, lmod: u.reg+'/'+u.name,
-    opt: ver_opt(lmod)});
-  if (pv.not_exist)
-    return pv;
-  let ver = npm_ver_lookup({pkg_ver: pv, date: lpm_app_date,
-    range: u.ver.slice(1)});
+  let range = u.ver.slice(1), opt = ver_opt(lmod), ver;
+  // not the webapp itself: its version is to be the one of now
+  if (lpm_fast_semver && opt!=cache_opt_app){
+    ver = await reg_ver_npm_semver({log, lmod: u.reg+'/'+u.name, range,
+      opt});
+  }
+  if (!ver){
+    let pv = await reg_ver_npm({log, lmod: u.reg+'/'+u.name, opt});
+    if (pv.not_exist)
+      return pv;
+    ver = npm_ver_lookup({pkg_ver: pv, date: lpm_app_date, range});
+  }
   if (!ver)
     throw Error('failed lmod '+u.lmod+' getting pkg_ver list');
   u.ver = '@'+ver;
@@ -1498,6 +1511,7 @@ async function _do_app_pkg(boot_pkg){
   lpm_app = undefined;
   lpm_pkg_app = undefined;
   lpm_app_date = undefined;
+  lpm_fast_semver = undefined;
   lpm_pkg_root = undefined;
   lpm_pkg_t = {};
   builtin_pkg_set();
@@ -1525,6 +1539,8 @@ async function _do_app_pkg(boot_pkg){
   }
   let dep_at_publish = boot_pkg.lif.dep_at_publish ??
     boot_pkg.dep_at_publish ?? webapp_dep_at_publish;
+  lpm_fast_semver = !dep_at_publish && (boot_pkg.lif.fast_semver ??
+    boot_pkg.fast_semver ?? webapp_fast_semver);
   let res = await webapp_load({log, webapp, dep_at_publish});
   app_init_wait.return();
   return res;

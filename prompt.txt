@@ -3273,3 +3273,19 @@ lif-test-browser, lif-debug-load, lif-cdn, lif-net-pages, lif-kernel-dev.
 lif-test-browser/scripts/page_load.mjs: loads a page in headless Chrome and
 reports its errors, load times, requests and cpu time.
 ---
+USER:
+Add a field to reg_cdn_t for the npm cdns that can give a version by a
+semver range and return its package.json, with a global setting
+(fast_semver) so the behaviors can be selected, compared and disabled. Add
+the data.jsdelivr.com "resolved" url to the comment (not used for now).
+
+CLAUDE:
+reg.js: semver: true on the npm cdns jsdeliver.net, esm.sh, unpkg.com, with
+sample urls. reg_ver_npm_semver(): asks package.json with the range in place
+of the version, reads the version from its body, keeps range -> version in
+the reg_ver row (semver: {range: {ver, tm}}), and puts the package.json in
+reg_file_t. reg_http_get(): redirect_ok, for this request only.
+kernel.js: webapp_fast_semver (default 0), set per webapp by fast_semver of
+the boot pkg. npm_ver_resolve() uses the fast way for a dependency (not the
+webapp itself, not with dep_at_publish), and falls back to the version list.
+---
