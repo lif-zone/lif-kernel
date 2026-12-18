@@ -3261,3 +3261,15 @@ browser. An app uses it by its package.json:
 lif: {dependencies: {util: 'npm:lif-kernel/empty'}}.
 package.json: ./empty in exports, and the file in files.
 ---
+USER:
+Write down the skills of this session (how to use lif-kernel, run it, debug
+it, port apps to it), in the common AI format, each skill in a separate file,
+in lif-kernel.
+
+CLAUDE:
+.claude/skills/<name>/SKILL.md (the Agent Skills format: name + description,
+then the instructions), 8 skills: lif-serve, lif-package-json, lif-port-app,
+lif-test-browser, lif-debug-load, lif-cdn, lif-net-pages, lif-kernel-dev.
+lif-test-browser/scripts/page_load.mjs: loads a page in headless Chrome and
+reports its errors, load times, requests and cpu time.
+---
