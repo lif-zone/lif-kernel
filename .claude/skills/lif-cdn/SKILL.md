@@ -40,6 +40,7 @@ a cdn:
 | `url: u=>...` | the url of the parsed lfile `u` (`u.name`, `u.ver`, `u.path`) |
 | `x_url` | the cdn is turned off: no `url`, so it is not asked and not pinged. Turn on: rename to `url` |
 | `no_cors_fail: true` | its failures come without cors headers: `fetch()` throws, the status is not known |
+| `semver: true` | npm: `package.json` with a range in place of the version gives the `package.json` of the version that the cdn chose |
 | `file_blocked: path=>` | paths that the cdn never serves (dot files, some extensions) |
 | `file_body_blocked: text=>` | a 404 whose text says "not served", not "does not exist" |
 | `mod_body_blocked: text=>` | a 403 whose text says that the whole package is blocked |
@@ -66,6 +67,32 @@ that the filelist has. The full table is the comment above `reg_get()`.
 For npm the order is: `package.json` of the version (it tests if the
 version exists: no cdn blocks it), then the filelist, then the files.
 
+## Fast semver
+
+The version of a range of an npm package (`react@^18.2.0`) is found in one
+of two ways:
+
+- **The version list** (default): the list of the package is fetched from
+  `src_ver`, and `npm_ver_lookup()` chooses the highest version in the
+  range. The list is big (react: 1.4MB).
+- **Fast semver** (`enable_fast_semver = 1` in `kernel.js`):
+  `reg_ver_npm_semver()` asks a cdn with `semver: true` for `package.json`
+  with the range in place of the version. The cdn chooses the version: it
+  is read from `version` of the answer. One small request, and the
+  `package.json` is kept for the request that comes next.
+
+Fast semver is not used for the webapp itself, and not with
+`dep_at_publish` (a cdn does not choose by a date). It falls back to the
+version list when the cdn has no answer: a 404, an answer that is not in
+the range (a tag of npm: `next`), all the cdns failed.
+
+Differences: the answer may be a little stale, and no version gives the
+`latest` tag of npm, not the highest version.
+
+The answer is kept in the `reg_ver` row of the package (`semver: {range:
+{ver, tm}}`), and is asked again after `/.lif/kernel/ver_refresh`, as the
+version list is.
+
 ## Check a cdn by hand
 
 ```
@@ -77,7 +104,8 @@ Read:
 - the status.
 - `access-control-allow-origin`: missing on a failure means "no cors":
   in the browser `fetch()` throws.
-- `location`: a redirect. `reg.js` takes a redirect of a file as a block.
+- `location`: a redirect. `reg.js` takes a redirect of a file as a block
+  (not of `package.json` by a range: see fast semver).
 - `cache-control`: how long the browser keeps the answer.
 
 Rules:
@@ -97,9 +125,11 @@ Rules:
 - **esm.sh**: does not serve dot files and dot directories.
 - **unpkg**: failures come without cors.
 - **statically.io**: turned off (`x_url`) on 16 Dec 2026: 1.3KB/s.
-- **esm.sh and unpkg**, a version range (`react@^18.2.0/package.json`):
-  a 302 to the version (checked 18 Dec 2026). jsdelivr answers without a
-  redirect and lets the browser keep it 7 days. npm gives an error.
+- **A version range** (`react@^18.2.0/package.json`, checked 18 Dec 2026):
+  esm.sh and unpkg answer with a 302 to the version, jsdelivr answers
+  directly. The browser keeps the answer 60 seconds (unpkg), 10 minutes
+  (esm.sh), 7 days (jsdelivr). A range with no version: 404.
+  registry.npmjs.com gives an error for a range.
 - **registry.npmjs.com**: the version list has the whole `package.json` of
   every version. react: 1.4MB, 3049 versions.
 
