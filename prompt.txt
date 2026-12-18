@@ -3285,7 +3285,7 @@ sample urls. reg_ver_npm_semver(): asks package.json with the range in place
 of the version, reads the version from its body, keeps range -> version in
 the reg_ver row (semver: {range: {ver, tm}}), and puts the package.json in
 reg_file_t. reg_http_get(): redirect_ok, for this request only.
-kernel.js: webapp_fast_semver (default 0), set per webapp by fast_semver of
-the boot pkg. npm_ver_resolve() uses the fast way for a dependency (not the
-webapp itself, not with dep_at_publish), and falls back to the version list.
+kernel.js: enable_fast_semver (default 0), one global setting.
+npm_ver_resolve() uses the fast way for a dependency (not the webapp itself,
+not with a date of dep_at_publish), and falls back to the version list.
 ---
