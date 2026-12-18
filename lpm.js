@@ -732,8 +732,13 @@ export function pkg_exports_lookup(pkg, file){
       v = check_val(pkg.browser) ||
         check_val(pkg.module) ||
         check_val(pkg.main);
-    } else
+    } else {
+      // browser: {'./file': false}: a file that is not for a browser. an
+      // empty module
+      if (pkg.browser?.[file]===false)
+        return 'npm:lif-kernel/empty';
       v = parse_section(pkg.browser);
+    }
     return v;
   }
   // start package.json lookup
@@ -822,11 +827,29 @@ export function pkg_import_lookup({lmod_self, pkg, lfile}){
     !in_test && console.warn('invalid import('+pkg.name+') format '+lfile, d);
     return '';
   }
+  // "browser" of package.json (a convention of the bundlers): a module that
+  // the pkg imports is, in a browser, another module ('name'), a file of
+  // the pkg ('./file'), or none (false: an empty module). The key is the
+  // import as it is written: 'name', 'name/path'
+  function get_browser(){
+    let b = pkg.browser;
+    if (!b || typeof b!='object')
+      return;
+    let d = b[u.name+u.path];
+    if (d===false)
+      return 'npm/lif-kernel/empty';
+    if (typeof d!='string' || d[0]=='/')
+      return;
+    if (d.startsWith('./'))
+      return lmod_self+'/'+d.slice(2);
+    return lfile_parse('npm/'+d) ? 'npm/'+d : undefined;
+  }
   let found = {};
   found.over = get_imp(pkg.lif?.overrides);
   found.over ||= get_imp(pkg.overrides);
   if (v)
     return found;
+  found.browser = get_browser();
   found.optional = get_imp(pkg.lif?.optionalDependencies);
   found.optional ||= get_imp(pkg.optionalDependencies);
   found.reg = get_imp(pkg.lif?.dependencies);
@@ -865,7 +888,10 @@ function lfile_is_open(lfile){
 // An override is checked again on what a dependency gave: net that is
 // lif-kernel/net by the dependencies of a parent is of the lif-kernel that
 // lpm_pkg (or a parent) overrides.
-export function lpm_import_lookup({lpm_pkg, lfile}){
+// "browser" of the pkg itself comes after the overrides, and before its
+// dependencies. What it gave (no_browser: not looked up again in it) is
+// looked up as an import of the pkg: its version is by the dependencies.
+export function lpm_import_lookup({lpm_pkg, lfile, no_browser}){
   let u;
   if (!(u = lfile_parse(lfile)))
     return;
@@ -880,6 +906,10 @@ export function lpm_import_lookup({lpm_pkg, lfile}){
     // self: optional -> reg -> peer -> dev
     let l = pkg_import_lookup({lmod_self: lpm_pkg.lmod, pkg: lpm_pkg.pkg,
       lfile});
+    if (l.browser && !no_browser){
+      return lpm_import_lookup({lpm_pkg, lfile: l.browser,
+        no_browser: true}) || l.browser;
+    }
     resolved = l.optional || l.reg || l.peer || l.dev;
     is_peer = !l.optional && !l.reg && !!l.peer;
   }
@@ -1187,6 +1217,30 @@ function test_lpm_import_lookup(){
     'npm/net', 'git/github.com/lif-zone/lif-kernel@main/net');
   assert_eq('local/K//net', lpm_import_lookup({lpm_pkg: bi,
     lfile: 'npm/net'}));
+  // browser of the pkg: false is an empty module, of the lif-kernel in use
+  t({browser: {fs: false}}, 'npm/fs', 'local/K//empty');
+  t({browser: {fs: false}}, 'npm/fs/promises');
+  t({browser: {'fs/promises': false}}, 'npm/fs/promises', 'local/K//empty');
+  t({browser: {'@sc/fs': false}}, 'npm/@sc/fs', 'local/K//empty');
+  t({browser: {net: false}}, 'npm/net', 'local/K//empty');
+  t({browser: {fs: false}, dependencies: {fs: '1.2.3'}}, 'npm/fs',
+    'local/K//empty');
+  t({browser: {fs: false}, overrides: {fs: '1.2.3'}}, 'npm/fs',
+    'npm/fs@1.2.3');
+  t({browser: './br.js'}, 'npm/fs');
+  // another module: its version is by the dependencies of the pkg
+  t({browser: {stream: 'stream-b'}}, 'npm/stream', 'npm/stream-b');
+  t({browser: {stream: 'stream-b'}, dependencies: {'stream-b': '^3.0.0'}},
+    'npm/stream', 'npm/stream-b@^3.0.0');
+  t({browser: {stream: 'stream-b/sub.js'},
+    dependencies: {'stream-b': '^3.0.0'}}, 'npm/stream',
+    'npm/stream-b@^3.0.0/sub.js');
+  t({browser: {stream: 'net'}}, 'npm/stream', 'local/K//net');
+  // a file of the pkg
+  t({browser: {ws: './br.js'}}, 'npm/ws', 'npm/app@1.0.0/br.js');
+  // not looked up again in browser
+  t({browser: {a: 'b', b: 'a'}}, 'npm/a', 'npm/b');
+  t({browser: {a: 'a'}, dependencies: {a: '1.0.0'}}, 'npm/a', 'npm/a@1.0.0');
   // an override on what a dependency gave: of the same pkg
   t = (pkg, parent, v)=>assert_eq(v, lpm_import_lookup({
     lpm_pkg: {lmod: 'npm/app@1.0.0', pkg, parent}, lfile: 'npm/net'}));
@@ -1667,6 +1721,9 @@ function test_lpm(){
   t({browser: './br', exports: './ex'}, '.', './ex');
   t({browser: {'./a' : './br'}}, './a', './br');
   t({browser: {'./a' : {default: './Def',  import: './Imp'}}}, './a', './Imp');
+  t({browser: {'./a': false}}, './a', 'npm:lif-kernel/empty');
+  t({browser: {'./a': false}}, './b');
+  t({browser: {'./a': false}, exports: {'./a': './ex'}}, './a', './ex');
   t({exports: {'./a': ['./b']}}, './a', './b');
   t({exports: {'./a': ['./b']}}, './a', './b');
   t({exports: {'./a': [{default: './c'}, './b']}}, './a', './c');

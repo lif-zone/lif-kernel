@@ -3289,3 +3289,15 @@ kernel.js: enable_fast_semver (default 0), one global setting.
 npm_ver_resolve() uses the fast way for a dependency (not the webapp itself,
 not with a date of dep_at_publish), and falls back to the version list.
 ---
+USER:
+The kernel should follow "browser": {"x": false} of package.json (an empty
+module), including the module name replacement ("stream": "other-module").
+
+CLAUDE:
+lpm.js: pkg_import_lookup() reads the browser field of the pkg for a module
+that the pkg imports: false -> lif-kernel/empty, 'name' -> that module (its
+version by the dependencies of the pkg), './file' -> a file of the pkg.
+lpm_import_lookup() uses it after the overrides and before the dependencies.
+pkg_exports_lookup(): browser {'./file': false} -> lif-kernel/empty. Tests
+added.
+---
