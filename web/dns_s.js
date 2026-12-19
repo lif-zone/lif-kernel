@@ -233,9 +233,9 @@ export function bind_error(what, port, address, err){
     err.code=='EADDRINUSE' ? 'the port is already in use' :
     err.code=='EADDRNOTAVAIL' ? 'not an address of this machine' :
     err.message;
-  return Error('failed to bind '+what+' port '+port+
+  return OA(Error('failed to bind '+what+' port '+port+
     (address ? ' on '+address : '')+': '+why+
-    (err.code ? ' ('+err.code+')' : ''));
+    (err.code ? ' ('+err.code+')' : '')), {code: err.code});
 }
 
 // throws when a port cannot be bound

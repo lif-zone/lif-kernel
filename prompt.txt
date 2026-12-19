@@ -3518,3 +3518,31 @@ CLAUDE:
 - the serve script of lif-coin, lif-wallet, lif-basic, lif-start,
   colab-editor, lif-os: npx lif-serve.
 ---
+USER:
+ports of serve and gateway, as serve/nextjs/vite: serve default 3000 (the
+gateway stays 1842), --port as -p, PORT of the environment. Print
+"Serving DIR" and "Local: http://localhost:PORT" before the port is bound;
+a failed bind comes after it, with how to choose another port, and exit.
+Every bind must succeed (localhost, and 443/80/53 of the gateway). Remove
+-p from the scripts.
+
+CLAUDE:
+- serve.js and gateway.js pass is_gateway: false/true (serve: a single
+  site, of the local directory; gateway: every site by its domain, none
+  local). server_lib.js takes from it the default port (3000 / 1842) and
+  the command name of the messages, and requires it.
+- web/server_lib.js: the port is -p/--port (also --port=N), then PORT of
+  the environment, then the default; an invalid one is an error. The url
+  map is no longer printed, and "SSL: off" only by the gateway. The two
+  lines are printed before the bind. port_error(): "Port N is already in
+  use." (or needs permission) + "Use another port: npx lif-serve -p N+1
+  (or: PORT=N+1 npx lif-serve)". Usage text: -p, --port, PORT.
+- web/dns_s.js bind_error(): keeps the error code.
+- package.json: the serve and gateway scripts without -p.
+- README, skills lif-serve and lif-port-app, test.html: the new defaults.
+- the serve script of lif-coin, lif-wallet, lif-basic, lif-start,
+  colab-editor, lif-os: "npx lif-serve" (no -p).
+- checked (3 seconds each, --no-peer): default 3000, -p, PORT, --port=
+  over PORT, PORT=abc (error), a taken port and port 80 (message, exit 1),
+  the gateway on a test port.
+---

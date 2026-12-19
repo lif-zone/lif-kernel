@@ -14,8 +14,9 @@ TS and JSX, and links the modules.
 
 ```
 cd my-app
-npx lif-serve            # http://localhost:1800
+npx lif-serve            # http://localhost:3000
 npx lif-serve -p 1812
+PORT=1812 npm run serve  # npm run takes -p for itself: PORT, or -- -p 1812
 ```
 
 - The directory needs a `package.json` with a `name`. Its `lif.webapp` is
@@ -23,17 +24,21 @@ npx lif-serve -p 1812
 - Open `http://localhost:PORT/`. The server listens on 127.0.0.1 only.
 - The first load installs the service worker and fetches all the packages:
   it is slow. The next loads are fast.
-- Each LIF project has its own port in its `serve` script
-  (`npm run serve`), so that several run at once. Default: 1800.
+- Default port: 3000. The `serve` script of a project gives no port
+  (`"serve": "npx lif-serve"`). To run several at once, give each a port.
+- It prints `Serving DIR` and `Local: http://localhost:PORT`, then binds
+  the port. A port that is taken: an error with how to choose another, and
+  it exits.
 
 ## gateway: every LIF app, by its domain
 
 ```
-npx lif-gateway -p 3000   # default port: 1842
+npx lif-gateway           # http://localhost:1842
+npx lif-gateway -p 3000
 ```
 
-Open `http://localhost:3000`. LIF domains are subdomains:
-`wallet.localhost:3000`, `explorer.localhost:3000`.
+Open `http://localhost:1842`. LIF domains are subdomains:
+`wallet.localhost:1842`, `explorer.localhost:1842`.
 
 `--domain`, `--ip`, `--ip-nat`, `--mx`, `--conf` make it a public node: it
 then serves DNS, and asks for real SSL certificates. Never use `--domain`
@@ -43,7 +48,7 @@ in a test.
 
 | Option | Meaning |
 |---|---|
-| `-p PORT` | the port |
+| `-p PORT`, `--port PORT` | the port. Also `PORT` of the environment. Default: 3000 of `serve`, 1842 of the gateway |
 | `--no-peer` | no connection to other LIF servers. For a test |
 | `--peer PEER[,PEER]` | connect to these LIF servers, in place of the default ones. PEER: a url (`ws://localhost:1812/.lif.net`), `local` (the gateway of this machine, `ws://localhost:1842/.lif.net`), or `default` (the default ones, to add to them). Can be given several times |
 | `-m URL_PATH FILE_PATH` | serve one more directory or file |

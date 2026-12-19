@@ -44,20 +44,23 @@ a domain and use it in any LIF participating site nodes
 A single command runs everything:
 
 ```
-$ npx lif-gateway -p 3000
+$ npx lif-gateway
 ```
 
-Open http://localhost:3000 in the browser, and start surfing to LIF sites.
+Open http://localhost:1842 in the browser, and start surfing to LIF sites.
 
-Now all LIF domains are served from there: `wallet.localhost:3000`,
-`explorer.localhost:3000` etc.
+Now all LIF domains are served from there: `wallet.localhost:1842`,
+`explorer.localhost:1842` etc.
 
 Serve a webapp that you develop, from its directory:
 
 ```
 $ cd my-app
-$ npx lif-serve -p 3000
+$ npx lif-serve
 ```
+
+Open http://localhost:3000. Another port: `npx lif-serve -p 5000`, or
+`PORT=5000 npm run serve`.
 
 ## Write a webapp
 

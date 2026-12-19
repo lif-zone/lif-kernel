@@ -46,4 +46,4 @@ let peers = [
   'https://zon.life/.lif.net',
   'https://fartyfart.com/.lif.net',
 ];
-server({map, root, peers, port: 1800});
+server({map, root, peers, is_gateway: false});

@@ -376,6 +376,27 @@ async function server_listen(server, what, port, address){
   server.off('error', on_error);
 }
 
+// is_gateway false: serve - a single site, of the local directory.
+// is_gateway true: gateway - every site, by its domain ('*'). none of them
+// is local.
+function port_default(){
+  return g_opt.is_gateway ? 1842 : 3000;
+}
+function cmd_name(){
+  return g_opt.is_gateway ? 'lif-gateway' : 'lif-serve';
+}
+
+// the port of localhost cannot be bound: why, and how to choose another
+function port_error(port, err){
+  let cmd = 'npx '+cmd_name();
+  let other = port<1024 ? port_default() : port+1;
+  let why = err.code=='EADDRINUSE' ? 'Port '+port+' is already in use.' :
+    err.code=='EACCES' ? 'Port '+port+' needs permission (a port below '+
+    '1024 needs sudo).' : err.message;
+  return Error(why+'\nUse another port: '+cmd+' -p '+other+'   (or: PORT='+
+    other+' '+cmd+')');
+}
+
 // ssl: {ip, ip_nat, domain, mx} given by --ip --ip-nat --domain --mx --conf,
 // or none
 // Throws when a port cannot be bound.
@@ -392,13 +413,19 @@ async function server_init({port, ssl}){
     let server_redir = http.createServer(http_redirect_https);
     await server_listen(server_redir, 'http', 80);
     console.log('Service http://DOMAIN (port 80) redirect https://DOMAIN');
-  } else
+  } else if (g_opt.is_gateway)
     console.log('SSL: off (--domain DOMAIN to enable auto cert generation)');
-  // localhost: local lif server, and dev server
+  // localhost: local lif server, and dev server. Printed before the port is
+  // bound: a failure to bind comes after it
   server = http.createServer(http_listener);
   server.on('upgrade', ws_upgrade_accept);
-  await server_listen(server, 'http', port, '127.0.0.1');
-  console.log(`Serving ${g_opt.root} on http://localhost:${port}`);
+  console.log('Serving '+path.resolve(g_opt.root));
+  console.log('Local: http://localhost:'+port);
+  try {
+    await server_listen(server, 'http', port, '127.0.0.1');
+  } catch(err){
+    throw port_error(port, err);
+  }
   // all the ports are bound: certificates may be asked for
   certs_start?.();
 }
@@ -414,7 +441,6 @@ async function start_web(){
     map['/index.html'] = lif_kernel+'/index.html';
   if (!map['/favicon.ico'])
     map['/favicon.ico'] = lif_kernel+'/favicon.ico';
-  console.log(map);
   await server_init({port: g_opt.port, ssl: g_opt.ssl});
 }
 
@@ -440,11 +466,15 @@ function conf_read(file){
 const peer_local = 'ws://localhost:1842/.lif.net';
 export function usage(){
   console.error('lif-kernel usage:');
+  console.error('  npx lif-serve: lif-kernel serve');
+  console.error('  npx lif-gateway: lif-kernel gateway');
   console.error('  lif-kernel serve [-p PORT] [--peer PEER[,PEER]]');
   console.error('    [--no-peer]');
   console.error('  lif-kernel gateway [-p PORT] [--domain DOMAIN[,DOMAIN]]');
   console.error('    [--ip IP[,IP]] [--ip-nat] [--mx MX] [--conf PATH]');
   console.error('    [--peer PEER[,PEER]] [--no-peer]');
+  console.error('  -p, --port: the port on localhost. default: 3000 of');
+  console.error('    serve, 1842 of gateway. also by PORT of the environment');
   console.error('  --peer: connect to these LIF servers, in place of the');
   console.error('    default ones. PEER: a url (https://host/.lif.net), local');
   console.error('    (the gateway of this machine, port 1842), or default');
@@ -479,11 +509,14 @@ async function _run(opt){
   let a, v;
   let conf_file, conf_cli = {};
   OA(g_opt, opt);
+  if (typeof g_opt.is_gateway!='boolean')
+    throw Error('server: is_gateway must be true or false');
   let map = g_opt.map = {...opt?.map||{}};
   let peers_default = g_opt.peers||[], peers_cli;
   let lifnet_opt = {uplink: opt.uplink ?? 'default'};
   g_opt.root = opt.root||process.cwd();
-  g_opt.port = opt.port||1842;
+  // the port: -p/--port, then PORT of the environment, then the default
+  g_opt.port = +(process.env.PORT||port_default());
   g_opt.js_map = true;
   argv.shift();
   argv.shift();
@@ -496,7 +529,8 @@ async function _run(opt){
       g_opt.js_map = false;
     else if (a=='-s' || a=='--ssl')
       throw '--ssl was replaced by --domain DOMAIN';
-    else if (v=str.starts(a, '--ip=', '--domain=', '--conf=', '--mx='))
+    else if (v=str.starts(a, '--ip=', '--domain=', '--conf=', '--mx=',
+      '--port='))
       argv.unshift(v.start.slice(0, -1), v.rest);
     else if (a=='--ip')
       conf_cli.ip = argv.shift();
@@ -534,6 +568,8 @@ async function _run(opt){
   }
   if (argv.length)
     throw {usage: true, message: 'invalid args '+JSON.stringify(argv)};
+  if (!Number.isInteger(g_opt.port) || g_opt.port<1 || g_opt.port>65535)
+    throw 'invalid port (-p PORT, or PORT in the environment)';
   // what the gateway serves: the conf file, then the command line over it
   let ssl = {...(conf_file ? conf_read(conf_file) : {})};
   for (let k in conf_cli){

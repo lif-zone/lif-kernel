@@ -40,7 +40,7 @@ tool does for the app: LIF has to do each of these in another way.
     "./vite.svg": "./public/vite.svg"
   }
 },
-"scripts": {"serve": "npx lif-serve -p 1812"}
+"scripts": {"serve": "npx lif-serve"}
 ```
 
 `index.html` has `<script type="module" src="/src/main.tsx">`. The
