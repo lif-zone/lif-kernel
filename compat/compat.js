@@ -33,7 +33,7 @@ export const assert = function(val, msg){
     console.error(msg);
     debugger; // eslint-disable-line no-debugger
   }
-  throw AssertionError('assert '+msg);
+  throw new AssertionError('assert '+msg);
 };
 assert.debugger_break = true;
 
