@@ -3317,3 +3317,17 @@ CLAUDE:
 package.json exports: "./node_env": "./compat/node_env.js", in place of the
 old "./compat/node_env.js" export.
 ---
+USER:
+I would like lif-serve to 'work by default'. keep --no-peer. --peer local
+means localhost:1842. support comma, and several --peer. --peer
+default,PEER1,PEER2 adds PEER1 and PEER2 to the default list of peers.
+
+CLAUDE:
+- web/serve.js: the default peers are the three public LIF servers of the
+  gateway (was only ws://localhost:1842/.lif.net).
+- web/server_lib.js: --peer PEER[,PEER]: the first --peer replaces the
+  default peers. PEER: a url, local (ws://localhost:1842/.lif.net) or default
+  (the default peers). several --peer add up. --peer with no value: an
+  error. usage() lists --peer and --no-peer.
+- .claude/skills/lif-serve/SKILL.md: the two peer lines updated.
+---

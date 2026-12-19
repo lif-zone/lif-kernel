@@ -40,7 +40,10 @@ let conf = {
 };
 map['/index.html'] = {path: dirname+'/../index.html', tr: {__CONF__: conf}};
 map['/'+pkg.name] = '.';
+// as the gateway. --peer local: only the gateway of this machine
 let peers = [
-  'ws://localhost:1842/.lif.net',
+  'https://lifnet.net/.lif.net',
+  'https://zon.life/.lif.net',
+  'https://fartyfart.com/.lif.net',
 ];
 server({map, root, peers, port: 1800});

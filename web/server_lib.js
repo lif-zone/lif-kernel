@@ -436,11 +436,20 @@ function conf_read(file){
   return conf;
 }
 
+// the gateway of this machine: --peer local
+const peer_local = 'ws://localhost:1842/.lif.net';
 export function usage(){
   console.error('lif-kernel usage:');
-  console.error('  lif-kernel serve [-p PORT]');
+  console.error('  lif-kernel serve [-p PORT] [--peer PEER[,PEER]]');
+  console.error('    [--no-peer]');
   console.error('  lif-kernel gateway [-p PORT] [--domain DOMAIN[,DOMAIN]]');
   console.error('    [--ip IP[,IP]] [--ip-nat] [--mx MX] [--conf PATH]');
+  console.error('    [--peer PEER[,PEER]] [--no-peer]');
+  console.error('  --peer: connect to these LIF servers, in place of the');
+  console.error('    default ones. PEER: a url (https://host/.lif.net), local');
+  console.error('    (the gateway of this machine, port 1842), or default');
+  console.error('    (the default ones). can be given several times');
+  console.error('  --no-peer: connect to no LIF server');
   console.error('  --domain: serve these domains: their DNS (port 53), SSL');
   console.error('    certificates, https (443) and http (80)');
   console.error('  --ip: the addresses to serve on. default: all the public');
@@ -471,6 +480,7 @@ async function _run(opt){
   let conf_file, conf_cli = {};
   OA(g_opt, opt);
   let map = g_opt.map = {...opt?.map||{}};
+  let peers_default = g_opt.peers||[], peers_cli;
   let lifnet_opt = {uplink: opt.uplink ?? 'default'};
   g_opt.root = opt.root||process.cwd();
   g_opt.port = opt.port||1842;
@@ -503,9 +513,22 @@ async function _run(opt){
     else if (a=='--no-peer'){
       delete lifnet_opt.uplink;
       delete g_opt.peers;
+      peers_cli = false;
     } else if (a=='--peer'){
-      let peer_url = argv.shift();
-      g_opt.peers = [...(g_opt.peers||[]), peer_url];
+      if (!(v = argv.shift()))
+        throw {usage: true, message: '--peer needs a peer'};
+      // the first --peer replaces the default peers
+      if (!peers_cli)
+        g_opt.peers = [];
+      peers_cli = true;
+      for (let url of v.split(',')){
+        if (url=='default')
+          g_opt.peers.push(...peers_default);
+        else if (url=='local')
+          g_opt.peers.push(peer_local);
+        else
+          g_opt.peers.push(url);
+      }
     } else
       throw {usage: true, message: 'invalid arg '+a};
   }

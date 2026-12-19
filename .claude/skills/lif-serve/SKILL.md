@@ -45,12 +45,11 @@ in a test.
 |---|---|
 | `-p PORT` | the port |
 | `--no-peer` | no connection to other LIF servers. For a test |
-| `--peer URL` | connect to this LIF server: `ws://localhost:1812/.lif.net` |
+| `--peer PEER[,PEER]` | connect to these LIF servers, in place of the default ones. PEER: a url (`ws://localhost:1812/.lif.net`), `local` (the gateway of this machine, `ws://localhost:1842/.lif.net`), or `default` (the default ones, to add to them). Can be given several times |
 | `-m URL_PATH FILE_PATH` | serve one more directory or file |
 
-Without `--no-peer`, `serve` connects to the gateway of this machine
-(`ws://localhost:1842/.lif.net`), and the gateway connects to the public
-LIF nodes.
+Without `--no-peer` and `--peer`, `serve` and the gateway connect to the
+public LIF nodes. `--peer local`: only to the gateway of this machine.
 
 ## The published kernel or a local one
 
