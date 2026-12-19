@@ -3546,3 +3546,13 @@ CLAUDE:
   over PORT, PORT=abc (error), a taken port and port 80 (message, exit 1),
   the gateway on a test port.
 ---
+USER:
+update all the places that link to these two URLs (mine, get_domain)
+
+CLAUDE:
+links to the wallet use the new urls: /mine (was /?mine) and
+/get_domain?domain=NAME&webapp=SRC (was /?get_domain=NAME&webapp=SRC).
+lif-kernel: hi.js, tmp.js, README.md. lif-coin: browser/app.jsx,
+README.md. Also lif-start (sites.js, README.md) and BlueWallet-web
+(web/README.md).
+---

@@ -119,8 +119,8 @@ function input_webapp(){
         return input.focus();
       if (!name)
         return domain.focus();
-      window.location = tmp_url('wallet')
-        +qs_enc({get_domain: name+domain_ending(), webapp});
+      window.location = tmp_url('wallet')+'get_domain'
+        +qs_enc({domain: name+domain_ending(), webapp});
     };
     h2.querySelector('button.reg').addEventListener('click', reg);
     domain.addEventListener('keydown', e=>{ if (e.key=='Enter') reg(); });

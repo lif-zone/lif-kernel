@@ -357,7 +357,7 @@ request, so that we can include your domain.
 | Source Code | Live | What it is |
 |-------------|------|------------|
 | [lif-wallet](https://github.com/lif-zone/lif-wallet) | [wallet.pub.site](https://wallet.pub.site) | Lifcoin wallet: send, receive, register domains |
-| [lif-wallet](https://github.com/lif-zone/lif-wallet) | [wallet.pub.site/?mine](https://wallet.pub.site/?mine) | Lifcoin miner, in the browser |
+| [lif-wallet](https://github.com/lif-zone/lif-wallet) | [wallet.pub.site/mine](https://wallet.pub.site/mine) | Lifcoin miner, in the browser |
 | [lif-explorer](https://github.com/lif-zone/lif-explorer) | [explorer.pub.site](https://explorer.pub.site) | Blockchain explorer |
 | [lif-whois](https://github.com/lif-zone/lif-whois) | [whois.pub.site](https://whois.pub.site) | WHOIS for LIF domain names |
 | [lif-coin](https://github.com/lif-zone/lif-coin) | [fullnode.pub.site](https://fullnode.pub.site) | Lifcoin full node, in the browser |
