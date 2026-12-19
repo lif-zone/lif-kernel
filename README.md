@@ -5,6 +5,7 @@
 [cjs/amd/esm](#lif-handles-cjsamdesm) +
 [jsx/tsx](#lif-transpiles-jsxtsx) +
 [nextjs/express/serve](#lif-replaces-nextjsexpressserve) +
+[what it implements of each](#what-lif-implements-of-each-tool) +
 [NodeJS](#lif-provides-nodejs-networking) +
 [app serving](#lif-replaces-app-serving) +
 [dns](#lif-is-a-dns-server) +
@@ -132,6 +133,134 @@ all the magic happens: the service worker handles all the requests to
   In LIF it needs none of them: [explorer.lif.net](https://explorer.lif.net)
 - serve: there is no need for a static file server (`npx serve`) to serve
   the files of your site.
+
+## What LIF implements of each tool
+
+LIF aims to run a project of any of these as it is, from its source code.
+This is what it implements of each one today, with projects that use it.
+
+### Browsers
+
+LIF adds nothing to the language: the code that runs is standard ESM, in
+the browser's own module system.
+
+- `import`, `export` and dynamic `import()`.
+- Import attributes: `import style from './a.css' with {type: 'css'}` and
+  `import data from './a.json' with {type: 'json'}`.
+- `import.meta.url` and `import.meta.resolve('./logo.svg')`: any file of
+  any package is a URL.
+- Web Workers and service workers.
+
+Examples: [lif-basic](https://github.com/lif-zone/lif-basic) (three files),
+a css import with an attribute in
+[lif-coin/browser/main.tsx](https://github.com/lif-zone/lif-coin/blob/master/browser/main.tsx),
+`import.meta.resolve()` in
+[lif-wallet/wallet.jsx](https://github.com/lif-zone/lif-wallet/blob/main/wallet.jsx).
+
+### NodeJS
+
+- `require()`: at the top of a file, under a condition
+  (`process.env.NODE_ENV`), and inside a function.
+- `require()` of an ES module and `import` of a CommonJS module
+  ([cjs/amd/esm](#lif-handles-cjsamdesm)).
+- The `exports`, `main`, `module` and `browser` fields of `package.json`.
+- NodeJS modules that LIF gives, with no line in `package.json`: `events`,
+  `net`, `tls`, `dns`, `path`, `os`, `process`, `tty`, `vm`, `punycode`,
+  `domain`, `constants`, `console`, `querystring`, `assert`. Each also by
+  its `node:` name (`node:path`).
+- Other NodeJS modules (`crypto`, `stream`, `http`, `zlib`, `util`) are
+  taken from npm by a line in `package.json`.
+- `import 'lif-kernel/node_env'` sets the globals of NodeJS: `process`,
+  `Buffer`, `global`, `setImmediate`.
+
+Examples: [lif-coin](https://github.com/lif-zone/lif-coin) is a NodeJS full
+node (a fork of bcoin) that runs in the browser: the globals in
+[browser/_main.js](https://github.com/lif-zone/lif-coin/blob/master/browser/_main.js),
+the NodeJS modules from npm in the `lif` section of its
+[package.json](https://github.com/lif-zone/lif-coin/blob/master/package.json).
+Sockets: [BlueWallet web/tls_secure.js](https://github.com/lif-zone/BlueWallet/blob/master/web/tls_secure.js).
+
+### npm / yarn
+
+There is no `npm install`, no `node_modules` and no lock file. LIF reads
+the `package.json` of the app and of every package it loads, and fetches
+each file when it is imported.
+
+- `dependencies`, `devDependencies`, `peerDependencies`,
+  `optionalDependencies` and `overrides`.
+- Versions: exact, semver ranges (`^1.2.0`, `>=4.17.0 <5`), tags (`next`).
+- `npm:name@version` (a package under another name), `github:user/repo`,
+  `gitlab:user/repo`, a git commit (`#commit`), `file:./dir`.
+- What is for LIF only is in a `lif` section of `package.json`, which npm
+  and yarn do not read.
+
+Example: the dependencies in the
+[package.json of lif-wallet](https://github.com/lif-zone/lif-wallet/blob/main/package.json)
+are regular npm ones, and the wallet runs from them:
+[wallet.pub.site](https://wallet.pub.site)
+
+### browserify
+
+- The `browser` field of `package.json`: another main file, another file or
+  package in place of one (`"./lib/a": "./lib/a-browser.js"`), and none
+  (`false`: an empty module).
+- The NodeJS modules that browserify gives: see NodeJS above.
+- A transform (babelify) is a rule in the `lif` section:
+  `"transform": {"./client/**/*.js": {"type": "jsx"}}`.
+
+Examples: the `browser` field in the
+[package.json of lif-coin](https://github.com/lif-zone/lif-coin/blob/master/package.json).
+[lif-explorer](https://github.com/lif-zone/lif-explorer) was built with
+browserify and babelify: its
+[package.json](https://github.com/lif-zone/lif-explorer/blob/master/package.json)
+and its entry
+[client/src/run-lif.js](https://github.com/lif-zone/lif-explorer/blob/master/client/src/run-lif.js).
+
+### webpack
+
+- `import './a.css'` adds the css to the page.
+- `import icon from './icon.png'` gives the URL of the file, by a rule in
+  the `lif` section: `"transform": {"./**/*.png": {"type": "url"}}`.
+- `process.env.NODE_ENV` conditions around a `require()`.
+- `resolve.alias`: a name is a directory or another package
+  (`"components": "./components"` in `lif.dependencies`).
+- `resolve.extensions`: `"alt": [".js", ".tsx", "/index.js"]`.
+
+Examples: the aliases and extensions in the
+[package.json of lif-os](https://github.com/lif-zone/lif-os/blob/main/package.json),
+the image rule in the
+[package.json of BlueWallet](https://github.com/lif-zone/BlueWallet/blob/master/package.json).
+
+### vite
+
+- `index.html` is the entry: `"webapp": "./index.html"`.
+- `ts`, `tsx` and `jsx` files, transpiled when they are imported. No dev
+  server.
+- `import url from './file.png?url'` and `?worker`.
+- The `public` directory: `"web_exports": {"./*": "./public/*"}`.
+
+Example: [colab-editor](https://github.com/lif-zone/colab-editor) is a vite
+app. Its `lif` section:
+[package.json](https://github.com/lif-zone/colab-editor/blob/master/package.json),
+its entry:
+[src/main_lif.tsx](https://github.com/lif-zone/colab-editor/blob/master/src/main_lif.tsx).
+It runs at [colab-editor.pub.site](https://colab-editor.pub.site)
+
+### nextjs
+
+- The client side code of a nextjs app runs as it is, with no `next build`
+  and no `next dev`.
+- A page is the entry: `"webapp": "./pages/lif_main.tsx"`.
+- Imports without an extension, and imports by a directory name
+  (`components/...`), as in nextjs: see webpack above.
+- The `public` directory: `web_exports`.
+
+Example: [lif-os](https://github.com/lif-zone/lif-os) is a nextjs app. Its
+`lif` section:
+[package.json](https://github.com/lif-zone/lif-os/blob/main/package.json),
+its entry:
+[pages/lif_main.tsx](https://github.com/lif-zone/lif-os/blob/main/pages/lif_main.tsx).
+It runs at [os.lif.net](https://os.lif.net)
 
 ## LIF provides NodeJS networking
 
