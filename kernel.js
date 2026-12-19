@@ -324,12 +324,16 @@ let lpm_pkg_root;
 let lpm_pkg_t = {};
 let lpm_file_t = {};
 
+// './file.png?url' + '?mjs' -> './file.png?url&mjs'
+function imp_qs_add(imp, qs){
+  return imp.includes('?') ? imp+'&'+qs.slice(1) : imp+qs;
+}
+
 function tr_import_lpm({imp, imported, lfile_self, pkg}){
   let v = lfile_imp_rel(imp, lfile_self);
   let q = {};
   q.imp = imported?.join(',') || '';
-  v += qs_enc(q);
-  return v;
+  return imp_qs_add(v, qs_enc(q));
 }
 
 function tr_mjs_import(f){
@@ -338,7 +342,7 @@ function tr_mjs_import(f){
     let imp = d.module;
     if (url_uri_type(imp)=='rel'){
       let qs = d.is_json ? '?json' : d.is_css ? '?css' : '?mjs';
-      s.splice(d.start, d.end, json(imp+qs));
+      s.splice(d.start, d.end, json(imp_qs_add(imp, qs)));
       continue;
     }
     _v = d.is_css ? lfile_imp_rel(imp, f.lfile)+'?css' :
@@ -432,6 +436,13 @@ function mjs_import_cjs(path, q){
 // the page
 function mjs_import_css(path){
   return `await globalThis.$lif.boot.import_css(${json(path)});\n`;
+}
+
+// import url from './file.png?url', or a file of {type: 'url'} in
+// lif.transform: the url of the file. not a web standard: as vite ?url,
+// and as vite and webpack for an image
+function mjs_export_url(path){
+  return `export default ${json(path)};\n`;
 }
 
 function mjs_import_amd(path, q){
@@ -1159,6 +1170,11 @@ async function responce_tr_send({f, qs, lfile}){
   // and for import ... with {type: 'css'} (?css)
   if (ext=='css')
     return {body: mjs_import_css('/.lif/'+lfile), ext: 'js', cache};
+  if (q.has('url') || pkg_transform_type(f.lpm_pkg?.pkg||{},
+    T_lfile_parse(lfile).path)=='url')
+  {
+    return {body: mjs_export_url('/.lif/'+lfile), ext: 'js', cache};
+  }
   ext = 'js';
   let v;
   let js = await file_tsx_to_js(f);
@@ -1789,6 +1805,18 @@ function test_kernel(){
   t('a/file.xjs', ['.xjs', '.js'], undefined);
   t('a/file.ico', ['.xjs'], ['.xjs']);
   t('a/file.abcxyz', ['.xjs'], ['.xjs']);
+  t = (imp, qs, v)=>assert_obj_f(v, imp_qs_add(imp, qs));
+  t('./a.js', '?mjs', './a.js?mjs');
+  t('./a.png?url', '?mjs', './a.png?url&mjs');
+  t('../.lif.imp/p/a.png?url', '?imp=a,b', '../.lif.imp/p/a.png?url&imp=a,b');
+  t = (transform, path, v)=>assert_obj_f(v,
+    pkg_transform_type({lif: {transform}}, path));
+  t(undefined, '/a.png', undefined);
+  t({'./lib/**/*.png': {type: 'url'}}, '/lib/a.png', 'url');
+  t({'./lib/**/*.png': {type: 'url'}}, '/lib/x/y/a.png', 'url');
+  t({'./lib/**/*.png': {type: 'url'}}, '/lib/a.js', undefined);
+  t({'./lib/**/*.png': {type: 'url'}}, '/src/a.png', undefined);
+  t({'./src/**/*.js': {type: 'jsx'}}, '/src/a.js', 'jsx');
 }
 test_kernel();
 

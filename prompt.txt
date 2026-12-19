@@ -3331,3 +3331,23 @@ CLAUDE:
   error. usage() lists --peer and --no-peer.
 - .claude/skills/lif-serve/SKILL.md: the two peer lines updated.
 ---
+USER:
+image imports (import icon from './x.png') of packages written for bundlers:
+implement the rule ("type": "url" in lif.transform) together with the ?url
+form.
+
+CLAUDE:
+- kernel.js responce_tr_send(): an imported file (?mjs, ?imp) with ?url, or
+  whose lif.transform type is url, is answered with a module
+  `export default "/.lif/<lfile>";` (mjs_export_url()). The file is not
+  parsed.
+- kernel.js imp_qs_add(): the query added to an import (?mjs, ?imp=...) is
+  joined with & when the import already has one: './a.png?url' ->
+  './a.png?url&mjs' (was './a.png?url?mjs'). Used in tr_mjs_import() and
+  tr_import_lpm().
+- kernel.js test_kernel(): tests of imp_qs_add() and of pkg_transform_type().
+- .claude/skills/lif-package-json/SKILL.md: "type": "url" and ?url.
+Tested with BlueWallet-web: its 12 image import patches of
+@react-navigation/elements and /drawer replaced by a json patch with the
+rule: the app shows as before, and the imports give the urls.
+---

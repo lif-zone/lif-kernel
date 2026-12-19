@@ -155,6 +155,17 @@ Handles files as another type, by a glob:
 "transform": {"./src/**/*.js": {"type": "jsx"}}
 ```
 
+`"type": "url"`: an import of the file gives its url, as vite and webpack do
+for an image. For a package that has `import icon from './icon.png'`:
+
+```json
+"transform": {"./lib/**/*.png": {"type": "url"}}
+```
+
+One import can ask the same with `?url`:
+`import icon from './icon.png?url'`. Neither is a web standard: in your own
+code use `import.meta.resolve('./icon.png')`.
+
 ## A full example
 
 `package.json` of [colab-editor](https://github.com/lif-zone/colab-editor):
