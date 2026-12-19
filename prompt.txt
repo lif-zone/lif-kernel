@@ -3466,3 +3466,26 @@ CLAUDE:
   empty. A node: name not in the table, and node:assert/strict: 404.
 - skills lif-port-app, lif-package-json: the node: names.
 ---
+USER:
+handle assert/strict. A name with a path as a dependency line
+("assert/strict": ...), as an import map of a browser has. The only added
+work for an import without a sub-path: 'if (path_key)'.
+
+CLAUDE:
+- lpm.js pkg_import_lookup(): path_key = name+path (undefined without a
+  path). get_imp() looks for it first, in every list (dependencies,
+  overrides, ...): the target is used as it is, no path added. Self-tests
+  added. Timed: without a sub-path at the level of before.
+- kernel.js builtin_nodejs: 'assert/strict': 'npm:lif-kernel/assert_strict'
+  (and node:assert/strict by the node: loop).
+- compat/assert_strict.js (new): default assert.strict of 'assert', and its
+  18 functions by name. package.json: export ./assert_strict, files.
+- checked in an app without overrides: assert/strict and
+  node:assert/strict load and are assert.strict; equal(1,'1') throws there
+  and not in plain assert. lif-coin loads as before.
+- limit: an app with its own "assert" line gets assert@x/strict (404): its
+  line answers before the built-in. It can add the assert/strict line.
+- not in npm assert 2.1.0 (newer nodejs): CallTracker,
+  partialDeepStrictEqual, Assert.
+- skills lif-package-json, lif-port-app; README (Browsers, NodeJS).
+---

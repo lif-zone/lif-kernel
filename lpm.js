@@ -828,8 +828,15 @@ export function pkg_import_lookup({lmod_self, pkg, lfile}){
     return {};
   let npm_imp = u.name;
   let v = u.ver;
+  // "name/path" as a key (as in an import map): this import exactly. Its
+  // target is used as it is, no path is added to it
+  let path_key = u.path ? npm_imp+u.path : undefined;
   function get_imp(deps, is_peer){
     let d, v;
+    if (path_key && (d = deps?.[path_key])){
+      return npm_import_parse({lmod_self, lfile: u.lmod, dep: d,
+        pkg_name: pkg.name});
+    }
     if (!(d = deps?.[npm_imp]))
       return;
     if (v = npm_import_parse({lmod_self, lfile, dep: d, pkg_name: pkg.name}))
@@ -1865,6 +1872,7 @@ function test_lpm(){
       overrides: {overg: '2.0.0'},
     },
     dependencies: {pages: './pages', loc: 'local:/loc//', react: '^18.3.1',
+      'react/jsx': 'npm:other@1.0.0/x.js', 'pages/a.js': './b.js',
       dom: '>=18.3.1', os: '.lif/git/github.com/repo/mod', over: '1.0.0'},
     peerDependencies: {react_p: '^18.3.1', dom_p: '>=18.3.1'},
     overrides: {glb: '1.2.0', overg: '1.0.0'},
@@ -1882,6 +1890,9 @@ function test_lpm(){
   t('npm/loc/file.js', {reg: 'local/loc//file.js'});
   t('npm/react', {reg: 'npm/react@^18.3.1'});
   t('npm/react/index.js', {reg: 'npm/react@^18.3.1/index.js'});
+  t('npm/react/jsx', {reg: 'npm/other@1.0.0/x.js'});
+  t('npm/react/jsx/deep', {reg: 'npm/react@^18.3.1/jsx/deep'});
+  t('npm/pages/a.js', {reg: 'npm/lif_os/b.js'});
   t('npm/dom', {reg: 'npm/dom@>=18.3.1'});
   t('npm/react_p', {peer: 'npm/react_p@^18.3.1'});
   t('npm/dom_p', {peer: 'npm/dom_p@>=18.3.1'});

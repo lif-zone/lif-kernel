@@ -85,6 +85,19 @@ The version, or the place, of a module that the app or its packages import.
 | `npm:name`, `npm:name@ver`, `npm:name@ver/file` | another npm package, or a file of it |
 | `github:user/repo#ref` | a git repository. Also `gitlab:` |
 
+A key may be a name with a path, as in an import map of a browser. It is
+for that import exactly, and its value is used as it is (no path is added):
+
+```json
+"dependencies": {
+  "assert/strict": "npm:lif-kernel/assert_strict",
+  "components/old.js": "./components/new.js"
+}
+```
+
+It comes before the line of the name: `assert/strict` goes by this line,
+`assert` and `assert/other` by the `assert` line. Also in `overrides`.
+
 How an import of `name` is resolved:
 
 1. `overrides` of the package that imports, or of a package that loaded it
@@ -96,7 +109,8 @@ How an import of `name` is resolved:
 4. The table of the kernel for nodejs modules (`events`, `net`, `tls`,
    `dns`, `path`, `os`, `process`, `tty`, `vm`, `punycode`, `domain`,
    `constants`, `console`, `querystring`): `lif-kernel/<name>`.
-   `assert` in this table is the npm package `assert@2.1.0`.
+   `assert` in this table is the npm package `assert@2.1.0`, and
+   `assert/strict` is its strict mode.
    Each name is there also as `node:<name>`: `node:path` asks explicitly
    for the one of nodejs, so a `path` line of the app does not catch it,
    and a `node:path` line does.

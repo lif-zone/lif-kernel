@@ -117,7 +117,8 @@ A package asks for a nodejs module (`util`, `fs`, `stream`).
 - The kernel has its own `events`, `net`, `tls`, `dns`, `path`, `os`,
   `process`, `tty`, `vm`, `punycode`, `domain`, `constants`, `console`,
   `querystring`.
-- `assert` is given by the kernel as the npm package `assert@2.1.0`.
+- `assert` is given by the kernel as the npm package `assert@2.1.0`, and
+  `assert/strict` with it.
 - Each of these is also given by its `node:` name (`node:path`). An app's
   own `path` line does not change `node:path`; its own `node:path` line
   does.

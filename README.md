@@ -150,6 +150,8 @@ the browser's own module system.
 - `import.meta.url` and `import.meta.resolve('./logo.svg')`: any file of
   any package is a URL.
 - Web Workers and service workers.
+- As in an import map, a name with a path can be mapped by itself:
+  `"assert/strict": "npm:lif-kernel/assert_strict"` in `lif.dependencies`.
 
 Examples: [lif-basic](https://github.com/lif-zone/lif-basic) (three files),
 a css import with an attribute in
@@ -166,8 +168,8 @@ a css import with an attribute in
 - The `exports`, `main`, `module` and `browser` fields of `package.json`.
 - NodeJS modules that LIF gives, with no line in `package.json`: `events`,
   `net`, `tls`, `dns`, `path`, `os`, `process`, `tty`, `vm`, `punycode`,
-  `domain`, `constants`, `console`, `querystring`, `assert`. Each also by
-  its `node:` name (`node:path`).
+  `domain`, `constants`, `console`, `querystring`, `assert`,
+  `assert/strict`. Each also by its `node:` name (`node:path`).
 - Other NodeJS modules (`crypto`, `stream`, `http`, `zlib`, `util`) are
   taken from npm by a line in `package.json`.
 - `import 'lif-kernel/node_env'` sets the globals of NodeJS: `process`,

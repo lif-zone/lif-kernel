@@ -1511,6 +1511,7 @@ let builtin_nodejs = {
   console: 'npm:lif-kernel/console',
   querystring: 'npm:lif-kernel/querystring',
   assert: 'npm:assert@2.1.0',
+  'assert/strict': 'npm:lif-kernel/assert_strict',
 };
 function builtin_nodejs_init(){
   // support node:util node:events...
