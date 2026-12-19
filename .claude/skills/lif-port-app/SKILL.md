@@ -115,7 +115,8 @@ package that are used (here `./resources/*`, for its css).
 A package asks for a nodejs module (`util`, `fs`, `stream`).
 
 - The kernel has its own `events`, `net`, `tls`, `dns`, `path`, `os`,
-  `process`, `tty`, `vm`, `punycode`, `domain`, `constants`, `console`.
+  `process`, `tty`, `vm`, `punycode`, `domain`, `constants`, `console`,
+  `querystring`.
 - A module that is asked for and not needed (lodash does
   `require('util')` in a try/catch): make it empty. Without it the page may
   still work, but it loads the real npm package and all its dependencies.

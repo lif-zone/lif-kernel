@@ -3351,3 +3351,30 @@ Tested with BlueWallet-web: its 12 image import patches of
 @react-navigation/elements and /drawer replaced by a json patch with the
 rule: the app shows as before, and the imports give the urls.
 ---
+USER:
+extend our querystring implementation: all the APIs nodejs provides, based
+as much as possible on what JS gives anyway. not 110% accurate on obscure
+edge cases.
+
+CLAUDE:
+compat/querystring.js rewritten (106 lines, was 23): parse, stringify,
+decode, encode, escape, unescape, unescapeBuffer, as named exports and as the
+default object. On top of encodeURIComponent()/decodeURIComponent(). As
+nodejs: space is %20, null/undefined/object values are '', sep/eq, maxKeys,
+custom encoder/decoder, a result with no prototype, unescape() that does not
+throw. Compared with node:querystring on 293 calls (a scratch script, not in
+the repository): all the same.
+---
+USER:
+add compat/test.js: for now called manually in nodejs to test the
+implementation. add querystring to the built-in table in kernel.js.
+
+CLAUDE:
+- compat/test.js (new): 82 tests of compat/querystring.js: a table of
+  [function, arguments, the answer of nodejs]. `node compat/test.js`: also
+  checks the table against node:querystring, exit code 1 on a failure. In a
+  browser: (await import('/.lif.lif-kernel/compat/test.js')).test().
+- kernel.js builtin_nodejs: querystring -> npm:lif-kernel/querystring.
+- skills lif-port-app, lif-package-json: querystring in the list of the
+  kernel's nodejs modules.
+---

@@ -95,7 +95,7 @@ How an import of `name` is resolved:
    to the app.
 4. The table of the kernel for nodejs modules (`events`, `net`, `tls`,
    `dns`, `path`, `os`, `process`, `tty`, `vm`, `punycode`, `domain`,
-   `constants`, `console`): `lif-kernel/<name>`.
+   `constants`, `console`, `querystring`): `lif-kernel/<name>`.
 5. Nothing found: the newest version of the npm package of that name.
 
 So `dependencies` of the app gives a module to a package that does not list

@@ -1496,6 +1496,7 @@ let builtin_nodejs = {
   domain: 'npm:lif-kernel/domain',
   constants: 'npm:lif-kernel/constants',
   console: 'npm:lif-kernel/console',
+  querystring: 'npm:lif-kernel/querystring',
 };
 // lpm_pkg_t was emptied (an app is set): the built-in pkg is put back
 function builtin_pkg_set(){
