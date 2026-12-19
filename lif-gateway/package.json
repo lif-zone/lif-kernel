@@ -1,0 +1,16 @@
+{
+  "name": "lif-gateway",
+  "version": "2026.12.17",
+  "description": "the lif gateway: serves LIF sites over *.your-domain.com",
+  "author": {
+    "name": "Jungo Publishing Labs"
+  },
+  "license": "JPL DNA JEM",
+  "type": "module",
+  "bin": {
+    "lif-gateway": "lif-gateway.js"
+  },
+  "files": [
+    "lif-gateway.js"
+  ]
+}

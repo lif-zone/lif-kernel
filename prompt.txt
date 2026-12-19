@@ -3489,3 +3489,18 @@ CLAUDE:
   partialDeepStrictEqual, Assert.
 - skills lif-package-json, lif-port-app; README (Browsers, NodeJS).
 ---
+USER:
+npx lif-gateway (as npx lif-serve): a package of that name, inside the
+lif-kernel repository: lif-gateway/package.json and lif-gateway.js. Only a
+shortcut for outsiders; lif-kernel itself does not use it.
+
+CLAUDE:
+- lif-gateway/package.json (new): name lif-gateway, version 2026.12.19,
+  bin lif-gateway, one file.
+- lif-gateway/lif-gateway.js (new): as lif-serve/lif-serve.js. Runs
+  'npx --yes -p lif-kernel lif-kernel gateway' with the options: the
+  'lif-kernel gateway' command is in the published lif-kernel, so no new
+  lif-kernel version is needed.
+- not run (it downloads lif-kernel). To publish: npm publish in
+  lif-gateway/.
+---
