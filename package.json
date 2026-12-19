@@ -133,6 +133,7 @@
     "./domain": "./compat/domain.js",
     "./constants": "./compat/constants.js",
     "./console": "./compat/console.js",
+    "./node_env": "./compat/node_env.js",
     "./util": "./util.js",
     "./load_progress": "./load_progress.js",
     "./rpc": "./rpc.js",

@@ -3310,3 +3310,10 @@ local gateway, one first load each, direct domain: colab-editor 6412KB ->
 1651KB (13.6s -> 10.7s), wallet 3062KB -> 1517KB (19.4s -> 14.2s); no
 registry.npmjs.com requests with it on.
 ---
+USER:
+should import lif-kernel/node_env (exports)
+
+CLAUDE:
+package.json exports: added "./node_env": "./compat/node_env.js". The old
+"./compat/node_env.js" export is kept (lif-net www/test_net_lif.js uses it).
+---
