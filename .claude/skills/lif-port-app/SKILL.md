@@ -5,7 +5,7 @@ description: Port an existing web app (Vite, React, webpack, an app with a nodej
 
 # Port an app to LIF
 
-Goal: the app runs with `npx lif-kernel serve`, and its own files stay as
+Goal: the app runs with `npx lif-serve`, and its own files stay as
 they are. Its old way to run (vite, webpack) keeps working.
 
 Rules:
@@ -40,7 +40,7 @@ tool does for the app: LIF has to do each of these in another way.
     "./vite.svg": "./public/vite.svg"
   }
 },
-"scripts": {"serve": "npx lif-kernel serve -p 1812"}
+"scripts": {"serve": "npx lif-serve -p 1812"}
 ```
 
 `index.html` has `<script type="module" src="/src/main.tsx">`. The

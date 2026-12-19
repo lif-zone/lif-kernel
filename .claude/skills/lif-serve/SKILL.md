@@ -14,8 +14,8 @@ TS and JSX, and links the modules.
 
 ```
 cd my-app
-npx lif-kernel serve            # http://localhost:1800
-npx lif-kernel serve -p 1812
+npx lif-serve            # http://localhost:1800
+npx lif-serve -p 1812
 ```
 
 - The directory needs a `package.json` with a `name`. Its `lif.webapp` is
@@ -29,7 +29,7 @@ npx lif-kernel serve -p 1812
 ## gateway: every LIF app, by its domain
 
 ```
-npx lif-kernel gateway -p 3000   # default port: 1842
+npx lif-gateway -p 3000   # default port: 1842
 ```
 
 Open `http://localhost:3000`. LIF domains are subdomains:

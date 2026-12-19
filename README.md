@@ -44,7 +44,7 @@ a domain and use it in any LIF participating site nodes
 A single command runs everything:
 
 ```
-$ npx lif-kernel gateway -p 3000
+$ npx lif-gateway -p 3000
 ```
 
 Open http://localhost:3000 in the browser, and start surfing to LIF sites.
@@ -56,7 +56,7 @@ Serve a webapp that you develop, from its directory:
 
 ```
 $ cd my-app
-$ npx lif-kernel serve -p 3000
+$ npx lif-serve -p 3000
 ```
 
 ## Write a webapp
@@ -335,7 +335,7 @@ You registered `my-domain.com` and want
 to run it on a VPS with the IP 60.1.2.3:
 
 ```
-$ sudo npx lif-kernel gateway --ip 60.1.2.3 --domain my-domain.com
+$ sudo npx lif-gateway --ip 60.1.2.3 --domain my-domain.com
 ```
 
 Now all LIF domains are served from there: `wallet.my-domain.com`,

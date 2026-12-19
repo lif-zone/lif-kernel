@@ -3504,3 +3504,17 @@ CLAUDE:
 - not run (it downloads lif-kernel). To publish: npm publish in
   lif-gateway/.
 ---
+USER:
+go over all the projects and shorten npx lif-kernel serve / gateway to
+npx lif-serve / npx lif-gateway (docs, scripts).
+
+CLAUDE:
+- README.md: 3 command lines (gateway -p 3000, serve -p 3000, sudo gateway
+  --ip --domain).
+- skills lif-serve (3 lines), lif-port-app (2 lines).
+- not changed: lif-kernel's own scripts and notes (node ./web/serve.js,
+  CLAUDE.md, lif-test-browser: the local kernel), the usage text of the
+  commands, deploy_env (runs bin/lif-gateway.js of the repository).
+- the serve script of lif-coin, lif-wallet, lif-basic, lif-start,
+  colab-editor, lif-os: npx lif-serve.
+---
