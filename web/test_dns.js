@@ -1,5 +1,5 @@
 'use strict';
-import assert from 'assert';
+import assert from '../util/xassert.js';
 import {exec} from 'node:child_process';
 import etask from '../util/etask.js';
 import xtest from '../util/test_lib.js';

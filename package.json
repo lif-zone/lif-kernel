@@ -84,7 +84,7 @@
     "web/dns_check.js",
     "web/ssl_s.js",
     "web/ssl_acme.js",
-    "compat/assert.js",
+    "util/xassert.js",
     "compat/browser_env.js",
     "compat/cluster.js",
     "compat/compat.js",
@@ -116,7 +116,7 @@
   ],
   "exports": {
     "./compat": "./compat/compat.js",
-    "./assert": "./compat/assert.js",
+    "./xassert": "./util/xassert.js",
     "./querystring": "./compat/querystring.js",
     "./events": "./compat/events.js",
     "./cluster": "./compat/cluster.js",

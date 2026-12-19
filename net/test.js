@@ -1,5 +1,5 @@
 'use strict';
-import assert from 'assert';
+import assert from '../util/xassert.js';
 import Node from './node.js';
 import Router from './router.js';
 import NodeId from './node_id.js';

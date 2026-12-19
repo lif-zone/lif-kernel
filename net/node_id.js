@@ -2,7 +2,7 @@
 'use strict'; /*global BigInt*/
 import {EventEmitter} from 'events';
 import {Buffer} from 'buffer';
-import assert from 'assert';
+import assert from '../util/xassert.js';
 import buf_util from './buf_util.js';
 const s2b = buf_util.buf_from_str, b2s = buf_util.buf_to_str;
 const BITS=160, CHARS=BITS/4, DIV=Math.pow(2, 56), MAX = Math.pow(2, 52)-1;

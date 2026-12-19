@@ -1,7 +1,7 @@
 // author: derry. coder: arik.
 'use strict';
 import {EventEmitter} from 'events';
-import assert from 'assert';
+import assert from '../util/xassert.js';
 import Router from './router.js';
 import NodeId from './node_id.js';
 import Channels from './channels.js';

@@ -1,7 +1,7 @@
 // author: derry. coder: arik.
 'use strict';
 import {EventEmitter} from 'events';
-import assert from 'assert';
+import assert from '../util/xassert.js';
 import xerr from '../util/xerr.js';
 import NodeId from './node_id.js';
 import * as util from './util.js';

@@ -96,6 +96,7 @@ How an import of `name` is resolved:
 4. The table of the kernel for nodejs modules (`events`, `net`, `tls`,
    `dns`, `path`, `os`, `process`, `tty`, `vm`, `punycode`, `domain`,
    `constants`, `console`, `querystring`): `lif-kernel/<name>`.
+   `assert` in this table is the npm package `assert@2.1.0`.
 5. Nothing found: the newest version of the npm package of that name.
 
 So `dependencies` of the app gives a module to a package that does not list

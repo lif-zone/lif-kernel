@@ -2,7 +2,7 @@
 'use strict';
 import xerr from './xerr.js';
 import xutil from './util.js';
-import assert from 'assert';
+import assert from './xassert.js';
 import path from 'path';
 const E = {}, env = process.env;
 export default E;

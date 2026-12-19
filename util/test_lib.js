@@ -7,7 +7,7 @@ import xerr from './xerr.js';
 import string from '../util/string.js';
 import date from './date.js';
 import sprintf from './sprintf.js';
-import assert from 'assert';
+import assert from './xassert.js';
 import assertion from 'assertion';
 import net from 'net';
 import _ from 'lodash';

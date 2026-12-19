@@ -3387,3 +3387,28 @@ test.html (new): imports ./compat/test.js, runs test(), and shows what the
 tests print and "all tests passed" or "FAILED: N" (also in the title).
 Open: http://localhost:1800/.lif.lif-kernel/test.html
 ---
+USER:
+assert: give nodejs assert as npm:assert@2.1.0. Before that, separate it
+from our assert: compat/assert.js is xassert (our wrapping and additions),
+rename it and update the files that import it. Rename only.
+
+CLAUDE:
+- kernel.js: builtin_nodejs gets assert: 'npm:assert@2.1.0'. The bare name
+  'assert' is nodejs assert.
+- compat/assert.js -> util/xassert.js (re-exports the
+  assert of compat/compat.js). package.json: export ./assert -> ./xassert, and
+  the files entry.
+- 13 files that imported 'assert' meaning xassert (it was linked in
+  package.json until 2026-06-20) now import util/xassert.js, local
+  name assert kept: net/node.js node_id.js node_map.js req.js
+  req_handler.js router.js test.js test_parser.js, util/crypto.js proc.js
+  sinon.js test_lib.js, web/test_dns.js. These files are not loaded today.
+- open, for when they are activated: xassert has only assert() and
+  debugger_break; the files also call fail, strictEqual, equal, deepEqual,
+  ok, throws. compat.js: 'throw AssertionError(..)' lacks 'new'.
+- open: a sync require() of a package whose exports give "import" (mjs)
+  before "default" gets the mjs file and fails (get-intrinsic 1.3.1 ->
+  async-function), so assert@2.1.0 fails to load in an app without a util
+  override.
+- skills lif-port-app, lif-package-json: assert in the built-in list.
+---

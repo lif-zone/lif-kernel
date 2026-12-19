@@ -1497,6 +1497,7 @@ let builtin_nodejs = {
   constants: 'npm:lif-kernel/constants',
   console: 'npm:lif-kernel/console',
   querystring: 'npm:lif-kernel/querystring',
+  assert: 'npm:assert@2.1.0',
 };
 // lpm_pkg_t was emptied (an app is set): the built-in pkg is put back
 function builtin_pkg_set(){

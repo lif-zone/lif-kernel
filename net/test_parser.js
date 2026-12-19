@@ -1,5 +1,5 @@
 'use strict';
-import assert from 'assert';
+import assert from '../util/xassert.js';
 import string from '../util/string.js';
 import escape from '../util/escape.js';
 import xerr from '../util/xerr.js';

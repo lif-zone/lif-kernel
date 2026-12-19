@@ -1,7 +1,7 @@
 // author: derry. coder: arik.
 'use strict'; /*global afterEach*/
 import sinon from 'sinon';
-import assert from 'assert';
+import assert from './xassert.js';
 import etask from './etask.js';
 import util from './util.js';
 import xerr from './xerr.js';

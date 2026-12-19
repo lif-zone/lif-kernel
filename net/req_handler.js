@@ -1,6 +1,6 @@
 // author: derry. coder: arik.
 'use strict';
-import assert from 'assert';
+import assert from '../util/xassert.js';
 import {EventEmitter} from 'events';
 import util from '../util/util.js';
 import NodeId from './node_id.js';

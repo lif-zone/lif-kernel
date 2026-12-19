@@ -4,7 +4,7 @@ import {EventEmitter} from 'events';
 import Tree from 'avl';
 import FibonacciHeap from 'js-fibonacci-heap';
 import NodeId from './node_id.js';
-import assert from 'assert';
+import assert from '../util/xassert.js';
 import etask from '../util/etask.js';
 import xerr from '../util/xerr.js';
 
