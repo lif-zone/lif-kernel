@@ -1,7 +1,7 @@
 # [LIF](https://lif.net): A [browser based](https://start.lif.net) [Blockchain](https://fullnode.lif.net) [OS](https://os.lif.net)
 
 [github/gitlab/npm](#lif-fetches-githubgitlabnpm) +
-[webpack/browserify/esm.sh](#lif-replaces-webpackbrowserifyesmsh) +
+[webpack/vite/browserify/jspm/esm.sh](#lif-replaces-webpackvitebrowserifyjspmesmsh) +
 [cjs/amd/esm](#lif-handles-cjsamdesm) +
 [jsx/tsx](#lif-transpiles-jsxtsx) +
 [nextjs/express/serve](#lif-replaces-nextjsexpressserve) +
@@ -84,20 +84,25 @@ Inside a LIF site, any file of any package is a URL:
 <img src="/.lif/git/github.com/my-user/my-repo/logo.png">
 ```
 
-## LIF replaces webpack/browserify/esm.sh
+## LIF replaces webpack/vite/browserify/jspm/esm.sh
 
-The work of webpack and browserify is done at runtime, in the service
+The work of webpack, vite and browserify is done at runtime, in the service
 worker: it collects and resolves the dependencies, transpiles TS and JSX,
 handles cjs/amd/esm, links the modules, and caches the results, so that
-the next loads are fast. There is no build step.
+the next loads are fast. There is no build step and no dev server.
 
-Like esm.sh, any npm package is ready to be imported from the browser. But
-it is not built for you on a CDN server: the service worker fetches the
-original source code of the package, and builds it in your browser.
+Like esm.sh and jspm, any npm package is ready to be imported from the
+browser. But it is not built for you on a CDN server: the service worker
+fetches the original source code of the package, and builds it in your
+browser.
 
 [lif-explorer](https://github.com/lif-zone/lif-explorer) was built with
 browserify and babelify. In LIF it runs directly from its source code:
 [explorer.lif.net](https://explorer.lif.net)
+
+[colab-editor](https://github.com/lif-zone/colab-editor) is a vite app. In
+LIF it runs directly from its source code:
+[colab-editor.pub.site](https://colab-editor.pub.site)
 
 ## LIF handles cjs/amd/esm
 
