@@ -3378,3 +3378,12 @@ CLAUDE:
 - skills lif-port-app, lif-package-json: querystring in the list of the
   kernel's nodejs modules.
 ---
+USER:
+add test.html in the root, that calls compat/test.js and runs the tests in
+the browser.
+
+CLAUDE:
+test.html (new): imports ./compat/test.js, runs test(), and shows what the
+tests print and "all tests passed" or "FAILED: N" (also in the title).
+Open: http://localhost:1800/.lif.lif-kernel/test.html
+---
