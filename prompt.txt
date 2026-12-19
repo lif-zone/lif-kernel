@@ -3314,6 +3314,6 @@ USER:
 should import lif-kernel/node_env (exports)
 
 CLAUDE:
-package.json exports: added "./node_env": "./compat/node_env.js". The old
-"./compat/node_env.js" export is kept (lif-net www/test_net_lif.js uses it).
+package.json exports: "./node_env": "./compat/node_env.js", in place of the
+old "./compat/node_env.js" export.
 ---
