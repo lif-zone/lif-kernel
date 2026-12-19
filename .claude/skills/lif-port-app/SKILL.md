@@ -1,6 +1,6 @@
 ---
 name: lif-port-app
-description: Port an existing web app (Vite, React, webpack, an app with a nodejs server) to run on LIF with lif-kernel, with minimal changes to its files. Use when asked to port, migrate or run an existing project on LIF, or to make "npx lif-kernel serve" work in it.
+description: Port an existing web app (Vite, React, webpack, an app with a nodejs server) to run on LIF with lif-kernel, with minimal changes to its files. Use when asked to port, migrate or run an existing project on LIF, or to make "npx lif-serve" work in it.
 ---
 
 # Port an app to LIF
