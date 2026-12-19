@@ -663,13 +663,27 @@ function export_file_fixup(file){
     return void !in_test && console.warn('invalid export '+file);
   return './'+file;
 }
-export function pkg_exports_lookup(pkg, file){
+export function pkg_exports_lookup(pkg, file, opt){
+  // opt.all: collect all the files the export can lead to, and return them
+  let all = opt?.all && [];
+  let pattern; // the './*' export that matched: its target -> the file
+  function found(v){
+    if (pattern!==undefined){
+      // avoid redirect loops ./*->./esm/* of ./esm/file->./esm/esm/file
+      v = export_path_match(file, v) ? file :
+        export_path_match(file, pattern, v);
+    }
+    if (!all)
+      return v;
+    if (!all.includes(v))
+      all.push(v);
+  }
   function check_val(dst){
     if (typeof dst!='string')
       return;
     let v;
     if (v=export_file_fixup(dst))
-      return v;
+      return found(v);
   }
   function parse_target(tr){
     if (typeof tr=='string')
@@ -705,13 +719,9 @@ export function pkg_exports_lookup(pkg, file){
       best = match;
       tr = _tr;
     }
-    let _tr = parse_target(tr);
-    if (!_tr)
-      return;
-    tr = export_path_match(file, best, _tr);
-    // avoid redirect loops ./*->./esm/* of ./esm/file->./esm/esm/file
-    if (export_path_match(file, _tr))
-      return file;
+    pattern = best;
+    tr = parse_target(tr);
+    pattern = undefined;
     return tr;
   }
   function parse_pkg(){
@@ -736,18 +746,20 @@ export function pkg_exports_lookup(pkg, file){
       // browser: {'./file': false}: a file that is not for a browser. an
       // empty module
       if (pkg.browser?.[file]===false)
-        return 'npm:lif-kernel/empty';
+        return found('npm:lif-kernel/empty');
       v = parse_section(pkg.browser);
     }
     return v;
   }
   // start package.json lookup
   if (file=='./package.json')
-    return file;
+    return all ? [file] : file;
   if (file=='./')
     file = '.';
   let v;
   let f = parse_pkg();
+  if (all)
+    return all;
   if (!f)
     return;
   if (f!=file) // redirect
@@ -1683,6 +1695,25 @@ function test_lpm(){
   t('github:user/repo/abc', 'github:user/repo/abc');
   t = (pkg, file, v)=>assert_obj(v, pkg_exports_lookup(pkg, file));
   t({}, '.', undefined);
+  t = (pkg, file, v)=>assert_obj(v, pkg_exports_lookup(pkg, file,
+    {all: 1}));
+  t({}, '.', []);
+  t({exports: {'.': './exp'}}, '.', ['./exp']);
+  t({exports: './exp', main: './Main'}, '.', ['./exp', './Main']);
+  t({exports: {'.': './exp'}}, './package.json', ['./package.json']);
+  t({exports: {'.': {require: './r.js', import: './i.mjs'}}}, '.',
+    ['./i.mjs', './r.js']);
+  t({exports: {'.': {import: './a.js', default: './a.js'}}}, '.', ['./a.js']);
+  // async-function@1.0.0
+  t({main: './index.js', exports: {'.': [{'module-sync': './require.mjs',
+    import: './index.mjs', default: './index.js'}, './index.js']}}, '.',
+    ['./index.mjs', './index.js']);
+  t({exports: {'./*': {import: './esm/*', require: './cjs/*'}}}, './a.js',
+    ['./esm/a.js', './cjs/a.js']);
+  t({main: './Main', module: './Mod', browser: './Br'}, '.',
+    ['./Br', './Mod', './Main']);
+  t({browser: {'./a.js': false}}, './a.js', ['npm:lif-kernel/empty']);
+  t = (pkg, file, v)=>assert_obj(v, pkg_exports_lookup(pkg, file));
   t({exports: {'.': './exp'}}, '.', './exp');
   t({exports: {'.': './exp'}}, './', './exp');
   t({exports: {'.': './exp'}}, './exp');

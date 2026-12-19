@@ -701,7 +701,7 @@ async function lpm_patch_file(f, lfile, lpm_pkg){
   f.cache = false;
 }
 
-async function lpm_file_get_follow({log, lfile, lpm_pkg, alt}){
+async function lpm_file_get_follow({log, lfile, lpm_pkg, alt, sync_export}){
   D && clog('lpm_file_get_follow', lfile);
   let pkg;
   let f = {lfile, lpm_pkg, log};
@@ -710,13 +710,15 @@ async function lpm_file_get_follow({log, lfile, lpm_pkg, alt}){
   if (lpm_pkg.redirect)
     return OA(f, {redirect: lpm_pkg.redirect+T_lfile_parse(lfile).path});
   let path = T_lfile_parse(lfile).path;
+  let export_lfile = p=>p[0]=='.' ? T_lfile_lmod(lfile)+p.slice(1) :
+    T_npm_to_lfile(p);
+  if (sync_export){
+    return OA(f, {sync_export: pkg_exports_lookup(pkg, '.'+path, {all: 1})
+      .map(export_lfile)});
+  }
   let _path = pkg_exports_lookup(pkg, '.'+path);
   if (_path && _path!='.'+path){
-    let _uri;
-    if (_path[0]=='.')
-      _uri = T_lfile_lmod(lfile)+_path.slice(1);
-    else
-      _uri = T_npm_to_lfile(_path);
+    let _uri = export_lfile(_path);
     D && clog('redirect export '+lfile+' -> '+_uri);
     return OA(f, {redirect: _uri});
   }
@@ -918,7 +920,7 @@ async function lpm_pkg_resolve({log, imp, lmod_self}){
   return lpm_pkg;
 }
 
-async function lpm_file_resolve({log, imp, alt}){
+async function lpm_file_resolve({log, imp, alt, sync_export}){
   D && clog('lpm_file_resolve', imp);
   let path = T_lfile_parse(imp).path;
   let lpm_pkg = await lpm_pkg_resolve({log, imp: T_lfile_lmod(imp)});
@@ -927,7 +929,8 @@ async function lpm_file_resolve({log, imp, alt}){
   if (lpm_pkg.redirect)
     return {redirect: lpm_pkg.redirect+path};
   let lfile = lpm_pkg.lmod+path;
-  let lpm_file = await lpm_file_get_follow({log, lfile, lpm_pkg, alt});
+  let lpm_file = await lpm_file_get_follow({log, lfile, lpm_pkg, alt,
+    sync_export});
   return lpm_file;
 }
 
@@ -948,11 +951,11 @@ async function lpm_pkg_resolve_follow({log, imp}){
   }
 }
 
-async function lpm_file_resolve_follow({log, imp, alt}){
+async function lpm_file_resolve_follow({log, imp, alt, sync_export}){
   D && clog('lpm_file_resolve_follow '+imp);
   let res = {};
   for (let i=0; i<max_redirect; i++){
-    let f = await lpm_file_resolve({log, imp, alt});
+    let f = await lpm_file_resolve({log, imp, alt, sync_export});
     if (f.not_exist){
       res.not_exist = f.not_exist; // can have both redirect+not_exist
       return res;
@@ -1208,7 +1211,7 @@ async function responce_tr_send({f, qs, lfile}){
 }
 
 let enable_follow = true;
-async function fetch_lpm_follow({log, imp, qs}){
+async function fetch_lpm_follow({log, imp, qs, sync_export}){
   let v, f, redirect, _imp = imp;
   let q = new URLSearchParams(qs);
   let u = T_lfile_parse(imp);
@@ -1219,7 +1222,7 @@ async function fetch_lpm_follow({log, imp, qs}){
       return f;
     imp = redirect = f.redirect;
   }
-  f = await lpm_file_resolve_follow({log, imp, alt});
+  f = await lpm_file_resolve_follow({log, imp, alt, sync_export});
   if (redirect && !f.redirect){
     if (f.not_exist)
       return {not_exist: true, redirect};
@@ -1248,6 +1251,10 @@ async function meta_require({log, lfile_self, imp, lfiles, sent}){
 // this client. Never cached: boot.js keeps the entries in memory (lfiles_t).
 // 0: for debug. an answer holds only the requested lfile (and the file its
 // redirect leads to), not the lfiles its requires lead to
+// ?meta&sync_export: {sync_export: [lfile, ...]}: the lfiles the export
+// of the lfile can lead to, in the order of preference. boot.js asks for it
+// only when a sync require() got an ES module, to look for a file that is
+// not one
 let enable_meta_follow = 1;
 let meta_sent_t = {}; // client id -> {lfile: 1}: lfiles sent to it
 async function meta_file({log, lfile, f, e, lfiles, sent}){
@@ -1296,7 +1303,13 @@ async function meta_lfile({log, lfile, lfiles, sent, force}){
     e: lfiles[_lfile] = {}, lfiles, sent});
 }
 
-async function fetch_lpm_meta({log, imp, client}){
+async function fetch_lpm_meta({log, imp, client, sync_export}){
+  if (sync_export){
+    let f = await fetch_lpm_follow({log, imp, qs: '?meta', sync_export});
+    if (!(f = f.redirect_file||f).sync_export)
+      return {not_exist: true};
+    return {body: json({sync_export: f.sync_export}), ext: 'json'};
+  }
   let sent = meta_sent_t[client] ||= {};
   let lfiles = {};
   await meta_lfile({log, lfile: imp, lfiles, sent, force: true});
@@ -1729,7 +1742,8 @@ async function _kernel_fetch(event){
     log.imp = lfile;
     if (q.has('meta')){
       let res = await fetch_lpm_meta({log, imp: lfile,
-        client: q.get('client')||event.clientId});
+        client: q.get('client')||event.clientId,
+        sync_export: q.has('sync_export')});
       return await send_res({...res, path});
     }
     // patched lfile: the cache may hold its result of before the patch

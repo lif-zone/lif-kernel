@@ -221,7 +221,7 @@ function meta_add(text){
     res = JSON.parse(text);
   } catch(err){
     cerror('meta invalid json', err);
-    return;
+    throw err;
   }
   for (let [lfile, e] of OE(res.lfiles||{}))
     lfiles_t[lfile] ||= e;
@@ -713,12 +713,50 @@ async function require_cjs_load_async({m, loading}){
   await require_cjs_load_requires_async(m, loading);
 }
 
+// the lfiles the export of an lfile can lead to (<lfile>?meta&sync_export)
+function meta_sync_export(lfile){
+  let res = fetch_sync('/.lif/'+lfile+'?meta&sync_export');
+  if (res.status!=200){
+    cerror('failed fetch '+lfile+' ?meta&sync_export '+res.status);
+    throw Error('failed fetch '+lfile+' ?meta&sync_export');
+  }
+  try {
+    return JSON.parse(res.text).sync_export;
+  } catch(err){
+    cerror('meta sync_export invalid json', err);
+    throw err;
+  }
+}
+
+// a sync require() of the module at url got r, an ES module that did not
+// run: it cannot be given. Look in the other files of the export for the
+// first that is not one
+function require_cjs_sync_export(url, r){
+  let m = mod_t[url], v;
+  if (r.type!='mjs' || r.run || !m)
+    return r;
+  if (m.redirect_sync)
+    return m.redirect_sync;
+  m.redirect_sync = r;
+  if (!(v=str.starts(url, '/.lif/')))
+    return r;
+  for (let lfile of meta_sync_export(v.rest)){
+    let _r = require_cjs_load_follow_sync({imp: '/.lif/'+lfile});
+    if (_r._meta.res!='done' || _r.type=='mjs' && !_r.run)
+      continue;
+    D && clog('sync require '+url+': '+r.url+' -> '+_r.url);
+    return m.redirect_sync = _r;
+  }
+  return r;
+}
+
 function require_cjs_sync(uri_self, imp){
   let url = npm_imp_uri(uri_self, imp);
   D && clog('require_cjs_sync '+(uri_self||'')+' -> '+imp);
   if (!mod_t[url])
     clog('dynamic sync require('+imp+') in '+uri_self);
   let m = require_cjs_load_follow_sync({uri_self, imp});
+  m = require_cjs_sync_export(url, m);
   require_cjs_run(m);
   return m.exports;
 }
