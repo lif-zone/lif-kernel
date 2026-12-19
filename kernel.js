@@ -1512,6 +1512,13 @@ let builtin_nodejs = {
   querystring: 'npm:lif-kernel/querystring',
   assert: 'npm:assert@2.1.0',
 };
+function builtin_nodejs_init(){
+  // support node:util node:events...
+  for (let [name, v] of OE(builtin_nodejs))
+    builtin_nodejs['node:'+name] = v;
+}
+builtin_nodejs_init();
+
 // lpm_pkg_t was emptied (an app is set): the built-in pkg is put back
 function builtin_pkg_set(){
   if (!lpm_pkg_builtin){

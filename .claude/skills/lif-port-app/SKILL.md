@@ -118,6 +118,9 @@ A package asks for a nodejs module (`util`, `fs`, `stream`).
   `process`, `tty`, `vm`, `punycode`, `domain`, `constants`, `console`,
   `querystring`.
 - `assert` is given by the kernel as the npm package `assert@2.1.0`.
+- Each of these is also given by its `node:` name (`node:path`). An app's
+  own `path` line does not change `node:path`; its own `node:path` line
+  does.
 - A module that is asked for and not needed (lodash does
   `require('util')` in a try/catch): make it empty. Without it the page may
   still work, but it loads the real npm package and all its dependencies.

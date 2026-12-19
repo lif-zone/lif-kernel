@@ -97,6 +97,9 @@ How an import of `name` is resolved:
    `dns`, `path`, `os`, `process`, `tty`, `vm`, `punycode`, `domain`,
    `constants`, `console`, `querystring`): `lif-kernel/<name>`.
    `assert` in this table is the npm package `assert@2.1.0`.
+   Each name is there also as `node:<name>`: `node:path` asks explicitly
+   for the one of nodejs, so a `path` line of the app does not catch it,
+   and a `node:path` line does.
 5. Nothing found: the newest version of the npm package of that name.
 
 So `dependencies` of the app gives a module to a package that does not list

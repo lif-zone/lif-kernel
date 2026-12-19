@@ -3451,3 +3451,18 @@ CLAUDE:
   taken; assert@2.1.0 now loads in an app without overrides. lif-coin
   loads as before.
 ---
+USER:
+node: names for the built-in modules: in the built-in table add node:xxx
+for each name, by a loop. An app's own "path" does not catch node:path
+(node: asks explicitly for the built-in); its own "node:path" does.
+assert/strict is handled separately.
+
+CLAUDE:
+- kernel.js: after builtin_nodejs, a loop adds 'node:'+name for each name.
+- checked in an app without overrides: node:assert, node:path,
+  node:querystring, node:events, node:os load, and node:path is the same
+  module as path. With "path": "npm:path@0.12.7" in the app, path and
+  node:path differ; with "node:os": "npm:lif-kernel/empty" node:os is
+  empty. A node: name not in the table, and node:assert/strict: 404.
+- skills lif-port-app, lif-package-json: the node: names.
+---
