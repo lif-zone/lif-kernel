@@ -3301,3 +3301,12 @@ lpm_import_lookup() uses it after the overrides and before the dependencies.
 pkg_exports_lookup(): browser {'./file': false} -> lif-kernel/empty. Tests
 added.
 ---
+USER:
+set enable_fast_semver to 1 in kernel.js
+
+CLAUDE:
+kernel.js: enable_fast_semver = 1 (was 0). Measured before the change on a
+local gateway, one first load each, direct domain: colab-editor 6412KB ->
+1651KB (13.6s -> 10.7s), wallet 3062KB -> 1517KB (19.4s -> 14.2s); no
+registry.npmjs.com requests with it on.
+---

@@ -315,7 +315,7 @@ let webapp_dep_at_publish = 0;
 // fast_semver does semver resolution at server. when disabled, the full
 // version history is requested from npmjs.com, and resolved in reg.js.
 // dep_at_publish cannot work when fast_semver enabled.
-let enable_fast_semver = 0;
+let enable_fast_semver = 1;
 // the date the webapp was published: an npm dependency resolves to a version
 // that existed then. undefined: no limit
 let lpm_app_date;
