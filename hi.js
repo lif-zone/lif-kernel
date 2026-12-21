@@ -69,6 +69,22 @@ function tmp_webapp_url(webapp){
   return location.protocol+'//tmp.'+location.host+'/'+qs_enc({webapp});
 }
 
+// The address a redirect domain leads to: the redirect, with the path, the
+// query and the hash of the visited address passed on. The path is appended
+// with its '/', unless the redirect ends with a '/'.
+function redirect_url(redirect){
+  let u = new URL(redirect, location);
+  if (location.pathname!='/'){
+    u.pathname += location.pathname.slice(
+      u.pathname.endsWith('/') ? 1 : 0);
+  }
+  for (let [k, v] of new URLSearchParams(location.search))
+    u.searchParams.append(k, v);
+  if (location.hash)
+    u.hash = location.hash;
+  return ''+u;
+}
+
 async function webapp_resolve(){
   let v, sub;
   if (sub = lif_domain_parse(location.hostname).sub){
@@ -89,7 +105,7 @@ async function webapp_resolve(){
     if (v.site) // fallback backwards compat before 01-Dec-2026
       return {webapp: v.site};
     if (v.redirect)
-      return {redirect: v.redirect};
+      return {redirect: redirect_url(v.redirect)};
     return {error: 'invalid missing webapp kv', whois: true};
   }
   // root domain: http://localhost https://lifcoin.org

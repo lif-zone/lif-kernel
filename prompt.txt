@@ -3556,3 +3556,17 @@ lif-kernel: hi.js, tmp.js, README.md. lif-coin: browser/app.jsx,
 README.md. Also lif-start (sites.js, README.md) and BlueWallet-web
 (web/README.md).
 ---
+USER:
+Does the "redirect" work with passing the full path+qs+hash to the
+target site? (it should). The path should be appended: https://site.com
+or https://site.com/dir -> if the request pathname != '/' then append it
+with the '/'. If the redirect is https://site.com/ or
+https://site.com/dir/ then don't append the '/' of the pathname.
+
+CLAUDE:
+hi.js: redirect_url(): a domain with {"redirect": url} leads to the url
+with the path, the query and the hash of the visited address passed on.
+The path is appended with its '/', unless the redirect ends with a '/'.
+The query is added after the one of the redirect; the hash of the
+visited address replaces the one of the redirect.
+---
