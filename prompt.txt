@@ -3570,3 +3570,15 @@ The path is appended with its '/', unless the redirect ends with a '/'.
 The query is added after the one of the redirect; the hash of the
 visited address replaces the one of the redirect.
 ---
+USER:
+Add support to hi.js, with a URI starting with: git: github: gitlan:
+npm: (https://pub.site/github:lif-zone/lif-basic). In such a case, it
+will redirect to tmp.pub.site/?webapp=... (or whatever it need to get as
+an argument). It does this ONLY if its NOT in a specific domain (i.e.
+where it normally would call start.pub.site if it got not argument)
+CLAUDE:
+hi.js: webapp_resolve(): on the root domain, a path that starts with
+git: github: gitlab: or npm: is a webapp: it redirects to the tmp
+domain with ?webapp=<the path>, as ?webapp= on the root domain does.
+Any other path is still the 404 page. A named domain is not changed.
+---

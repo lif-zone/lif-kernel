@@ -109,7 +109,11 @@ async function webapp_resolve(){
     return {error: 'invalid missing webapp kv', whois: true};
   }
   // root domain: http://localhost https://lifcoin.org
-  if (location.pathname!='/')
+  let path = location.pathname.slice(1);
+  // a webapp as the path: https://lifcoin.org/github:user/repo
+  if (/^(git|github|gitlab|npm):/.test(path))
+    return {redirect: tmp_webapp_url(path)};
+  if (path)
     return {page: ()=>page_not_found()};
   let q = new URLSearchParams(location.search);
   if (v=q.get('webapp'))
