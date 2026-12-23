@@ -318,7 +318,7 @@ let import_modules = {};
 // faster load of kernel files in parallel
 const kernel_files = ['util.js', 'kernel.js', 'rpc.js', 'compat/events.js',
   'lpm.js', 'mime_db.js', 'semver.js', 'semver_full.js', 'reg.js',
-  'sha256.js', 'sha1.js', 'ast.js'];
+  'lpm_fetch.js', 'sha256.js', 'sha1.js', 'ast.js'];
 let prefetch_t = {}; // fetch() result - the first import fetch() uses it
 function kernel_prefetch(){
   for (let file of kernel_files){

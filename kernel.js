@@ -7,157 +7,37 @@ const is_browser = globalThis.process?.versions?.node===undefined;
 const util = await import('./util.js');
 const {str, OE, OA, OV, assert, ecache, json_cp, ewait, Donce,
   _path_ext, path_starts, qs_enc, qs_append, uri_dec,
-  T_url_parse, str_to_buf, eslow, Scroll, assert_obj_f,
+  T_url_parse, eslow, Scroll, assert_obj_f,
 } = util;
 const {ipc_postmessage} = await import('./rpc.js');
 const {lfile_ver_from_base, lfile_to_sw_passthrough,
   file_ctype, ctype_get,
   url_uri_type, T_npm_to_lfile, T_lfile_to_npm, lfile_imp_rel,
-  lfile_parse, npm_parse, T_lfile_lmod, lmod_str,
-  T_lfile_parse, T_lmod_parse, T_lfile_str, T_lmod_str, lfile_no_submod,
-  lfile_ver_missing, lfile_ver_final,
+  lfile_parse, npm_parse, T_lfile_lmod,
+  T_lfile_parse, T_lmod_parse, T_lfile_str, T_lmod_str,
+  lfile_ver_missing,
   lpm_import_lookup, pkg_exports_lookup, pkg_web_exports_lookup,
   pkg_patches_lmod, patch_replace_line, patches_lfiles, patches_has,
-  pkg_transform_type, npm_ver_lookup, patch_json, lfile_is_perm, imp_uri,
+  pkg_transform_type, patch_json, lfile_is_perm, imp_uri,
 } = await import('./lpm.js');
-const {reg_cache_enable, reg_get, reg_http_get,
-  reg_db_init, reg_ver_npm, reg_ver_npm_semver, reg_ver_git,
-  reg_memory_clear,
-} = await import('./reg.js');
+const {reg_ver_git, reg_memory_clear} = await import('./reg.js');
+// the storage and the cache, the versions and the fetch of a file
+const {storage, idb_api, cache_ver, storage_bucket_init, db_upgrade,
+  db_close, cache_enable, cache_lmod, cache_get, cache_set, cache_opt,
+  cache_opt_app, cache_opt_local, cache_refresh, ver_opt, sha256_hex,
+  lpm_app, lpm_file_t, lpm_file_get, lpm_ver_resolve, webapp_date,
+} = await import('./lpm_fetch.js');
 const {tr_tsx_to_js, tr_js_to_meta} = await import('./ast.js');
 const {qw} = str;
 const clog = console.log.bind(console);
 const cerror = console.error.bind(console);
 const cwarn = console.warn.bind(console);
 const json = JSON.stringify;
-const sha256 = (await import('./sha256.js')).default;
 // where the kernel itself fetches its files from: the server, or a cdn
 let lif_kernel_base;
 // boot.js for a page and for a worker: by the kernel, as index.html does:
 // one url, so one copy of it
 let boot_js = '/.lif/npm/lif-kernel/boot.js';
-
-let g_indexedDB = globalThis.indexedDB;
-let g_caches = globalThis.caches;
-// micro idb npm implementation, that works also on storageBuckets
-function idb_wrap(request){
-  let wait = ewait();
-  request.onsuccess = ()=>wait.return(request.result);
-  request.onerror = ()=>wait.throw(request.error);
-  return wait;
-}
-function idb_wrap_db(raw_db){
-  raw_db.get = (table, key)=>
-    idb_wrap(raw_db.transaction(table).objectStore(table).get(key));
-  raw_db.put = (table, val, key)=>
-    idb_wrap(raw_db.transaction(table, 'readwrite')
-      .objectStore(table).put(val, key));
-  // the first row with a key that is not before key
-  raw_db.first = async(table, key)=>(await idb_wrap(
-    raw_db.transaction(table).objectStore(table)
-    .openCursor(IDBKeyRange.lowerBound(key))))?.value;
-  return raw_db;
-}
-let idb_api = {
-  openDB: async function(name, version, callbacks={}){
-    const {upgrade} = callbacks;
-    await storage_wait;
-    const request = g_indexedDB.open(name, version);
-    // an upgrade waits until the other connections to the db are closed
-    request.addEventListener('blocked', ()=>
-      cwarn('openDB '+name+' v'+version+': blocked by an open connection'));
-    if (upgrade){
-      request.addEventListener('upgradeneeded', event=>{
-        upgrade(request.result, event.oldVersion, event.newVersion,
-          request.transaction, event);
-      });
-    }
-    return idb_wrap_db(await idb_wrap(request));
-  },
-};
-
-let cache_ver = 36;
-let storage_bucket;
-// set by db_delete() (cache clear): the storage is being deleted and opened
-// again. storage users wait for it
-let storage_wait;
-async function storage_bucket_init(){
-  let storageBuckets = navigator.storageBuckets; // chrome >=122
-  if (!storageBuckets)
-    return;
-  storage_bucket = await storageBuckets.open('lif-bucket-v'+cache_ver, {
-    persisted: false,
-    durability: 'relaxed',
-  });
-  g_indexedDB = storage_bucket.indexedDB;
-  g_caches = storage_bucket.caches;
-}
-await storage_bucket_init();
-
-let db_wait, db_cur;
-function db_upgrade(db, table, opt){
-  let exist = db.objectStoreNames.contains(table);
-  if (opt.del){
-    if (exist)
-      db.deleteObjectStore(table);
-  } else if (opt.del_create){
-    if (exist)
-      db.deleteObjectStore(table);
-    db.createObjectStore(table, opt);
-  } else {
-    if (!exist)
-      db.createObjectStore(table, opt);
-  }
-}
-
-// db_wait: one open for all callers. A caller that opens its own connection
-// leaves it open forever, and an open connection blocks db_delete()
-function db_open(){ // use storageBuckets
-  return db_wait ||= _db_open();
-}
-
-async function _db_open(){
-  let slow = eslow({force: true, ms: 1000, msg: 'openDB lif-kernel'});
-  let db = await idb_api.openDB('lif-kernel-v'+cache_ver, 1, {
-    upgrade(db, old_ver, new_ver){
-      let opt = {del_create: true};
-      console.log('upgrade cache db '+old_ver+' -> '+new_ver);
-      // its a cache: a new version of the db starts with empty tables
-      db_upgrade(db, 'js_to_meta', {keyPath: ['h_js'], ...opt});
-      db_upgrade(db, 'tsx_to_js', {keyPath: ['h_tsx'], ...opt});
-      db_upgrade(db, 'lpm_file', {keyPath: ['lfile'], ...opt});
-      // the tables of reg.js: the hashes, the versions, the filelists
-      db_upgrade(db, 'reg_hash', {keyPath: ['sha256'], ...opt});
-      db_upgrade(db, 'reg_git_sha1', {keyPath: ['git_sha1'], ...opt});
-      db_upgrade(db, 'reg_git_sha256', {keyPath: ['git_sha256'], ...opt});
-      db_upgrade(db, 'reg_ver', {keyPath: ['lmod'], ...opt});
-      db_upgrade(db, 'reg_ver_commit', {keyPath: ['lmod', 'sha'], ...opt});
-      db_upgrade(db, 'reg_filelist', {keyPath: ['lmod'], ...opt});
-    }
-  });
-  slow.end();
-  // another connection asks to upgrade the db (a newer kernel), or to
-  // delete it: it waits until this one is closed
-  db.addEventListener('versionchange', ()=>{
-    cwarn('db lif-kernel versionchange: closing it');
-    db.close();
-    if (db_cur==db)
-      db_wait = db_cur = undefined;
-  });
-  return db_cur = db;
-}
-
-// indexedDB does not delete a database that has an open connection: the
-// delete waits until its closed
-async function db_close(){
-  let wait = db_wait;
-  db_wait = undefined;
-  if (!wait)
-    return;
-  try {
-    (await wait).close();
-  } catch(err){}
-}
 
 // the memory caches are emptied, as at a start of the worker. The db is not
 // touched. The page is to be reloaded after it
@@ -175,13 +55,13 @@ function memory_clear(){
 }
 
 async function caches_delete_all(){
-  let names = await g_caches.keys();
-  return await Promise.all(names.map(name=>g_caches.delete(name)));
+  let names = await storage.caches.keys();
+  return await Promise.all(names.map(name=>storage.caches.delete(name)));
 }
 
 function db_delete(){
   memory_clear();
-  return storage_wait = storage_delete(storage_wait);
+  return storage.wait = storage_delete(storage.wait);
 }
 
 async function storage_delete(prev){
@@ -198,8 +78,8 @@ async function storage_delete(prev){
       await navigator.storageBuckets.delete('lif-bucket-v'+cache_ver);
       await storage_bucket_init();
     } else {
-      g_indexedDB.deleteDatabase('lif-kernel-v'+cache_ver);
-      g_indexedDB.deleteDatabase('lif-kernel-app');
+      storage.indexedDB.deleteDatabase('lif-kernel-v'+cache_ver);
+      storage.indexedDB.deleteDatabase('lif-kernel-app');
       await caches_delete_all();
     }
   } catch(err){
@@ -208,121 +88,16 @@ async function storage_delete(prev){
   await cache_store_init();
 }
 
-// 0 no-cache, 1 cache registry, 2 cache http/https, 3 cache local
-let cache_enable = 1;
-let cache_not_exist = 1;
-reg_cache_enable(cache_enable);
-
-function cache_lmod(lmod){
-  if (!cache_enable)
-    return;
-  if (str.starts(lmod, 'npm/', 'git/'))
-    return cache_enable>=1;
-  if (str.starts(lmod, 'http/', 'https/'))
-    return cache_enable>=2;
-  if (str.starts(lmod, 'local/'))
-    return cache_enable>=3;
-  return true;
-}
-
-async function cache_get(table, k, opt){
-  let db = await db_open();
-  let v = await db.get(table, k);
-  if (opt?.cache=='check'){
-    if (cache_opt.refresh_tm && v.cache_tm<cache_opt.refresh_tm)
-      return;
-  }
-  return v;
-}
-
-async function cache_set(table, v, k){
-  let db = await db_open();
-  await db.put(table, {...v, cache_tm: Date.now()}, k);
-}
-
-async function cache_first(table, k){
-  let db = await db_open();
-  return await db.first(table, k);
-}
-
-reg_db_init({get: cache_get, set: cache_set, first: cache_first});
-
-// reload F5: webapp (npm/git version recheck) and local files are reloaded
-// hard reload: webapp and all deps are reloaded (npm/git  version recheck)
-// refresh_tm: what is older than it is asked again.
-// no_cache: from the source, not from the http cache of the browser.
-// cache_opt: of a hard reload, and of the start of the worker
-let cache_opt = {refresh_tm: Date.now()};
-// the versions of the dependencies: they are kept in the db (reg_ver of
-// reg.js), and are asked again only by a hard reload, not by the start of
-// the worker
-let cache_opt_ver = {refresh_tm: 0};
-// the version of the webapp: asked again also at the start of the worker
-let cache_opt_app = {refresh_tm: Date.now(), no_cache: true};
-let cache_opt_local = {refresh_tm: Date.now()};
-function cache_refresh(hard){
-  let now = Date.now();
-  cache_opt_app.refresh_tm = cache_opt_local.refresh_tm = now;
-  if (!hard)
-    return;
-  cache_opt.refresh_tm = cache_opt_ver.refresh_tm = now;
-  cache_opt.no_cache = cache_opt_ver.no_cache = true;
-}
-
-function lmod_pkg_id(lmod){
-  let u = T_lmod_parse(lmod);
-  u.submod = u.ver = '';
-  return lmod_str(u);
-}
-
-function lmod_no_submod(lmod){
-  let u = T_lmod_parse(lmod);
-  u.submod = '';
-  return lmod_str(u);
-}
-
-// the refresh of the version of an npm/git lmod: of the webapp, or of a
-// dependency
-function ver_opt(lmod){
-  let is_app = lpm_app && str.starts(lpm_app, 'npm/', 'git/') &&
-    lmod_pkg_id(lmod)==lmod_pkg_id(lpm_app);
-  if (is_app)
-    return cache_opt_app;
-  // a version table of npm that is older than the publish of the webapp may
-  // lack versions the webapp was published with
-  if (lpm_app_date>cache_opt_ver.refresh_tm && lmod.startsWith('npm/'))
-    return {...cache_opt_ver, refresh_tm: lpm_app_date};
-  return cache_opt_ver;
-}
-
-function sha256_hex(v){
-  if (typeof v=='string')
-    v = new sha256.Buffer(str_to_buf(v));
-  else if (v instanceof ArrayBuffer)
-    v = new sha256.Buffer(v);
-  return sha256.digest(v).toHex();
-}
-
-// the lmod of the webapp: set before its resolved (ver_opt())
-let lpm_app;
 let lpm_pkg_app;
 // dep_at_publish: the dependencies of the webapp are as they were at the
-// date the webapp was published (lpm_app_date). 0: the latest ones.
+// date the webapp was published (lpm_app.date). 0: the latest ones.
 // dep_at_publish of the boot pkg sets it for a webapp.
 // npm: the version that existed then. git: the last commit then of a
 // branch (or of no name). A tag and a commit id of git are not changed.
 let webapp_dep_at_publish = 0;
-// fast_semver does semver resolution at server. when disabled, the full
-// version history is requested from npmjs.com, and resolved in reg.js.
-// dep_at_publish cannot work when fast_semver enabled.
-let enable_fast_semver = 1;
-// the date the webapp was published: an npm dependency resolves to a version
-// that existed then. undefined: no limit
-let lpm_app_date;
 let app_init_wait = ewait();
 let lpm_pkg_root;
 let lpm_pkg_t = {};
-let lpm_file_t = {};
 
 // './file.png?url' + '?mjs' -> './file.png?url&mjs'
 function imp_qs_add(imp, qs){
@@ -481,128 +256,6 @@ let max_redirect = 8;
 function assert_lmod(lmod){
   T_lmod_parse(lmod);
 }
-
-async function npm_ver_resolve({log, lmod}){
-  let u = T_lmod_parse(lmod);
-  assert(!lfile_ver_final(u));
-  assert(u.reg=='npm');
-  let range = u.ver.slice(1), opt = ver_opt(lmod), ver;
-  // not the webapp itself: its version is to be the one of now.
-  // not with a date (dep_at_publish): a cdn does not choose by a date
-  if (enable_fast_semver && !lpm_app_date && opt!=cache_opt_app){
-    ver = await reg_ver_npm_semver({log, lmod: u.reg+'/'+u.name, range,
-      opt});
-  }
-  if (!ver){
-    let pv = await reg_ver_npm({log, lmod: u.reg+'/'+u.name, opt});
-    if (pv.not_exist)
-      return pv;
-    ver = npm_ver_lookup({pkg_ver: pv, date: lpm_app_date, range});
-  }
-  if (!ver)
-    throw Error('failed lmod '+u.lmod+' getting pkg_ver list');
-  u.ver = '@'+ver;
-  return T_lmod_str(u);
-}
-
-// the commit of a ref of git (a branch, a tag, none). The version is of
-// the package: the submod of lmod is put back on the result
-async function git_ver_resolve({log, lmod}){
-  let u = T_lmod_parse(lmod);
-  assert(u.reg=='git');
-  let v = await reg_ver_git({log, lmod: lmod_no_submod(lmod),
-    opt: ver_opt(lmod), date: lpm_app_date});
-  if (v.not_exist)
-    return v;
-  u.ver = T_lmod_parse(v.lmod).ver;
-  return T_lmod_str(u);
-}
-
-// the date the webapp was published: of its version of npm, of its commit
-// of git. lmod: of the resolved webapp. a local webapp has none
-async function webapp_date({log, lmod}){
-  let u = T_lmod_parse(lmod);
-  let date;
-  if (u.reg=='git')
-    date = (await reg_ver_git({log, lmod: lmod_no_submod(lmod),
-      opt: ver_opt(lmod)})).date;
-  else if (u.reg=='npm'){
-    let pv = await reg_ver_npm({log, lmod: u.reg+'/'+u.name,
-      opt: ver_opt(lmod)});
-    date = +new Date(pv.time?.[u.ver.slice(1)]);
-  } else
-    return;
-  if (!date)
-    throw Error('no publish date of '+lmod);
-  return date;
-}
-
-async function lpm_ver_resolve({log, lfile}){
-  let u = T_lfile_parse(lfile);
-  let lmod = u.lmod;
-  let v;
-  if (u.ver_type=='final')
-    return;
-  if (u.reg=='npm')
-    v = await npm_ver_resolve({log, lmod});
-  else if (u.reg=='git')
-    v = await git_ver_resolve({log, lmod});
-  else
-    return;
-  if (v.not_exist){
-    cerror('pkg not found: '+lmod);
-    return v;
-  }
-  v += u.path;
-  D && clog('redirect ver '+lfile+' -> '+v);
-  return {redirect: v};
-}
-
-// http://localhost:3001/.lif/local/lif-os//public/Program%20Files/Xterm.js/xterm.css
-async function lpm_file_get({log, lfile, opt={}}){
-  let is_c = opt.cache!='pass' && cache_lmod(lfile);
-  if (is_c)
-    opt = {...opt, ...cache_opt};
-  // a local file has no version: a reload fetches it again
-  else if (opt.cache!='pass' && lfile.startsWith('local/'))
-    opt = {...opt, ...cache_opt_local};
-  return await ecache({table: lpm_file_t, id: lfile, opt},
-    async function run(lpm_file)
-{
-  D && clog('lpm_file_get', lfile);
-  let f = is_c && await cache_get('lpm_file', [lfile]);
-  if (f && (!f.not_exist || cache_not_exist))
-    return f;
-  // fetch the file
-  lpm_file.lfile = lfile;
-  lpm_file.log = log;
-  // a registry has no submod: its a part of the path there
-  let reg = await reg_get({log, lfile: lfile_no_submod(lfile), opt});
-  lpm_file.reg = reg; // for logging
-  lpm_file.url = reg.url; // for logging
-  if (reg.err)
-    return reg;
-  if (reg.not_exist){
-    f = {lfile, not_exist: true};
-    // only a not_exist by the filelist is for sure. a 404 of a cdn may be
-    // a temporary problem of the cdn: not stored
-    cache_not_exist && is_c && reg.not_exist_perm &&
-      cache_set('lpm_file', f);
-    return f;
-  }
-  // create result lpm file, and cache it
-  lpm_file.blob = reg.blob;
-  if (opt.ctype)
-    lpm_file.ctype = reg.ctype;
-  if (is_c){
-    // reg.js gives the sha256 of the content of a perm lfile
-    let h_body = reg.sha256 ||
-      sha256_hex(await lpm_file.blob.arrayBuffer());
-    cache_set('lpm_file', {lfile, blob: lpm_file.blob,
-      h_body, url: lpm_file.url});
-  }
-  return lpm_file;
-}); }
 
 function path_append(lfile, add){
   return lfile.at(-1)=='/' && add[0]=='/' ? lfile+add.slice(1) : lfile+add;
@@ -1059,7 +712,7 @@ async function cache_store_init(){
   let cs = cache_store;
   if (!cs.enable || cs.inited)
     return;
-  cs.cache = await g_caches.open('lif-cache-v'+cache_ver);
+  cs.cache = await storage.caches.open('lif-cache-v'+cache_ver);
   cs.inited = true;
 }
 is_browser && await cache_store_init();
@@ -1068,7 +721,7 @@ async function cache_store_get(request){
   let cs = cache_store;
   if (!cs.enable || request.method!='GET')
     return;
-  await storage_wait;
+  await storage.wait;
   let response = await cs.cache.match(request);
   if (!response)
     return;
@@ -1083,7 +736,7 @@ async function cache_store_set(request, response){
   if (0 && !response.headers.get('etag'))
     return;
   D && clog('cache_store set', request.url);
-  await storage_wait;
+  await storage.wait;
   await cs.cache.put(request, response.clone());
   return response;
 }
@@ -1394,7 +1047,7 @@ async function fetch_pass(request, type){
 
 async function webapp_load({log, webapp, dep_at_publish}){
   let lmod_webapp = T_npm_to_lfile(webapp);
-  let _lpm_app = lpm_app = T_lfile_lmod(lmod_webapp);
+  let _lpm_app = lpm_app.lmod = T_lfile_lmod(lmod_webapp);
   let _lpm_pkg_app;
   let slow = eslow('app_pg lpm_get');
   try {
@@ -1411,7 +1064,7 @@ async function webapp_load({log, webapp, dep_at_publish}){
   }
   if (dep_at_publish){
     try {
-      lpm_app_date = await webapp_date({log, lmod: _lpm_pkg_app.lmod});
+      lpm_app.date = await webapp_date({log, lmod: _lpm_pkg_app.lmod});
     } catch(err){
       cerror('webapp_load date '+webapp, err);
       return {err};
@@ -1546,15 +1199,17 @@ async function _do_app_pkg(boot_pkg){
   let lmod_root = 'local/.lif.boot/';
   let log = {lfile: lmod_root};
   // remove previous app setup
-  lpm_app = undefined;
+  lpm_app.lmod = undefined;
   lpm_pkg_app = undefined;
-  lpm_app_date = undefined;
+  lpm_app.date = undefined;
   lpm_pkg_root = undefined;
   lpm_pkg_t = {};
   builtin_pkg_set();
   patches_t = {};
-  if (refrash_clear_cache)
-    lpm_file_t = {};
+  if (refrash_clear_cache){
+    for (let k in lpm_file_t)
+      delete lpm_file_t[k];
+  }
   // init root pkg: a layer above the built-in pkg
   lpm_pkg_root = await ecache({table: lpm_pkg_t, id: lmod_root},
     async function run(lpm_pkg)
@@ -1785,7 +1440,7 @@ async function _kernel_fetch(event){
     console.info('req before lpm_pkg_app init '+path);
   else if (_path = pkg_web_exports_lookup(lpm_pkg_app.pkg, '.'+path)){
     if (_path.startsWith('./')){
-      _path = '/.lif/'+lpm_app+_path.slice(1);
+      _path = '/.lif/'+lpm_app.lmod+_path.slice(1);
       D && clog('redirect '+path+' -> '+_path);
       return Response.redirect(_path);
     }

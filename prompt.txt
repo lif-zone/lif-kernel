@@ -3600,3 +3600,26 @@ net/lifnet.js: the sign of a kernel page is $lif.boot, not $lif: an app
 may create $lif itself (lif-wallet wallet_db.js does: globalThis.$lif
 ||= {}), and then the page's origin was still used under vite.
 ---
+USER:
+lif_fetch() and the resolve function: make a nice separation/abstraction
+- so the code will also work/import in user-mode. Maybe code from
+kernel.js will need to move out to lif_fetch.js (or lpm_fetch.js?) that
+handles the '/.lif/...' fetching. [...] yes, start with step 1,
+lpm_fetch.js and lif_resolve() are good. do ALL the changes, and run it
+over-night. Dont commit anything.
+
+CLAUDE:
+lpm_fetch.js (new): the '/.lif/' file fetching moved out of kernel.js
+with no change of behavior: storage (bucket, db), the file cache,
+version resolve, lpm_file_get(). Shared state is in objects (storage,
+lpm_app, lpm_file_t), since kernel modules get copies of exports. It
+also has lif_fetch()/lif_resolve() for a page with no kernel.
+lif_fetch.js (new): what an app imports ('lif-kernel/lif_fetch'). With a
+kernel: fetch() / the url itself. With none it loads lpm_fetch.js at
+the first call: lif_fetch() gives the file as it is (404 not found, 500
+failed), lif_resolve() gives the cdn address for npm, else a blob:
+address.
+kernel.js: imports these from lpm_fetch.js; unused imports removed.
+sw_boot.js, web/server_lib.js: lpm_fetch.js in kernel_files.
+package.json: both files in files, ./lif_fetch in exports.
+---
