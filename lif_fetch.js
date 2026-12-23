@@ -7,9 +7,11 @@ const has_kernel = !!globalThis.$lif?.boot;
 let lib;
 const lib_get = ()=>lib ||= import('./lpm_fetch.js');
 
-// fetch() of a '/.lif/...' url. With no kernel its the file as it is: no
-// exports of package.json, no patches, no compile.
+// fetch() of a '/.lif/...' url, also written 'lif:...'. With no kernel its
+// the file as it is: no exports of package.json, no patches, no compile.
 export async function lif_fetch(url){
+  if (url.startsWith('lif:'))
+    url = '/.lif/'+url.slice(4);
   if (has_kernel)
     return await fetch(url);
   return await (await lib_get()).lif_fetch(url);
