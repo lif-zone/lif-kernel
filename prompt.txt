@@ -3623,3 +3623,10 @@ kernel.js: imports these from lpm_fetch.js; unused imports removed.
 sw_boot.js, web/server_lib.js: lpm_fetch.js in kernel_files.
 package.json: both files in files, ./lif_fetch in exports.
 ---
+USER:
+Also lif_resolve() needs this
+
+CLAUDE:
+lif_fetch.js: lif_url() changes a 'lif:' prefix to '/.lif/'; both
+lif_fetch() and lif_resolve() call it first.
+---

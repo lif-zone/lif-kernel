@@ -7,20 +7,26 @@ const has_kernel = !!globalThis.$lif?.boot;
 let lib;
 const lib_get = ()=>lib ||= import('./lpm_fetch.js');
 
-// fetch() of a '/.lif/...' url, also written 'lif:...'. With no kernel its
-// the file as it is: no exports of package.json, no patches, no compile.
-export async function lif_fetch(url){
+// 'lif:...' is '/.lif/...'
+function lif_url(url){
   if (url.startsWith('lif:'))
-    url = '/.lif/'+url.slice(4);
+    return '/.lif/'+url.slice(4);
+  return url;
+}
+
+// fetch() of a '/.lif/...' url with no kernel.
+// returns file as it is: no exports of package.json, no patches, no compile.
+export async function lif_fetch(url){
+  url = lif_url(url);
   if (has_kernel)
     return await fetch(url);
   return await (await lib_get()).lif_fetch(url);
 }
 
-// The address of a '/.lif/...' url, to put in a page (an icon, an image).
-// With a kernel: the url itself. With none: an address of a cdn, or a blob:
-// address of the content. undefined: not found, or failed
+// Translate the address of a '/.lif/...' url, to the CDN address.
+// undefined: not found, or failed
 export async function lif_resolve(url){
+  url = lif_url(url);
   if (has_kernel)
     return url;
   return await (await lib_get()).lif_resolve(url);
