@@ -20,10 +20,9 @@ export const node = {};
 if (is_node)
   node.assert = (await import('assert')).default;
 
-export const process = is_node ? globalThis.process : {
-  nextTick: function(fn){ setTimeout(fn, 0); },
-  env: {},
-};
+// the global process: of node, of the kernel (boot.js), or made here
+export const process = globalThis.process ||= {env: {}};
+process.nextTick ||= fn=>setTimeout(fn, 0);
 
 class AssertionError extends Error {}
 export const assert = function(val, msg){

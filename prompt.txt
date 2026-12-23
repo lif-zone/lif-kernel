@@ -3582,3 +3582,13 @@ git: github: gitlab: or npm: is a webapp: it redirects to the tmp
 domain with ?webapp=<the path>, as ?webapp= on the root domain does.
 Any other path is still the 404 page. A named domain is not changed.
 ---
+USER:
+So maybe the problem is in the "compatibility layer"? i.e. compat.js
+needs to be fixed/improved?
+(then:) yes, fix compat.js, restore node_env.js and test both modes
+CLAUDE:
+compat/compat.js: process is the global process: of node, of the kernel
+(boot.js), or made here when there is none (a browser without the
+kernel, such as under vite). Before, a browser got a second, private
+process object. nextTick is added where missing.
+---
