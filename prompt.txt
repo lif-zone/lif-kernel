@@ -3592,3 +3592,11 @@ compat/compat.js: process is the global process: of node, of the kernel
 kernel, such as under vite). Before, a browser got a second, private
 process object. nextTick is added where missing.
 ---
+USER:
+I fixed lifnet.js (the uplink: the origin of the page when $lif is
+loaded, else the public default)
+CLAUDE:
+net/lifnet.js: the sign of a kernel page is $lif.boot, not $lif: an app
+may create $lif itself (lif-wallet wallet_db.js does: globalThis.$lif
+||= {}), and then the page's origin was still used under vite.
+---

@@ -424,7 +424,7 @@ export class Lifnet extends EventEmitter {
       this._.trunk_uplink_add('ws://localhost:1842/.lif.net');
       0 && this._.trunk_uplink_add(uplink_default);
     } else {
-      if (globalThis.$lif)
+      if (globalThis.$lif?.boot)
         this._.trunk_uplink_add(url_http_to_ws(location.origin+'/.lif.net'));
       else
         this._.trunk_uplink_add(uplink_default);
