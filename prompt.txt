@@ -3642,3 +3642,13 @@ in place of one import of a computed name: a bundler can't follow that,
 so a vite build of an app that uses lifnet asked at run time for
 ./compat/events.js next to its own files (404).
 ---
+USER:
+In hi.js, if there is no webapp or redirect, then check for message. If
+there is message, then just put that on the page's HTML (add a function
+page_message(message) that will display it.
+
+CLAUDE:
+hi.js: new page_message(message), shows the message as the page's h1 (set
+as text, not as HTML). webapp_resolve(): a dns/NAME value with no webapp
+and no redirect that has a message gives that page.
+---

@@ -40,6 +40,12 @@ function page_not_found(){
   `);
 }
 
+// a domain with no website: shows the message of its value
+function page_message(message){
+  document.querySelector('body').appendChild(
+    html_elm('h1', {textContent: message}));
+}
+
 function page_error(error){
   console.error(error);
   load_error(error, {title: 'Lif Error'});
@@ -106,6 +112,8 @@ async function webapp_resolve(){
       return {webapp: v.site};
     if (v.redirect)
       return {redirect: redirect_url(v.redirect)};
+    if (v.message)
+      return {page: ()=>page_message(v.message)};
     return {error: 'invalid missing webapp kv', whois: true};
   }
   // root domain: http://localhost https://lifcoin.org
