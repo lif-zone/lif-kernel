@@ -6,7 +6,8 @@ export const is_node = globalThis.process?.versions?.node!==undefined;
 let D = globalThis.localStorage?.getItem('lif_rpc_D'); // Debug
 
 const {eslow, ewait, assert, CE, CEL, OE, str} = await import('./util.js');
-const EventEmitter = (await import(is_node ? 'events' : './compat/events.js')).default;
+const EventEmitter = (is_node ? await import('events') :
+  await import('./compat/events.js')).default;
 const clog = console.log.bind(console);
 const cerror = console.error.bind(console);
 
