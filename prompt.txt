@@ -3630,3 +3630,15 @@ CLAUDE:
 lif_fetch.js: lif_url() changes a 'lif:' prefix to '/.lif/'; both
 lif_fetch() and lif_resolve() call it first.
 ---
+USER:
+I want the ~/videochat/web to work WITHOUT the signaling-server, rather
+with lifnet, and I separatly also want ~/videochat/web to be able to run
+as webapp on LIF (no vite).
+
+CLAUDE:
+rpc.js: the events import is two imports with a written name each
+(is_node ? await import('events') : await import('./compat/events.js'))
+in place of one import of a computed name: a bundler can't follow that,
+so a vite build of an app that uses lifnet asked at run time for
+./compat/events.js next to its own files (404).
+---
