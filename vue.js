@@ -49,8 +49,10 @@ function t_file(lfile, spec){
 // Returns {text, imports: the type files}
 function t_imports(text, lfile, specs){
   let imports = [];
+  // XXX: by a regex, not a parser: use @babel/parser (sfc.babelParse())
   text = text.replace(/(\bfrom\s*|\bimport\s*\(\s*)(['"])([^'"\n]+)\2/g,
     (all, pre, q, spec, at)=>{
+    // XXX: ugly: an import of 'vue' is told from an import type by a regex
     if (specs && spec=='vue' && !/^import\s+type\b/.test(
       text.slice(text.lastIndexOf('import', at))))
     {
