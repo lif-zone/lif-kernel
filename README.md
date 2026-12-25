@@ -3,7 +3,7 @@
 [github/gitlab/npm](#lif-fetches-githubgitlabnpm) +
 [webpack/vite/browserify/jspm/esm.sh](#lif-replaces-webpackvitebrowserifyjspmesmsh) +
 [cjs/amd/esm](#lif-handles-cjsamdesm) +
-[jsx/tsx](#lif-transpiles-jsxtsx) +
+[jsx/tsx/vue](#lif-transpiles-jsxtsxvue) +
 [nextjs/express/serve](#lif-replaces-nextjsexpressserve) +
 [what it implements of each](#what-lif-implements-of-each-tool) +
 [NodeJS](#lif-provides-nodejs-networking) +
@@ -116,7 +116,7 @@ require ESM and AMD modules. Where possible a module is upgraded to ESM (a
 CJS module is automatically wrapped in an ESM module), instead of
 downgrading everything to CJS.
 
-## LIF transpiles jsx/tsx
+## LIF transpiles jsx/tsx/vue
 
 The service worker transpiles the source code on the fly, and caches the
 results to make future loads faster.
@@ -265,6 +265,7 @@ It runs at [colab-editor.pub.site](https://colab-editor.pub.site)
 Example: [videochat](https://github.com/lif-zone/videochat) is a vite app
 with Vue and Tailwind. Its `lif` section:
 [package.json](https://github.com/lif-zone/videochat/blob/master/package.json).
+It runs at [videochat.pub.site](https://videochat.pub.site)
 
 ### nextjs
 
