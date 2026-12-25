@@ -1144,13 +1144,13 @@ let enable_hash = 1;
 const hash_git_kinds = ['git_sha1', 'git_sha256'];
 
 function hash_sha256(buf){
-  return sha256.digest(new sha256.Buffer(buf)).toHex();
+  return sha256.digest(sha256.Buffer.from(buf)).toHex();
 }
 // the id of a file in git: git hashes the object it stores, which is the
 // content after a header: 'blob <length>\0'
 function hash_git_sha1(buf){
-  let head = new sha1.Buffer(str_to_buf('blob '+buf.byteLength+'\0'));
-  return sha1.multi(head, new sha1.Buffer(buf)).toHex();
+  let head = sha1.Buffer.from(str_to_buf('blob '+buf.byteLength+'\0'));
+  return sha1.multi(head, sha1.Buffer.from(buf)).toHex();
 }
 
 // the row of the content of a file of the filelist (e: its entry)

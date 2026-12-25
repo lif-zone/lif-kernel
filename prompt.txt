@@ -3857,3 +3857,13 @@ lpm_fetch.js url_lfile(): no location of a page needed. package.json: the
 file, the export ./browser_env, test/indexeddb.js in npm test.
 lif_fetch() and lif_resolve() now work in nodejs.
 ---
+USER:
+So Buffer.from() should be called (also from node and also from browser)?
+[...] yes, make the change now
+
+CLAUDE:
+util.js: the micro Buffer has from(): as of nodejs, an ArrayBuffer is
+wrapped with no copy. lpm_fetch.js sha256_hex(), reg.js hash_sha256() and
+hash_git_sha1(): Buffer.from(v) (was: new Buffer(v), which nodejs warns
+of). The same bytes, no added copy.
+---

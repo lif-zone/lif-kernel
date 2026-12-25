@@ -238,9 +238,9 @@ export function ver_opt(lmod){
 
 export function sha256_hex(v){
   if (typeof v=='string')
-    v = new sha256.Buffer(str_to_buf(v));
+    v = sha256.Buffer.from(str_to_buf(v));
   else if (v instanceof ArrayBuffer)
-    v = new sha256.Buffer(v);
+    v = sha256.Buffer.from(v);
   return sha256.digest(v).toHex();
 }
 

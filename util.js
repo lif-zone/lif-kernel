@@ -347,6 +347,8 @@ class Buffer extends Uint8Array {
     dst.set(this.subarray(src_off, src_end), dst_off);
   }
   static alloc(sz){ return new Buffer(sz); }
+  // as of nodejs: an ArrayBuffer is wrapped (no copy), a Uint8Array is copied
+  static from(v){ return new Buffer(v); }
   static isBuffer(b){ return b instanceof Buffer || b instanceof Uint8Array; }
 };
 
