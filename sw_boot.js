@@ -268,8 +268,8 @@ function esm_kernel_tr(src){
   // hack for util.js
   src = src.replace(/await import\(/g, 'await import_module(');
   // collect all exports
-  let re = /($|\n)export +(default|class|let|const|function|async function|\*function) +([A-Za-z0-9_]+)([^\n]+)/g;
-  return src.replace(re, (match, pre, type, name, rest)=>{
+  let re = /($|\n)export +(?:(default|class|let|const|function|async function|\*function) +([A-Za-z0-9_]+)([^\n]+)|\{([^}]*)\}(?! *from))/g;
+  return src.replace(re, (match, pre, type, name, rest, list)=>{
     let s;
     if (type=='let' || type=='const')
       s = `${type} ${name} = exports.${name}`;
@@ -279,6 +279,16 @@ function esm_kernel_tr(src){
       s = `const ${name} = exports.${name} = ${type} ${name}`;
     else if (type=='function' || type=='async function' || type=='*function')
       s = `exports.${name} = ${name}; ${type} ${name}`;
+    else if (list!=undefined){
+      // export {a, b as c}; and not export {a} from './b.js'
+      // https://unpkg.com/@vue/compiler-sfc@3.5.45/dist/compiler-sfc.esm-browser.js
+      list = list.split(',').filter(n=>n.trim()).map(n=>{
+        let [_name, as] = n.trim().split(/ +as +/);
+        return (as||_name)+': '+_name;
+      });
+      s = `Object.assign(exports, {${list.join(', ')}})`;
+      rest = '';
+    }
     return `${pre}${s}${rest}`;
   });
 }
@@ -426,6 +436,9 @@ function test_kernel(){
     'exports.strlen = strlen; async function strlen(');
   t('export *function split_words(',
     'exports.split_words = split_words; *function split_words(');
+  t('export { wc, len as strlen };',
+    'Object.assign(exports, {wc: wc, strlen: len});');
+  t('export {a} from "./b.js";', 'export {a} from "./b.js";');
 }
 test_kernel();
 kernel_prefetch();

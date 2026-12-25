@@ -57,6 +57,8 @@
     "lpm_fetch.js",
     "lif_fetch.js",
     "ast.js",
+    "vue.js",
+    "tailwind.js",
     "semver.js",
     "semver_full.js",
     "sw_boot.js",

@@ -384,6 +384,11 @@ export function path_ext(path){
 export function _path_ext(path){
   return path.match(/\.([^./]*)$/)?.[1];
 }
+// 'a/b.js' -> {path: 'a/b', ext: '.js'}
+export function path_ext_split(path){
+  let ext = path_ext(path)||'';
+  return {path: path.slice(0, -ext.length||undefined), ext};
+}
 export function path_file(path){
   return path.match(/(^.*\/)?([^/]*)$/)?.[2]||'';
 }
@@ -725,6 +730,10 @@ function test_util(){
   t(undefined, 'dir.js/file');
   t('.js', 'dir.js/file.js');
   t('.', 'dir.js/file.');
+  t = (v, path)=>assert_obj(v, path_ext_split(path));
+  t({path: 'a/b', ext: '.js'}, 'a/b.js');
+  t({path: 'a.b/c', ext: ''}, 'a.b/c');
+  t({path: 'a/b.d', ext: '.ts'}, 'a/b.d.ts');
   t = (v, path)=>assert_eq(v, _path_ext(path));
   t(undefined, 'dir.js/file');
   t('js', 'dir.js/file.js');

@@ -62,7 +62,9 @@ export function T_lfile_parse(lfile, is_lmod){
   case 'npm':
     is_npm = 1;
     l.name = next('module name');
-    if (l.name[0]=='@'){
+    if (l.name=='@') // a directory by lif.dependencies: @/x of vite, nextjs
+      v = {name: '@', ver: ''};
+    else if (l.name[0]=='@'){
       l.scoped = true;
       let scoped = next('scoped module name');
       v = ver_split(scoped);
@@ -733,7 +735,8 @@ export function pkg_exports_lookup(pkg, file, opt){
         return v;
     }
     if (sec=pkg.exports){
-      if (typeof sec=='string')
+      // a string, or conditions with no './file' keys: of the main
+      if (typeof sec=='string' || !Object.keys(sec).some(k=>k[0]=='.'))
         sec = {'.': sec};
       if (v=parse_section(sec))
         return v;
@@ -1711,6 +1714,9 @@ function test_lpm(){
   t({exports: {'.': {require: './r.js', import: './i.mjs'}}}, '.',
     ['./i.mjs', './r.js']);
   t({exports: {'.': {import: './a.js', default: './a.js'}}}, '.', ['./a.js']);
+  // uint8array-tools@0.0.9: conditions with no '.'
+  t({main: './n.cjs', exports: {node: {import: './n.js'}, browser: './b.js',
+    default: './b.js'}}, '.', ['./b.js', './n.cjs']);
   // async-function@1.0.0
   t({main: './index.js', exports: {'.': [{'module-sync': './require.mjs',
     import: './index.mjs', default: './index.js'}, './index.js']}}, '.',

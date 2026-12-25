@@ -242,7 +242,18 @@ the image rule in the
 - `ts`, `tsx` and `jsx` files, transpiled when they are imported. No dev
   server.
 - `import url from './file.png?url'` and `?worker`.
+- `import data from './file.json'`: the data is the default export.
 - The `public` directory: `"web_exports": {"./*": "./public/*"}`.
+- The `@/` alias of `src`: `"@": "./src"` in `lif.dependencies`.
+- `.vue` files (Vue 3), compiled when they are imported, by an add-on
+  (`vue.js`) that is loaded only for an app with `.vue` files. The props of
+  `defineProps<Props>()` can come from the types of another file or of a
+  package. Not supported: `<style lang>` (scss...), `<style module>`,
+  `<template lang>` (pug...).
+- Tailwind 4: a css file with `@import "tailwindcss"`, by an add-on
+  (`tailwind.js`) that is loaded only for such a file. The css is made in the
+  page, of the classes that are on it. Not supported: `@plugin`, `@config`.
+- Not supported: `import.meta.glob`, `import.meta.env`, `define`.
 
 Example: [colab-editor](https://github.com/lif-zone/colab-editor) is a vite
 app. Its `lif` section:
@@ -250,6 +261,10 @@ app. Its `lif` section:
 its entry:
 [src/main_lif.tsx](https://github.com/lif-zone/colab-editor/blob/master/src/main_lif.tsx).
 It runs at [colab-editor.pub.site](https://colab-editor.pub.site)
+
+Example: [videochat](https://github.com/lif-zone/videochat) is a vite app
+with Vue and Tailwind. Its `lif` section:
+[package.json](https://github.com/lif-zone/videochat/blob/master/package.json).
 
 ### nextjs
 

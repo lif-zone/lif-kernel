@@ -117,6 +117,8 @@ function tr_mjs_import(f){
     let imp = d.module;
     if (url_uri_type(imp)=='rel'){
       let qs = d.is_json ? '?json' : d.is_css ? '?css' : '?mjs';
+      if (/(^|\/)\.\.?$/.test(imp)) // '.', '..': a directory, for alt
+        imp += '/';
       s.splice(d.start, d.end, json(imp_qs_add(imp, qs)));
       continue;
     }
@@ -209,8 +211,9 @@ function mjs_import_cjs(path, q){
 
 // import './file.css': not a web standard. vite and webpack add the css to
 // the page
-function mjs_import_css(path){
-  return `await globalThis.$lif.boot.import_css(${json(path)});\n`;
+function mjs_import_css(path, opt){
+  return `await globalThis.$lif.boot.import_css(${json(path)}`
+    +(opt ? ', '+json(opt) : '')+`);\n`;
 }
 
 // import url from './file.png?url', or a file of {type: 'url'} in
@@ -244,7 +247,7 @@ function pkg_alt_get(pkg, file){
   let ext = _path_ext(file);
   // this can cause a bug if imported dir/list.ts which needs
   // dir/list.ts/index.js or dir/list.ts.js loaded
-  if (ext && str.is(ext, 'js', 'ts', 'jsx', 'tsx', 'css'))
+  if (ext && str.is(ext, 'js', 'ts', 'jsx', 'tsx', 'css', 'vue'))
     return;
   let alt = pkg.lif?.alt || ['.js', '/index.js'];
   if (alt.find(e=>file.endsWith(e)))
@@ -375,7 +378,7 @@ async function lpm_file_get_follow({log, lfile, lpm_pkg, alt, sync_export}){
     D && clog('redirect export '+lfile+' -> '+_uri);
     return OA(f, {redirect: _uri});
   }
-  if (alt)
+  if (alt && !Array.isArray(alt))
     alt = pkg_alt_get(pkg, lfile);
   let f_get = await lpm_file_get_alt({log, lfile, alt});
   f.f_get = f_get; // for logging
@@ -753,31 +756,85 @@ function lpm_redirect({f, qs, lfile}){
   return {redirect};
 }
 
-async function tr_tsx_to_js_cache({tsx, type, h_tsx}){
+// The add-on vue.js: a .vue file to js. Loaded by the first .vue file.
+let vue_module;
+// of the js that vue.js gives: a change of it makes the js again
+const vue_tr_ver = 1;
+
+// opt of vue.js. file({lfile, alt}): the file an lfile leads to, if it has
+// one. alt: see fetch_lpm_follow()
+function vue_fetch_opt(log){
+  return {file: async({lfile, alt})=>{
+    let f;
+    try {
+      f = await fetch_lpm_follow({log, imp: lfile, qs: '?mjs', alt});
+    } catch(err){
+      return;
+    }
+    f = f.redirect_file||f;
+    return f.blob && f;
+  }};
+}
+
+// deps: of the js of a .vue file: whether they are as they were
+async function vue_deps_valid({log, deps}){
+  vue_module ||= await import('./vue.js');
+  return await vue_module.tr_vue_deps_valid(deps, vue_fetch_opt(log));
+}
+
+// Returns {js, deps}
+async function tr_vue_to_js({log, lfile, vue}){
+  vue_module||= await import('./vue.js');
+  let id = sha256_hex(lfile).slice(0, 8);
+  let res = await vue_module.tr_vue({vue, lfile, id}, vue_fetch_opt(log));
+  if (res.err)
+    return {js: res};
+  return {deps: res.deps, js: res.type=='js' ? res.code :
+    tr_tsx_to_js({tsx: res.code, type: res.type})};
+}
+
+// lfile, log: of a .vue file. Its js is also by where it is, and by the
+// types of other files (deps)
+async function tr_tsx_to_js_cache({tsx, type, h_tsx, lfile, log}){
+  if (type=='vue')
+    h_tsx = sha256_hex('vue '+vue_tr_ver+'\n'+lfile+'\n'+tsx);
   h_tsx ||= sha256_hex(tsx);
   let c = await cache_get('tsx_to_js', [h_tsx]);
-  if (c && c?.type[type])
-    return {js: c.js, h_js: c.h_js};
-  let js = tr_tsx_to_js({tsx, type});
+  if (c && c?.type[type] &&
+    (!c.deps || await vue_deps_valid({log, deps: c.deps})))
+  {
+    return {js: c.js, h_js: c.h_js, deps: c.deps};
+  }
+  let js, deps;
+  if (type=='vue'){
+    ({js, deps} = await tr_vue_to_js({log, lfile, vue: tsx}));
+    if (js.err)
+      return {js};
+  } else
+    js = tr_tsx_to_js({tsx, type});
   let h_js = sha256_hex(js);
   let _type = c?.type && c.js==js ? c.type : {};
   _type[type] = true;
-  cache_set('tsx_to_js', {type: _type, h_tsx, js, h_js}); // bg - no need to await
-  return {js, h_js};
+  // bg - no need to await
+  cache_set('tsx_to_js', {type: _type, h_tsx, js, h_js, deps});
+  return {js, h_js, deps};
 }
 
 async function file_tsx_to_js(f){
-  if (f.js)
+  let log = f.lpm_pkg.log;
+  // f.deps: of a .vue file. Its js is made again when they changed
+  if (f.js && (!f.deps || await vue_deps_valid({log, deps: f.deps})))
     return f.js;
+  f.meta = undefined;
   let type = _path_ext(f.lfile);
   let path = T_lfile_parse(f.lfile).path;
   let v;
   if (v=pkg_transform_type(f.lpm_pkg.pkg, path))
     type = v;
   let body = await f.blob.text();
-  if (str.is(type, 'jsx', 'ts', 'tsx')){
-    ({js: f.js, h_js: f.h_js} = await tr_tsx_to_js_cache({
-      tsx: body, h_tsx: f.h_body, type}));
+  if (str.is(type, 'jsx', 'ts', 'tsx', 'vue')){
+    ({js: f.js, h_js: f.h_js, deps: f.deps} = await tr_tsx_to_js_cache({
+      tsx: body, h_tsx: f.h_body, type, lfile: f.lfile, log}));
   } else {
     f.js = body;
     f.h_js = f.h_body;
@@ -820,12 +877,22 @@ async function responce_tr_send({f, qs, lfile}){
   let cache = f.cache===false || is_imp ? 0 : 1;
   if (!q.has('mjs') && !q.has('imp') && !q.has('cjs') && !q.has('amd'))
     return {body: f.blob, ext, cache};
+  // import data from './file.json', with no {type: 'json'}: not a web
+  // standard. as vite and webpack: the data is the default export
+  if (ext=='json' && !q.has('json')){
+    let text = await f.blob.text();
+    return {body: 'export default '+text+';\n', ext: 'js', cache};
+  }
   if (str.is(ext, 'json', 'wasm', 'text'))
     return {body: f.blob, ext, cache};
   // import './file.css'. the css itself is without ?mjs/?imp: for <link>,
   // and for import ... with {type: 'css'} (?css)
-  if (ext=='css')
-    return {body: mjs_import_css('/.lif/'+lfile), ext: 'js', cache};
+  if (ext=='css'){
+    let text = await f.blob.text();
+    let tailwind = /@import\s+(url\()?["']tailwindcss["'\/]/.test(text);
+    return {body: mjs_import_css('/.lif/'+lfile, tailwind && {tailwind}),
+      ext: 'js', cache};
+  }
   if (q.has('url') || pkg_transform_type(f.lpm_pkg?.pkg||{},
     T_lfile_parse(lfile).path)=='url')
   {
@@ -864,11 +931,12 @@ async function responce_tr_send({f, qs, lfile}){
 }
 
 let enable_follow = true;
-async function fetch_lpm_follow({log, imp, qs, sync_export}){
+// alt: an array: these, and not the alt of the package
+async function fetch_lpm_follow({log, imp, qs, sync_export, alt}){
   let v, f, redirect, _imp = imp;
   let q = new URLSearchParams(qs);
   let u = T_lfile_parse(imp);
-  let alt = q.has('imp') || q.has('mjs') || q.has('meta');
+  alt ||= q.has('imp') || q.has('mjs') || q.has('meta');
   if (v=str.starts(u.path, '/.lif.imp/')){
     f = await lpm_import_get({log, lmod_self: u.lmod, imp: v.rest});
     if (!enable_follow || !f.redirect)
@@ -994,7 +1062,7 @@ function response_redirect({redirect, cache}){
 async function send_res({err, not_exist, redirect, blob, body, ext, ctype,
   path, cache, final})
 {
-  body ||= blob;
+  body ??= blob;
   if (err && body==undefined){
     cerror('req '+path+': '+err);
     return new Response(''+err, {status: 500, statusText: ''+err});
@@ -1008,7 +1076,7 @@ async function send_res({err, not_exist, redirect, blob, body, ext, ctype,
     cache = (v=str.starts(path, '/.lif/')) && cache_lmod(v.rest);
   if (redirect)
     return response_redirect({redirect, cache});
-  if (body)
+  if (body!=undefined) // '': an empty file
     return response_send({body, ext, ctype, cache, final});
   throw Error('invalid fetch_lpm response');
 }
@@ -1204,6 +1272,7 @@ async function _do_app_pkg(boot_pkg){
   lpm_app.date = undefined;
   lpm_pkg_root = undefined;
   lpm_pkg_t = {};
+  vue_module?.tr_vue_clear();
   builtin_pkg_set();
   patches_t = {};
   if (refrash_clear_cache){

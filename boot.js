@@ -888,7 +888,12 @@ async function import_esm(uri_self, [imp, opt={}]){
 }
 
 // import './file.css': adds the css to the page
-async function import_css(url){
+let tailwind;
+async function import_css(url, opt){
+  if (opt?.tailwind){
+    tailwind ||= (await import('./tailwind.js')).default;
+    return await tailwind(url);
+  }
   let wait = ewait();
   let link = html_elm('link', {rel: 'stylesheet', href: url,
     onload: ()=>wait.return(),

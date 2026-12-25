@@ -3652,3 +3652,121 @@ hi.js: new page_message(message), shows the message as the page's h1 (set
 as text, not as HTML). webapp_resolve(): a dns/NAME value with no webapp
 and no redirect that has a message gives that page.
 ---
+USER:
+add vue and tailwind support to lif-kernel, and do all nesseary items to
+make the code loadable DIRECTLY from its source, without web/dist.
+
+CLAUDE:
+Two add-ons, each a separate file that is loaded only when needed.
+- vue.js (new, in the service worker): a .vue file to a module, by the
+  browser build of @vue/compiler-sfc. The types that defineProps<Props>()
+  takes from another file or from a package (.d.ts) are given to the compiler
+  by a fs in memory; a type file is fetched when the compiler asks for it.
+- kernel.js: the 'vue' type in file_tsx_to_js() and tr_tsx_to_js_cache();
+  vue_types() finds the types of an import; the js of a .vue file is kept
+  with the hashes of the type files it was made by (deps), and made again
+  when one changed.
+- sw_boot.js: import_npm_esm(), loads an npm file that is one ES module.
+- tailwind.js (new, in the page): a css with @import "tailwindcss" becomes
+  the css of the page, made of the classes that are on the page, again when
+  a new class comes. boot.js: import_tailwind(). kernel.js: mjs_import_css()
+  picks it by the text of the css.
+Needed for videochat to load from its source:
+- lpm.js: '@' is a directory alias (@/x), not a scoped package.
+- lpm.js pkg_exports_lookup(): exports that is conditions with no './file'
+  keys is of the main (uint8array-tools got its node build). Test added.
+- kernel.js: import of '.' and '..' leads to the index of the directory.
+- kernel.js: an empty file was answered with "invalid fetch_lpm response".
+- kernel.js: import data from './file.json' gives the data as the default.
+- package.json: vue.js and tailwind.js in files. README: the vite section.
+---
+USER:
+yes, enhance import_module instead of duplicating
+
+CLAUDE:
+sw_boot.js: import_npm_esm() no longer repeats import_module(). It calls
+import_module(url, undefined, {bundle: true}), and esm_kernel_tr(src, bundle)
+takes the exports of a bundle from its last export list only.
+---
+USER:
+What is the use of import_npm_esm()? why the regular import_npm() should
+not know how to handle that export? isnt it just another 'kind' of export
+line it needs to know to handle? [...] yes, make that change
+
+CLAUDE:
+sw_boot.js: esm_kernel_tr() has one more rule, export {a, b as c}; becomes
+Object.assign(exports, {a: a, c: b}). import_npm_esm() and the bundle option
+of import_module() are removed. vue.js loads the compiler by import_npm().
+Two tests added in test_kernel().
+---
+USER:
+But esm_kernel_tr() already has a regex to catch lines that start with
+export. cant you just add to the 'options' it has another 'catch all' (any
+line starting with export and then {[^}]*}. And handle this case at the end
+of the if-else. And if you succeeds in it - good, and if not - you just
+leave it as is. So the idea is that the SAME regex that scans the whole
+file to locate exports only runs once, not twice.
+
+CLAUDE:
+sw_boot.js esm_kernel_tr(): the export list is one more alternative of the
+same regex, handled last in the if-else; a list followed by from is left as
+it is. The file is scanned once.
+---
+USER:
+yes, change it to that form
+
+CLAUDE:
+sw_boot.js esm_kernel_tr(): the regex refuses a re-export by (?! *from), so
+the capture of the rest of the line is removed, and the branch of the list
+tests its own capture: else if (list!=undefined).
+---
+USER:
+we definitly want #1. but looking into the code, I dont understand why its
+not supported - we already have alt of adding /index.js/ts... etc in the
+code. maybe when we see "." we need to stript the "/." at the end, so that
+the alt can work?
+
+CLAUDE:
+kernel.js tr_mjs_import(): an import of '.' or '..' gets a '/' at its end
+(was: '/index'), so it is a directory path and the alt list of the package
+finds its index, by path_append().
+---
+USER:
+why not opt {tailwind: true}? and also call import_css(path,
+{tailwind: true})? [...] yes, change it to that form
+
+CLAUDE:
+kernel.js mjs_import_css(path, opt): emits import_css(path, {tailwind:
+true}) for a tailwind css; a plain css is emitted as before. boot.js:
+import_css(url, opt) gives a tailwind css to tailwind.js; import_tailwind()
+is removed.
+---
+USER:
+I prefer /\.(mjs|cjs|js)$/ rather than /\.[mc]?js$/
+
+CLAUDE:
+vue.js t_ext(): /\.d\.(mts|cts|ts)$/ (was /\.d\.[mc]?ts$/).
+---
+USER:
+maybe add to util.js: path_ext_split() which returns {path, ext} [...]
+path_ext_split() should use path_ext(), and then re-create the path using
+slice(0, -ext.length || undefined)
+
+CLAUDE:
+util.js: path_ext_split(path) -> {path, ext}, by path_ext(), with tests.
+kernel.js _vue_types(): uses it and the list js_ext, instead of the
+/\.[mc]?js$/ regexes.
+---
+USER:
+so _vue_types() is just to create a list of 'alt'? [...] this function can
+focus just on creating an lfile (base) and alt array for it. [...] But why
+does it do the fetch itself? [...] yes, make that change
+
+CLAUDE:
+kernel.js: fetch_lpm_follow() takes an alt array, used in place of the alt
+of the package (lpm_file_get_follow()). The types lookup is moved to vue.js:
+_vue_types(), vue_types(), vue_types_t, js_ext are removed; vue_opt(log)
+gives vue.js the fetch of a file: file({lfile, alt}).
+vue.js: _t_types() makes an lfile and an alt list and asks the kernel for
+the file; t_types(), t_types_t, tr_vue_deps_valid().
+---
