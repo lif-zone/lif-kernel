@@ -10,13 +10,14 @@ import {server_open, browser_open, fetch_test, browser_test,
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const port = 4004;
 const url_base = `http://localhost:${port}`;
-const cmd = [root+'/server.js', '-p', ''+port];
+const cmd = [root+'/web/serve.js', '-p', ''+port, '--no-peer'];
 
 describe('browser', function(){
   let proc, browser;
   before(async function(){
     this.timeout(10000);
-    proc = await server_open({cmd, search: 'Serving', cwd: root});
+    // serves the app of the directory it runs in: basic
+    proc = await server_open({cmd, search: 'Serving', cwd: root+'/basic'});
     browser = await browser_open();
   });
   after(()=>{
@@ -27,9 +28,8 @@ describe('browser', function(){
     await fetch_test({url: url_base+'/.lif.lif-kernel/hi.js',
       search: 'hi world'});
   });
-  it('page /?/lif-kernel/basic', async function(){
+  it('page basic', async function(){
     this.timeout(30000);
-    await browser_test({browser, url: url_base+'/?/lif-kernel/basic/',
-      search: 'Hola Life!'});
+    await browser_test({browser, url: url_base+'/', search: 'Hola Life!'});
   });
 });
