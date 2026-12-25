@@ -806,12 +806,12 @@ async function tr_tsx_to_js_cache({tsx, type, h_tsx, lfile, log}){
     return {js: c.js, h_js: c.h_js, deps: c.deps};
   }
   let js, deps;
-  if (type=='vue'){
+  if (type=='vue')
     ({js, deps} = await tr_vue_to_js({log, lfile, vue: tsx}));
-    if (js.error)
-      return {js};
-  } else
+  else
     js = tr_tsx_to_js({tsx, type});
+  if (js.error) // not kept: the next request tries again
+    return {js};
   let h_js = sha256_hex(js);
   let _type = c?.type && c.js==js ? c.type : {};
   _type[type] = true;

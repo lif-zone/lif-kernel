@@ -3808,3 +3808,12 @@ send_res({error}), webapp_load(), the meta that boot.js reads (e.error).
 Not changed: ipc.js this.err (a state), util/etask.js, util/test_lib.js,
 log.err(), local variables. lif-wallet: no such field.
 ---
+USER:
+yes, fix the assert FAIL
+
+CLAUDE:
+kernel.js tr_tsx_to_js_cache(): the error of the transform is tested for
+all types (was: of vue only), before sha256_hex() of the js. A ts/tsx/jsx
+file with a syntax error gave 500 'assert FAIL'; now its error is the one
+of babel ('tsx tr: ...'), and it is not kept in the cache.
+---
