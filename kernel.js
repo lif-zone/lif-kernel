@@ -115,14 +115,15 @@ function tr_mjs_import(f){
   let s = Scroll(f.js), v, _v;
   for (let d of f.meta.imports||[]){
     let imp = d.module;
+    // with {type: 'json'}, {type: 'css'}: the file as it is
+    let qs = d.is_json ? '?json' : d.is_css ? '?css' : '?mjs';
     if (url_uri_type(imp)=='rel'){
-      let qs = d.is_json ? '?json' : d.is_css ? '?css' : '?mjs';
       if (/(^|\/)\.\.?$/.test(imp)) // '.', '..': a directory, for alt
         imp += '/';
       s.splice(d.start, d.end, json(imp_qs_add(imp, qs)));
       continue;
     }
-    _v = d.is_css ? lfile_imp_rel(imp, f.lfile)+'?css' :
+    _v = qs!='?mjs' ? lfile_imp_rel(imp, f.lfile)+qs :
       tr_import_lpm({imp, imported: d.imported,
         lfile_self: f.lfile, pkg: f.lpm_pkg.pkg});
     if (d.imported_dyn){

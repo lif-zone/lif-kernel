@@ -3867,3 +3867,13 @@ wrapped with no copy. lpm_fetch.js sha256_hex(), reg.js hash_sha256() and
 hash_git_sha1(): Buffer.from(v) (was: new Buffer(v), which nodejs warns
 of). The same bytes, no added copy.
 ---
+USER:
+#7 - I did npm install [the mocha test of lif-os]
+
+CLAUDE:
+The test of lif-os failed on the kernel: import x from 'pkg/file.json' with
+{type: 'json'} (a path of a package, not a relative one) was answered as js
+since the json import change of the vue work, and the browser refused it.
+kernel.js tr_mjs_import(): an import with {type: 'json'} of a package path
+gets ?json, as a relative one and as css: the file as it is.
+---
