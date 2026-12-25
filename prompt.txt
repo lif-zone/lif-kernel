@@ -3817,3 +3817,16 @@ all types (was: of vue only), before sha256_hex() of the js. A ts/tsx/jsx
 file with a syntax error gave 500 'assert FAIL'; now its error is the one
 of babel ('tsx tr: ...'), and it is not kept in the cache.
 ---
+USER:
+yes, change responce_tr_send() that way.
+
+CLAUDE:
+kernel.js responce_tr_send(): a failed transform of a ts/tsx/jsx/vue file
+answers 500 with the error (was: 200 with the source of the file). A js
+that babel failed to parse is sent as it is, as before.
+---
+CLAUDE:
+kernel.js send_res(): the statusText of an error is one line (text_line()
+of reg.js, now exported): an error of several lines (babel) made Response()
+throw.
+---

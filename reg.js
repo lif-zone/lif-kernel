@@ -698,7 +698,7 @@ function src_mod_blocked_set(src, pkg_id, text){
     +' again: '+text_line(text));
 }
 // the text of an answer in one line, for a log
-function text_line(text){
+export function text_line(text){
   return (text||'').replace(/\s+/g, ' ').trim().slice(0, 200);
 }
 

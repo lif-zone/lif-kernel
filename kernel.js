@@ -20,7 +20,8 @@ const {lfile_ver_from_base, lfile_to_sw_passthrough,
   pkg_patches_lmod, patch_replace_line, patches_lfiles, patches_has,
   pkg_transform_type, patch_json, lfile_is_perm, imp_uri,
 } = await import('./lpm.js');
-const {reg_ver_git, reg_memory_clear} = await import('./reg.js');
+const {reg_ver_git, reg_memory_clear, text_line} =
+  await import('./reg.js');
 // the storage and the cache, the versions and the fetch of a file
 const {storage, idb_api, cache_ver, storage_bucket_init, db_upgrade,
   db_close, cache_enable, cache_lmod, cache_get, cache_set, cache_opt,
@@ -901,7 +902,10 @@ async function responce_tr_send({f, qs, lfile}){
   ext = 'js';
   let v;
   let js = await file_tsx_to_js(f);
+  if (js.error) // of ts/tsx/jsx/vue: there is no js to send
+    return {error: js.error};
   let meta = await file_js_to_meta(f);
+  // a js that babel failed to parse: sent as it is, the browser may run it
   if (meta.error)
     return {body: f.blob, ext, error: 'meta err: '+meta.error};
   let type = meta.type;
@@ -1065,7 +1069,9 @@ async function send_res({error, not_exist, redirect, blob, body, ext, ctype,
   body ??= blob;
   if (error && body==undefined){
     cerror('req '+path+': '+error);
-    return new Response(''+error, {status: 500, statusText: ''+error});
+    // statusText: of one line
+    return new Response(''+error, {status: 500,
+      statusText: text_line(''+error)});
   }
   if (not_exist){
     cerror('not found: '+path);
