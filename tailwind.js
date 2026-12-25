@@ -48,6 +48,7 @@ export default async function tailwind(uri){
   let css = await css_load(uri);
   let compiler = await compile(css.content, {base: css.base,
     loadStylesheet: async(id, base)=>await css_load(await css_uri(id, base)),
+    // XXX: support @plugin and @config: import the js module
     loadModule(){
       throw Error('tailwind: @plugin and @config are not supported');
     }});
@@ -75,6 +76,7 @@ export default async function tailwind(uri){
   };
   scan(document.documentElement);
   build();
+  // XXX: the classes of a shadow DOM are not seen: observe its root too
   new MutationObserver(records=>{
     for (let r of records){
       if (r.type=='attributes')
