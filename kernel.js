@@ -7,7 +7,7 @@ const is_browser = globalThis.process?.versions?.node===undefined;
 const util = await import('./util.js');
 const {str, OE, OA, OV, assert, ecache, json_cp, ewait, Donce,
   _path_ext, path_starts, qs_enc, qs_append, uri_dec,
-  T_url_parse, eslow, Scroll, assert_obj_f,
+  T_url_parse, eslow, Scroll, assert_obj_f, response_500,
 } = util;
 const {ipc_postmessage} = await import('./rpc.js');
 const {lfile_ver_from_base, lfile_to_sw_passthrough,
@@ -20,8 +20,7 @@ const {lfile_ver_from_base, lfile_to_sw_passthrough,
   pkg_patches_lmod, patch_replace_line, patches_lfiles, patches_has,
   pkg_transform_type, patch_json, lfile_is_perm, imp_uri,
 } = await import('./lpm.js');
-const {reg_ver_git, reg_memory_clear, text_line} =
-  await import('./reg.js');
+const {reg_ver_git, reg_memory_clear} = await import('./reg.js');
 // the storage and the cache, the versions and the fetch of a file
 const {storage, idb_api, cache_ver, storage_bucket_init, db_upgrade,
   db_close, cache_enable, cache_lmod, cache_get, cache_set, cache_opt,
@@ -1069,9 +1068,7 @@ async function send_res({error, not_exist, redirect, blob, body, ext, ctype,
   body ??= blob;
   if (error && body==undefined){
     cerror('req '+path+': '+error);
-    // statusText: of one line
-    return new Response(''+error, {status: 500,
-      statusText: text_line(''+error)});
+    return response_500(error);
   }
   if (not_exist){
     cerror('not found: '+path);
@@ -1541,7 +1538,7 @@ async function kernel_fetch(event){
     return await _kernel_fetch(event);
   } catch(err){
     cerror('kernel_fetch err '+url, err);
-    return new Response(''+err, {status: 500, statusText: ''+err});
+    return response_500(err);
   } finally {
     g_stats.fetch.done++;
     slow.end();

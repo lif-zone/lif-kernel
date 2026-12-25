@@ -3830,3 +3830,12 @@ kernel.js send_res(): the statusText of an error is one line (text_line()
 of reg.js, now exported): an error of several lines (babel) made Response()
 throw.
 ---
+USER:
+Maybe there is place for a utility function that does a new Response() of
+500 for errors? [...] yes, add response_500() and text_line() to util.js
+
+CLAUDE:
+util.js: response_500(error): the response of an error, its status text of
+one line; text_line() moved here from reg.js, with tests. Used by kernel.js
+send_res() and kernel_fetch(), and by lpm_fetch.js lif_fetch().
+---

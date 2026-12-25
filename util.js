@@ -378,6 +378,17 @@ export function buf_to_str(buf, type){
   throw Error('buf_to_str: invalid type');
 }
 
+// a text as one line, not long: for a log, for a status text
+export function text_line(text){
+  return (text||'').replace(/\s+/g, ' ').trim().slice(0, 200);
+}
+
+// the response of an error: status 500, with the error as its text
+export function response_500(error){
+  error = ''+error;
+  return new Response(error, {status: 500, statusText: text_line(error)});
+}
+
 export function path_ext(path){
   return path.match(/\.[^./]*$/)?.[0];
 }
@@ -726,6 +737,9 @@ function test_util(){
   t('http://site/dir?q=21', {url: 'http://site/dir', qs: '?q=21'});
   t('http://site/dir', {url: 'http://site/dir', qs: ''});
   t('/site/dir?', {url: '/site/dir', qs: '?'});
+  t = (v, text)=>assert_eq(v, text_line(text));
+  t('a b c', ' a\n  b\tc ');
+  t('', undefined);
   t = (v, path)=>assert_eq(v, path_ext(path));
   t(undefined, 'dir.js/file');
   t('.js', 'dir.js/file.js');

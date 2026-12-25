@@ -4,7 +4,7 @@
 // lif_resolve() here are what lif_fetch.js calls then.
 let D = 0; // debug
 const {str, assert, ecache, ewait, eslow, str_to_buf, _path_ext, uri_dec,
-} = await import('./util.js');
+  response_500} = await import('./util.js');
 const {T_lfile_parse, T_lmod_parse, T_lmod_str, lmod_str, lfile_ver_final,
   lfile_no_submod, npm_ver_lookup, ctype_get,
 } = await import('./lpm.js');
@@ -406,7 +406,7 @@ export async function lif_fetch(url){
   let lfile = url_lfile(url);
   let f = await lfile_get(lfile);
   if (f.error)
-    return new Response(''+f.error, {status: 500});
+    return response_500(f.error);
   if (f.not_exist)
     return new Response('not found', {status: 404, statusText: 'not found'});
   return new Response(f.blob,

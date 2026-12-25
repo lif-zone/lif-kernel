@@ -4,7 +4,7 @@ export const version = reg_version;
 let D = 0; // Debug
 
 const {str, assert, OE, ecache, eslow, ewait, str_to_buf, assert_eq,
-  } = await import('./util.js');
+  text_line} = await import('./util.js');
 const sha256 = (await import('./sha256.js')).default;
 const sha1 = (await import('./sha1.js')).default;
 const {T_lfile_parse, lfile_ver_missing, lfile_is_perm, T_lmod_parse,
@@ -698,10 +698,6 @@ function src_mod_blocked_set(src, pkg_id, text){
     +' again: '+text_line(text));
 }
 // the text of an answer in one line, for a log
-export function text_line(text){
-  return (text||'').replace(/\s+/g, ' ').trim().slice(0, 200);
-}
-
 // Is the cdn of a source alive. A cdn that answers a failure with no cors
 // (statically.io: 404, 429) makes fetch() throw: a file that does not exist
 // and a cdn that failed look the same (status 0). The ping tells: the ping
