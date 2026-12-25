@@ -3884,3 +3884,13 @@ CLAUDE:
 lpm_fetch.js: cache_ver 36 -> 37. The js_to_meta table of v36 may hold rows
 with the old `err` field; the code now reads `error`.
 ---
+USER:
+So ?meta returns {text} even though it might need to return translated? so
+why not fix it? that it returns translated?
+
+CLAUDE:
+kernel.js meta_file(): the text of a ts/tsx/jsx entry is its js, not its
+source (a CJS ts file failed in boot.js: it ran the source). A failed
+transform is the error of the entry ({error}), not {meta: {error}}: boot.js
+tests it.
+---

@@ -983,15 +983,17 @@ async function meta_require({log, lfile_self, imp, lfiles, sent}){
 let enable_meta_follow = 1;
 let meta_sent_t = {}; // client id -> {lfile: 1}: lfiles sent to it
 async function meta_file({log, lfile, f, e, lfiles, sent}){
-  let meta, type = file_ctype(f.lfile);
+  let meta, js, type = file_ctype(f.lfile);
   if (type!='js')
     meta = {type}; // not js/jsx/ts/tsx
   else {
-    await file_tsx_to_js(f);
+    js = await file_tsx_to_js(f);
+    if (js.error)
+      return void(e.error = ''+js.error);
     meta = await file_js_to_meta(f);
   }
-  if (meta.type!='mjs')
-    e.text = await f.blob.text();
+  if (meta.type!='mjs') // the text boot.js runs: of ts/tsx/jsx - its js
+    e.text = js ?? await f.blob.text();
   e.meta = meta;
   if (!enable_meta_follow || str.is(meta.type, 'mjs', 'amd'))
     return;
