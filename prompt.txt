@@ -3779,3 +3779,13 @@ says they are kept for one load of the app. kernel.js tr_vue_to_js(): reads
 res.error, and gives it on as the {err} that the js of a file has (as
 ast.js).
 ---
+USER:
+in css_uri() - can it not call first pkg_exports_lookup() [...] so
+basically - add opt.style to pkg_exports_lookup()? [...] yes, make that
+change
+
+CLAUDE:
+lpm.js pkg_exports_lookup(): opt.style: the "style" condition of exports and
+the "style" of package.json come before the js; tests. tailwind.js
+css_uri(): uses it, its own lookup in exports is removed.
+---

@@ -5,7 +5,7 @@
 // comes. Unlike it: the css can @import the css of any package.
 // tailwind is the one of the app (its dependency).
 // @plugin and @config are not supported.
-import {imp_uri} from './lpm.js';
+import {imp_uri, pkg_exports_lookup} from './lpm.js';
 import {html_elm} from './util.js';
 let lif = globalThis.$lif;
 
@@ -17,17 +17,14 @@ async function fetch_ok(uri){
 }
 
 // The css file an @import leads to. from: the uri of the css that imports.
-// Of a package: its "style", as vite and webpack. The kernel knows the js
-// of a package, not its css.
+// Of a package: its "style", as vite and webpack.
 async function css_uri(id, from){
   if (id[0]=='.' || id[0]=='/')
     return imp_uri(from, id);
   let p = id.split('/'), name = p.splice(0, id[0]=='@' ? 2 : 1).join('/');
   let file = p.length ? './'+p.join('/') : '.';
   let pkg = await (await fetch_ok(imp_uri(from, name+'/package.json'))).json();
-  let exp = pkg.exports?.[file];
-  let style = exp?.style || typeof exp=='string' && exp || exp?.default ||
-    (file!='.' ? file : pkg.style||pkg.main||'index.css');
+  let style = pkg_exports_lookup(pkg, file, {style: true}) || file;
   if (!style.endsWith('.css'))
     style += '.css';
   return imp_uri(from, name+'/'+style.replace(/^\.\//, ''));

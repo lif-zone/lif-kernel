@@ -667,6 +667,7 @@ function export_file_fixup(file){
 }
 export function pkg_exports_lookup(pkg, file, opt){
   // opt.all: collect all the files the export can lead to, and return them
+  // opt.style: the css of the package: its "style", before its js
   let all = opt?.all && [];
   let pattern; // the './*' export that matched: its target -> the file
   function found(v){
@@ -700,7 +701,8 @@ export function pkg_exports_lookup(pkg, file, opt){
       }
       return;
     }
-    return parse_target(tr.browser) ||
+    return parse_target(opt?.style && tr.style) ||
+      parse_target(tr.browser) ||
       parse_target(tr.module) ||
       parse_target(tr.import) ||
       parse_target(tr.default) ||
@@ -742,7 +744,8 @@ export function pkg_exports_lookup(pkg, file, opt){
         return v;
     }
     if (file=='.'){
-      v = check_val(pkg.browser) ||
+      v = check_val(opt?.style && pkg.style) ||
+        check_val(pkg.browser) ||
         check_val(pkg.module) ||
         check_val(pkg.main);
     } else {
@@ -1726,6 +1729,12 @@ function test_lpm(){
   t({main: './Main', module: './Mod', browser: './Br'}, '.',
     ['./Br', './Mod', './Main']);
   t({browser: {'./a.js': false}}, './a.js', ['npm:lif-kernel/empty']);
+  t = (pkg, file, v)=>assert_obj(v, pkg_exports_lookup(pkg, file,
+    {style: true}));
+  t({exports: {'.': {style: './a.css', import: './a.mjs'}}}, '.', './a.css');
+  t({exports: {'./*.css': './css/*.css'}}, './a.css', './css/a.css');
+  t({style: 'a.css', main: 'a.js'}, '.', './a.css');
+  t({main: 'a.js'}, '.', './a.js');
   t = (pkg, file, v)=>assert_obj(v, pkg_exports_lookup(pkg, file));
   t({exports: {'.': './exp'}}, '.', './exp');
   t({exports: {'.': './exp'}}, './', './exp');
