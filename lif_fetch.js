@@ -3,6 +3,8 @@
 // With a kernel (boot.js) the kernel serves '/.lif/'. With none (a page of
 // vite, of any server) lpm_fetch.js does it in the page: its loaded only
 // then, at the first call.
+// In nodejs: import 'lif-kernel/browser_env' before it: it gives the
+// indexedDB that lpm_fetch.js keeps its cache in (compat/indexeddb.js).
 const has_kernel = !!globalThis.$lif?.boot;
 let lib;
 const lib_get = ()=>lib ||= import('./lpm_fetch.js');

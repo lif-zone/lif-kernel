@@ -369,7 +369,7 @@ export async function lpm_file_get({log, lfile, opt={}}){
 // A page with no kernel: lif_fetch(), lif_resolve() (lif_fetch.js)
 // The lfile of a '/.lif/...' url
 function url_lfile(url){
-  let path = uri_dec(new URL(url, globalThis.location).pathname);
+  let path = uri_dec(new URL(url, 'http://x').pathname);
   let v = str.starts(path, '/.lif/');
   assert(v, 'not a /.lif/ url: '+url);
   return v.rest;

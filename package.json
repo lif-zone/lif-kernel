@@ -90,6 +90,7 @@
     "web/ssl_acme.js",
     "util/xassert.js",
     "compat/browser_env.js",
+    "compat/indexeddb.js",
     "compat/cluster.js",
     "compat/compat.js",
     "compat/crypto.js",
@@ -140,6 +141,7 @@
     "./constants": "./compat/constants.js",
     "./console": "./compat/console.js",
     "./node_env": "./compat/node_env.js",
+    "./browser_env": "./compat/browser_env.js",
     "./util": "./util.js",
     "./load_progress": "./load_progress.js",
     "./rpc": "./rpc.js",
@@ -173,8 +175,8 @@
     "gateway": "node ./web/gateway.js",
     "serve-lifcoin": "node ./net/lifcoin_s.js",
     "lint": "eslint",
-    "test": "mocha --reporter spec test/browser.js",
-    "test-ci": "mocha --reporter mocha-multi-reporters --reporter-options configFile=test/mocharc.json test/browser.js"
+    "test": "mocha --reporter spec test/indexeddb.js test/browser.js",
+    "test-ci": "mocha --reporter mocha-multi-reporters --reporter-options configFile=test/mocharc.json test/indexeddb.js test/browser.js"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

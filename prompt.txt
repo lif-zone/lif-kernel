@@ -3839,3 +3839,21 @@ util.js: response_500(error): the response of an error, its status text of
 one line; text_line() moved here from reg.js, with tests. Used by kernel.js
 send_res() and kernel_fetch(), and by lpm_fetch.js lif_fetch().
 ---
+USER:
+We can add ~/lif-kernel/compat/indexeddb.js that will be based on
+node:sqlite, and will be used only in nodejs as a replacement for IndexedDB
+of the browser. For now - we dont need a full implementation [...] there
+will be a browser_env.js that is used in node.js to be imported BEFORE
+anything else. it imports indexeddb.js, sets globalThis.IndexedDB
+
+CLAUDE:
+compat/indexeddb.js (new): indexedDB over node:sqlite, only what
+lpm_fetch.js and reg.js use: open() with upgradeneeded, the stores, get(),
+put(), openCursor(lowerBound). A db is the file ~/.lif/NAME.sqlite; a row
+is kept by v8.serialize(), a Blob as its bytes and type.
+compat/browser_env.js: sets globalThis.indexedDB and IDBKeyRange, and
+Uint8Array toHex()/fromHex(), which nodejs 22 does not have.
+lpm_fetch.js url_lfile(): no location of a page needed. package.json: the
+file, the export ./browser_env, test/indexeddb.js in npm test.
+lif_fetch() and lif_resolve() now work in nodejs.
+---
