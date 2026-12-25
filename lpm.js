@@ -1540,6 +1540,7 @@ function test_lpm(){
   1 && t('local/mod/', 'local', '/mod/');
   t('npm/mod', 'npm/mod', '');
   t('npm/mod/dir/main.tsx', 'npm/mod', '/dir/main.tsx');
+  t('npm/@/lib/utils', 'npm/@', '/lib/utils'); // @/x of vite, nextjs
   t('git/github.com/user/repo', 'git/github.com/user/repo', '');
   t('git/github.com/user/repo/dir/file.js',
     'git/github.com/user/repo', '/dir/file.js');

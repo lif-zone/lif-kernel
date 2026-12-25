@@ -3789,3 +3789,10 @@ lpm.js pkg_exports_lookup(): opt.style: the "style" condition of exports and
 the "style" of package.json come before the js; tests. tailwind.js
 css_uri(): uses it, its own lookup in exports is removed.
 ---
+USER:
+yes, add the test line for @
+
+CLAUDE:
+lpm.js test_lpm(): a test of T_lfile_parse() of the name '@' (@/x of vite,
+nextjs).
+---
