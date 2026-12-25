@@ -3877,3 +3877,10 @@ since the json import change of the vue work, and the browser refused it.
 kernel.js tr_mjs_import(): an import with {type: 'json'} of a package path
 gets ?json, as a relative one and as css: the file as it is.
 ---
+USER:
+cache_ver stays at 36 -> update to 37
+
+CLAUDE:
+lpm_fetch.js: cache_ver 36 -> 37. The js_to_meta table of v36 may hold rows
+with the old `err` field; the code now reads `error`.
+---
