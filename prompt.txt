@@ -3770,3 +3770,12 @@ gives vue.js the fetch of a file: file({lfile, alt}).
 vue.js: _t_types() makes an lfile and an alt list and asks the kernel for
 the file; t_types(), t_types_t, tr_vue_deps_valid().
 ---
+USER:
+fix the comment on line 23 and change {err} to {error}
+
+CLAUDE:
+vue.js: tr_vue() returns {error} (was {err}); the comment of the type files
+says they are kept for one load of the app. kernel.js tr_vue_to_js(): reads
+res.error, and gives it on as the {err} that the js of a file has (as
+ast.js).
+---

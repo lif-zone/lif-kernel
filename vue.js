@@ -20,7 +20,7 @@ let sfc;
 //   file of this directory, a type file: './lif_t_N'
 // - a type file is fetched only when the compiler asked for it and did not
 //   get it: the compile is then run again
-// A type file is kept as long as the kernel runs.
+// A type file is kept for one load of the app: see tr_vue_clear().
 const t_dir = '/lif_t/';
 let t_files = {}; // path -> text
 let t_list = []; // N -> type file
@@ -213,7 +213,7 @@ function sfc_compile(vue, filename, id){
 
 // vue: the text of the .vue file. lfile: its lfile. id: see sfc_compile().
 // opt: see _t_types().
-// Returns {code, type, deps: see t_deps()} or {err}
+// Returns {code, type, deps: see t_deps()} or {error}
 export async function tr_vue({vue, lfile, id}, opt){
   sfc ||= await globalThis.import_npm(sfc_npm);
   let filename = t_dir+lfile.split('/').pop();
@@ -233,7 +233,7 @@ export async function tr_vue({vue, lfile, id}, opt){
       continue;
     }
     if (err)
-      return {err: 'vue tr: '+err};
+      return {error: 'vue tr: '+err};
     res.code = t_imports_restore(res.code, specs);
     res.deps = t_deps(imports);
     return res;

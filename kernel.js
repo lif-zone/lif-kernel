@@ -787,8 +787,8 @@ async function tr_vue_to_js({log, lfile, vue}){
   vue_module||= await import('./vue.js');
   let id = sha256_hex(lfile).slice(0, 8);
   let res = await vue_module.tr_vue({vue, lfile, id}, vue_fetch_opt(log));
-  if (res.err)
-    return {js: res};
+  if (res.error)
+    return {js: {err: res.error}};
   return {deps: res.deps, js: res.type=='js' ? res.code :
     tr_tsx_to_js({tsx: res.code, type: res.type})};
 }
