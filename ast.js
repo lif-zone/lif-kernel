@@ -129,7 +129,7 @@ export function tr_tsx_to_js({tsx, type}){
     ({code: js} = Babel.transform(tsx, opt));
   } catch(err){
     console.error('babel FAILED', err);
-    return {err: 'tsx tr: '+err};
+    return {error: 'tsx tr: '+err};
   }
   return js;
 }
@@ -142,7 +142,7 @@ function tr_js_to_ast(js){
     try {
       ast.ast = parser.parse(js, opt);
     } catch(err){
-      ast.err = 'ast: '+err;
+      ast.error = 'ast: '+err;
       ast.type = 'err';
       ast._err = err;
     }
@@ -365,7 +365,7 @@ function tr_js_to_ast(js){
     ast.exports = array_unique(ast.exports).sort();
   };
   parse_ast();
-  if (ast.err)
+  if (ast.error)
     return ast;
   scan_ast();
   return ast;
@@ -373,8 +373,8 @@ function tr_js_to_ast(js){
 
 export function tr_js_to_meta(js){
   let ast = tr_js_to_ast(js);
-  if (ast.err)
-    return {err: ast.err};
+  if (ast.error)
+    return {error: ast.error};
   let meta = {};
   meta.type = ast.type;
   if (ast.requires.length)

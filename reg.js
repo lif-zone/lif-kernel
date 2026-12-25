@@ -763,7 +763,7 @@ async function res_mod_body_blocked(response, mod_body_blocked){
 // 'file_blocked'). If not: the file does not exist (not_exist).
 // redirect_ok: a redirect is the answer that is asked for (package.json by
 // a range: reg_ver_npm_semver()), not a block of the file.
-// The answer: blob, or not_exist, or err with fail (the table of reg_get()).
+// The answer: blob, or not_exist, or error with fail (the table of reg_get()).
 // fetch() threw: status 0, fail 'failed': reg_get() decides, by the ping
 export async function reg_http_get({log, url, cache, retry,
   mod_body_blocked, file_body_blocked, redirect_ok})
@@ -784,7 +784,7 @@ export async function reg_http_get({log, url, cache, retry,
     // jsdelivr 503 is due to rate limit appear as fetch-throw
     err = 'module('+log.mod+') failed fetch('+url+'): '+_err;
     clog(err);
-    return {err, status: 0, fail: 'failed'};
+    return {error: err, status: 0, fail: 'failed'};
   } finally {
     slow.end();
   }
@@ -800,7 +800,7 @@ export async function reg_http_get({log, url, cache, retry,
     if (!file_body_blocked(text))
       return {status: 404, not_exist: true};
     err = 'cdn 404 '+url+': '+text_line(text);
-    return {status: 404, err, fail: 'file_blocked'};
+    return {status: 404, error: err, fail: 'file_blocked'};
   }
   if (response.status==403){
     // a rate limit, or a blocked package (jsdelivr: a repository of
@@ -811,14 +811,14 @@ export async function reg_http_get({log, url, cache, retry,
     } catch(_err){}
     err = 'cdn 403 '+url+': '+text_line(text);
     if (mod_body_blocked?.(text))
-      return {status: 403, err, text, fail: 'mod_blocked'};
+      return {status: 403, error: err, text, fail: 'mod_blocked'};
     cerror(err);
-    return {status: 403, err, text, fail: 'cdn_fail'};
+    return {status: 403, error: err, text, fail: 'cdn_fail'};
   }
   if (response.redirected && !redirect_ok){
     // statically redirects jps webp... to raw.githubusercontent.com
     cwarn('reg_http_fetch('+url+') CDN bug: got 302 redirect: '+response.url);
-    return {status: response.status, err: 'cdn redirect '+url,
+    return {status: response.status, error: 'cdn redirect '+url,
       fail: 'file_blocked'};
   }
   if (response.status!=200){
@@ -827,7 +827,7 @@ export async function reg_http_get({log, url, cache, retry,
     // 429 5xx: the cdn limits, or is down. another status: not decided
     let fail = response.status==429 || response.status>=500 ? 'cdn_fail' :
       'failed';
-    return {status: response.status, err, fail};
+    return {status: response.status, error: err, fail};
   }
   let ctype = response.headers.get('content-type');
   try {
@@ -836,7 +836,7 @@ export async function reg_http_get({log, url, cache, retry,
     // the connection broke in the body: as a fetch() that threw
     err = 'fetch('+url+'): '+err;
     clog(err);
-    return {err, status: 0, fail: 'failed'};
+    return {error: err, status: 0, fail: 'failed'};
   }
   return {blob, ctype};
 }
@@ -966,8 +966,8 @@ async function filelist_pages_get({log, opt, lfile_page, on_data}){
     } catch(e){
       return ''+e;
     }
-    if (reg.err)
-      return reg.err;
+    if (reg.error)
+      return reg.error;
     if (reg.not_exist)
       return 'not_found';
     assert(reg.blob);
@@ -1008,7 +1008,7 @@ async function reg_filelist_get({log, lfile, opt}){
   function do_ret(err){
     if (err)
       cwarn('reg_filelist fetch failed '+lfile+': '+err);
-    t.err = err;
+    t.error = err;
     t.wait.return(t);
     t.wait = null;
     return t;
@@ -1231,22 +1231,22 @@ function reg_is_final(reg){
 // status          how the code sees it      result
 // 200             res.ok                    success (blob)
 // 404             res.status                not_exist true
-// 404 'not found' file_body_blocked(text)   err, fail 'file_blocked'
-// 403 'Blocked'   mod_body_blocked(text)    err, fail 'mod_blocked'
-// 301 302         res.redirected            err, fail 'file_blocked'
+// 404 'not found' file_body_blocked(text)   error, fail 'file_blocked'
+// 403 'Blocked'   mod_body_blocked(text)    error, fail 'mod_blocked'
+// 301 302         res.redirected            error, fail 'file_blocked'
 //   (not of package.json by a range: reg_ver_npm_semver())
-// 403 429 5xx     res.status                err, fail 'cdn_fail'
-// other status    res.status                err, fail 'failed'
-// no cors, down   fetch() throws, status 0  err, fail:
+// 403 429 5xx     res.status                error, fail 'cdn_fail'
+// other status    res.status                error, fail 'failed'
+// no cors, down   fetch() throws, status 0  error, fail:
 //   (also a connection that broke in the body: res.blob() throws)
 //   a source with cors on failures          'cdn_fail'
 //   no_cors_fail, not a file (no ping)      'failed'
 //   no_cors_fail, the ping fails            'cdn_fail'
 //   no_cors_fail, the ping is good          'failed'
 //     the same, package.json of npm         not_exist true
-// 404 of a file that the filelist has       err, fail 'file_blocked'
+// 404 of a file that the filelist has       error, fail 'file_blocked'
 // 404 of package.json of npm, of a version
-//   that the version list has               err, fail 'failed'
+//   that the version list has               error, fail 'failed'
 // 'mod_blocked'   remembered for this source and module. the next source
 // 'file_blocked'  the next source
 // 'failed'        the next source
@@ -1390,9 +1390,9 @@ export async function reg_get({log, lfile, opt}){
       }
       // the filelist has the file: the cdn blocks it. Only the version list
       // has it: not known why the cdn does not (a new version?)
-      ret = {status: ret.status, err: 'cdn '+ret.status+' '+url+', that the '+
-        (fl ? 'filelist' : 'version list')+' has'};
-      cwarn(ret.err);
+      ret = {status: ret.status, error: 'cdn '+ret.status+' '+url+
+        ', that the '+(fl ? 'filelist' : 'version list')+' has'};
+      cwarn(ret.error);
       fail = fl ? 'file_blocked' : 'failed';
     } else if (!ret.status){
       // fetch() threw. a source with cors on its failures: the cdn is down
@@ -1440,7 +1440,7 @@ export async function reg_get({log, lfile, opt}){
     break;
   }
   if (!(reg.blob = ret?.blob)){
-    reg.err = ret?.err || 'all cdns failed';
+    reg.error = ret?.error || 'all cdns failed';
     return reg;
   }
   if (opt?.ctype)
@@ -1540,8 +1540,8 @@ export async function reg_ver_npm({log, lmod, opt}){
     let reg = await reg_get({log, lfile: ver_file, opt});
     if (reg.not_exist)
       return reg;
-    if (reg.err)
-      throw reg.err;
+    if (reg.error)
+      throw reg.error;
     let time;
     try {
       time = JSON.parse(await reg.blob.text()).time;
@@ -1710,7 +1710,7 @@ export async function reg_ver_git({log, lmod, opt, date}){
       if (reg.not_exist)
         return reg;
       if (!reg.blob)
-        throw 'failed git ver fetch '+ver_file+': '+reg.err;
+        throw 'failed git ver fetch '+ver_file+': '+reg.error;
       let v = await reg_ver_git_parse(reg);
       c = {sha: v.sha, date: v.date||0};
       await reg_commit_set(id, c.sha, c.date);
@@ -1731,7 +1731,7 @@ export async function reg_ver_git({log, lmod, opt, date}){
         let ver_file = id+'@'+ref+'/--at/'+new Date(date).toISOString();
         let reg = await reg_get({log, lfile: ver_file, opt});
         if (!reg.blob)
-          throw 'failed git ver fetch '+ver_file+': '+reg.err;
+          throw 'failed git ver fetch '+ver_file+': '+reg.error;
         let v = await reg_ver_git_parse(reg, true);
         if (v.sha)
           await reg_commit_set(id, v.sha, v.date||0);

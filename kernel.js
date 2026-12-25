@@ -273,9 +273,9 @@ async function lpm_file_get_alt({log, lfile, alt}){
     f.alt = a;
     if (f.not_exist)
       continue; // next alt
-    if (!f.err)
+    if (!f.error)
       return f; // file found
-    if (f.err)
+    if (f.error)
       throw Error('fetch failed '+lfile+' '+(f.url||''));
   }
   cerror('module('+log.mod+(alt.length>1 ? ' alt '+alt.join(' ') : '')+
@@ -468,8 +468,8 @@ async function lpm_pkg_get({log, lmod, lmod_self}){
     // minimal valid package.json
     f = {blob: new Blob([json({name: u.name.replaceAll('/', '-')})])};
   }
-  if (f.err)
-    throw f.err;
+  if (f.error)
+    throw f.error;
   lpm_pkg.blob = f.blob;
   let body = await lpm_pkg.blob.text();
   try {
@@ -630,7 +630,7 @@ async function lpm_file_resolve_follow({log, imp, alt, sync_export}){
     }
     return f;
   }
-  return {not_exist: true, err: 'max redirects'};
+  return {not_exist: true, error: 'max redirects'};
 }
 
 async function lpm_import_get({log, imp, lmod_self}){
@@ -788,7 +788,7 @@ async function tr_vue_to_js({log, lfile, vue}){
   let id = sha256_hex(lfile).slice(0, 8);
   let res = await vue_module.tr_vue({vue, lfile, id}, vue_fetch_opt(log));
   if (res.error)
-    return {js: {err: res.error}};
+    return {js: {error: res.error}};
   return {deps: res.deps, js: res.type=='js' ? res.code :
     tr_tsx_to_js({tsx: res.code, type: res.type})};
 }
@@ -808,7 +808,7 @@ async function tr_tsx_to_js_cache({tsx, type, h_tsx, lfile, log}){
   let js, deps;
   if (type=='vue'){
     ({js, deps} = await tr_vue_to_js({log, lfile, vue: tsx}));
-    if (js.err)
+    if (js.error)
       return {js};
   } else
     js = tr_tsx_to_js({tsx, type});
@@ -845,8 +845,8 @@ async function file_tsx_to_js(f){
 async function file_js_to_meta(f){
   if (f.meta)
     return f.meta;
-  if (f.js.err)
-    return f.meta = {err: f.js.err};
+  if (f.js.error)
+    return f.meta = {error: f.js.error};
   let h_js = f.h_js || sha256_hex(f.js);
   let meta = await cache_get('js_to_meta', [h_js]);
   if (meta)
@@ -902,8 +902,8 @@ async function responce_tr_send({f, qs, lfile}){
   let v;
   let js = await file_tsx_to_js(f);
   let meta = await file_js_to_meta(f);
-  if (meta.err)
-    return {body: f.blob, ext, err: 'meta err: '+meta.err};
+  if (meta.error)
+    return {body: f.blob, ext, error: 'meta err: '+meta.error};
   let type = meta.type;
   let worker = q.has('worker');
   // mjs - mjs importing an mjs module
@@ -927,7 +927,7 @@ async function responce_tr_send({f, qs, lfile}){
   if (q.has('amd') || (q.has('imp') && type=='amd'))
     return {body: mjs_import_amd('/.lif/'+lfile, q), ext};
   throw Error('invalid lpm file type '+type+' '+lfile+' '+qs);
-  return {err: 'invalid lpm file type '+type+' '+lfile+' '+qs};
+  return {error: 'invalid lpm file type '+type+' '+lfile+' '+qs};
 }
 
 let enable_follow = true;
@@ -966,7 +966,7 @@ async function meta_require({log, lfile_self, imp, lfiles, sent}){
 
 // ?meta: the lfile of a CJS/AMD require and the lfiles its requires
 // lead to, in one JSON: {lfiles: {lfile: entry}}. entry:
-// {redirect: lfile} | {meta, text} | {not_exist: true} | {err}
+// {redirect: lfile} | {meta, text} | {not_exist: true} | {error}
 // (no text for an mjs file: the browser imports it).
 // The requested lfile is always there. The others: only if not yet sent to
 // this client. Never cached: boot.js keeps the entries in memory (lfiles_t).
@@ -1011,8 +1011,8 @@ async function meta_lfile({log, lfile, lfiles, sent, force}){
   let f = await fetch_lpm_follow({log, imp: lfile, qs: '?meta'});
   if (f.not_exist)
     return void(e.not_exist = true);
-  if (f.err)
-    return void(e.err = ''+f.err);
+  if (f.error)
+    return void(e.error = ''+f.error);
   if (!f.redirect)
     return await meta_file({log, lfile, f, e, lfiles, sent});
   e.redirect = f.redirect;
@@ -1059,13 +1059,13 @@ function response_redirect({redirect, cache}){
   return Response.redirect(redirect);
 }
 
-async function send_res({err, not_exist, redirect, blob, body, ext, ctype,
+async function send_res({error, not_exist, redirect, blob, body, ext, ctype,
   path, cache, final})
 {
   body ??= blob;
-  if (err && body==undefined){
-    cerror('req '+path+': '+err);
-    return new Response(''+err, {status: 500, statusText: ''+err});
+  if (error && body==undefined){
+    cerror('req '+path+': '+error);
+    return new Response(''+error, {status: 500, statusText: ''+error});
   }
   if (not_exist){
     cerror('not found: '+path);
@@ -1122,20 +1122,20 @@ async function webapp_load({log, webapp, dep_at_publish}){
     _lpm_pkg_app = await lpm_pkg_resolve_follow({log, imp: _lpm_app});
   } catch(err){
     cerror('webapp_load  '+webapp, err);
-    return {err};
+    return {error: err};
   } finally {
     slow.end();
   }
   if (_lpm_pkg_app.not_exist){
     cerror('webapp_load not found: '+webapp);
-    return {err: 'app not found: '+_lpm_app};
+    return {error: 'app not found: '+_lpm_app};
   }
   if (dep_at_publish){
     try {
       lpm_app.date = await webapp_date({log, lmod: _lpm_pkg_app.lmod});
     } catch(err){
       cerror('webapp_load date '+webapp, err);
-      return {err};
+      return {error: err};
     }
   }
   lpm_pkg_app = _lpm_pkg_app;
@@ -1485,8 +1485,8 @@ async function _kernel_fetch(event){
         return response;
     }
     let res = await fetch_lpm_file({log, imp: lfile, qs});
-    if (res.err)
-      cerror('req '+url+': '+res.err);
+    if (res.error)
+      cerror('req '+url+': '+res.error);
     let response = await send_res({...res, path});
     // only what is read back from it (above): a perm lfile
     if (res.cache && lfile_is_perm(lfile))

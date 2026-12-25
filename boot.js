@@ -255,7 +255,7 @@ async function meta_get_async(lfile){
 }
 // the meta of an lfile, from its entry
 function meta_from_entry(e){
-  if (!e || e.not_exist || e.err)
+  if (!e || e.not_exist || e.error)
     return;
   if (e.redirect)
     return {redirect: '/.lif/'+e.redirect};
@@ -270,7 +270,7 @@ function meta_fetch_sync(url){
   let lfile = v.rest;
   for (let i=0; i<8 && (e = meta_get_sync(lfile))?.redirect; i++)
     lfile = e.redirect;
-  if (!e || e.not_exist || e.err)
+  if (!e || e.not_exist || e.error)
     return {status: 404};
   if (typeof e.text!='string')
     return fetch_sync(url);
@@ -283,7 +283,7 @@ async function meta_fetch_async(url){
   let lfile = v.rest;
   for (let i=0; i<8 && (e = await meta_get_async(lfile))?.redirect; i++)
     lfile = e.redirect;
-  if (!e || e.not_exist || e.err)
+  if (!e || e.not_exist || e.error)
     return {status: 404};
   if (typeof e.text!='string')
     return await fetch(url);
@@ -1084,7 +1084,7 @@ async function boot_app(boot_pkg){
   let lfile = T_npm_to_lfile(webapp), e;
   for (let i=0; i<8 && (e = await meta_get_async(lfile))?.redirect; i++)
     lfile = e.redirect;
-  if (!e || e.not_exist || e.err)
+  if (!e || e.not_exist || e.error)
     throw Error('app not found: '+webapp);
   if (lfile!=T_npm_to_lfile(webapp)){
     clog('resolved: '+webapp+' -> '+T_lfile_to_npm(lfile));

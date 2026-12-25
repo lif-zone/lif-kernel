@@ -342,7 +342,7 @@ export async function lpm_file_get({log, lfile, opt={}}){
   let reg = await reg_get({log, lfile: lfile_no_submod(lfile), opt});
   lpm_file.reg = reg; // for logging
   lpm_file.url = reg.url; // for logging
-  if (reg.err)
+  if (reg.error)
     return reg;
   if (reg.not_exist){
     f = {lfile, not_exist: true};
@@ -376,7 +376,7 @@ function url_lfile(url){
 }
 
 // A file by its lfile, of the version that its name leads to: the lpm_file
-// of lpm_file_get(), {not_exist} or {err}
+// of lpm_file_get(), {not_exist} or {error}
 async function lfile_get(lfile){
   let log = {mod: lfile, imp: lfile};
   let opt = {};
@@ -390,7 +390,7 @@ async function lfile_get(lfile){
       return v;
     return await lpm_file_get({log, lfile: v?.redirect||lfile, opt});
   } catch(err){
-    return {err};
+    return {error: err};
   }
 }
 
@@ -405,8 +405,8 @@ function lfile_ctype(f, lfile){
 export async function lif_fetch(url){
   let lfile = url_lfile(url);
   let f = await lfile_get(lfile);
-  if (f.err)
-    return new Response(''+f.err, {status: 500});
+  if (f.error)
+    return new Response(''+f.error, {status: 500});
   if (f.not_exist)
     return new Response('not found', {status: 404, statusText: 'not found'});
   return new Response(f.blob,
@@ -420,8 +420,8 @@ export async function lif_fetch(url){
 export async function lif_resolve(url){
   let lfile = url_lfile(url);
   let f = await lfile_get(lfile);
-  if (f.err || f.not_exist)
-    return void cerror('lif_resolve '+url+': '+(f.err||'not found'));
+  if (f.error || f.not_exist)
+    return void cerror('lif_resolve '+url+': '+(f.error||'not found'));
   if (lfile.startsWith('npm/') && f.url)
     return f.url;
   return URL.createObjectURL(new Blob([f.blob],

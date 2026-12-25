@@ -3796,3 +3796,15 @@ CLAUDE:
 lpm.js test_lpm(): a test of T_lfile_parse() of the name '@' (@/x of vite,
 nextjs).
 ---
+USER:
+Can you do the {err} -> {error} change in lif-kernel and lif-wallet? [...]
+yes
+
+CLAUDE:
+The error of a result is the field error (was err), in the chain reg.js ->
+lpm_fetch.js -> kernel.js -> boot.js, and in ast.js: the answer of a cdn
+fetch, reg.error, f.error of a file, the js and the meta of a file,
+send_res({error}), webapp_load(), the meta that boot.js reads (e.error).
+Not changed: ipc.js this.err (a state), util/etask.js, util/test_lib.js,
+log.err(), local variables. lif-wallet: no such field.
+---
