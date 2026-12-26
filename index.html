@@ -265,7 +265,7 @@ async function load_watch(){
   }
 }
 
-async function boot_sw(conf){
+async function sw_boot_app(conf){
   let res = await kernel_register(conf);
   if (res!='ok')
     throw res;
@@ -399,7 +399,7 @@ function progress_error(err){
 let conf = __CONF__;
 sw_url_set(conf);
 try {
-  await boot_sw(conf);
+  await sw_boot_app(conf);
 } catch(err){
   cerror(err);
   load_error(err);
