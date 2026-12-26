@@ -12,6 +12,7 @@ import {
   T_npm_to_lfile, T_lfile_to_npm, T_npm_url_base, url_uri_type, npm_norm,
   imp_uri,
 } from './lpm.js';
+import {process} from './compat/compat.js';
 import {ipc_sync} from './ipc.js';
 import {ipc_postmessage} from './rpc.js';
 
@@ -28,13 +29,7 @@ let kernel_chan;
 let kernel_instance;
 let npm_root;
 
-let process = globalThis.process ||= {
-  env: {},
-  browser: true,
-  version: lif_version,
-};
-// Node streams pass the stream and its state to the next tick.
-process.nextTick ||= (fn, ...args)=>queueMicrotask(()=>fn(...args));
+process.version ??= lif_version;
 let is_worker = typeof window=='undefined';
 const clog = console.log.bind(console);
 const cerror = console.error.bind(console);

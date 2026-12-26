@@ -4009,3 +4009,13 @@ arguments, as boot.js does. Removed the old timer queue and corrected the
 comment in util/test_lib.js. Checked ordering and arguments in isolated JS
 contexts and verified Node keeps its native nextTick. 22 kernel tests passed.
 ---
+USER:
+yep - the idea that 'nodejs compatibility' issues should be handled in
+compat, not in boot
+
+CODEX:
+boot.js imports the global process from compat/compat.js and supplies the
+LIF version. The browser process and nextTick fallback live in compat.
+Checked a standalone readable-stream Writable in a simulated worker and
+native Node nextTick. 22 kernel tests and lint passed.
+---

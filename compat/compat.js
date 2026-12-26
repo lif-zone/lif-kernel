@@ -20,8 +20,8 @@ export const node = {};
 if (is_node)
   node.assert = (await import('assert')).default;
 
-// the global process: of node, of the kernel (boot.js), or made here
-export const process = globalThis.process ||= {env: {}};
+// Shared by boot.js and modules used without the kernel.
+export const process = globalThis.process ||= {env: {}, browser: true};
 process.nextTick ||= (fn, ...args)=>queueMicrotask(()=>fn(...args));
 
 class AssertionError extends Error {}
