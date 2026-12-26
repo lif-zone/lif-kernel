@@ -252,7 +252,7 @@ function mjs_import_mjs(export_default, path){
 // returns the uri and the name to import, for a name of file f
 // XXX: a name that comes by export * from './x' is not followed
 // XXX: "sideEffects": [files] is taken as not declared
-let enable_treeshaking = 1;
+let enable_tree_shaking = 1;
 async function reexport_follow({f, lfile, name}){
   for (let i=0; i<max_redirect; i++){
     let re = f.meta.reexports?.[name];
@@ -971,7 +971,7 @@ async function responce_tr_send({f, qs, lfile}){
   }
   if (q.has('imp') && (type=='mjs' || !type)){
     let names = q.get('imp').split(',').filter(Boolean);
-    if (enable_treeshaking && type=='mjs' && names.length &&
+    if (enable_tree_shaking && type=='mjs' && names.length &&
       !q.has('ns') && !worker && f.lpm_pkg?.pkg.sideEffects===false)
     {
       if (meta.export_default)
