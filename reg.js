@@ -327,6 +327,9 @@ let reg_cdn_t = {
           // https://codeload.github.com/react/react/tar.gz/refs/tags/v18.3.1
           // https://codeload.github.com/react/react/tar.gz/d9c1dbd61772f8f8ab0cdf389e70463d704c480b
           // https://codeload.github.com/react/react/zip/d9c1dbd61772f8f8ab0cdf389e70463d704c480b
+          // https://github.com/react/react/archive/d9c1dbd61772f8f8ab0cdf389e70463d704c480b.zip
+          // https://github.com/react/react/archive/d9c1dbd61772f8f8ab0cdf389e70463d704c480b.tar.gz
+          // https://github.com/react/react/archive/regs/heads/main.tar.gz
           url: u=>`https://raw.githubusercontent.com/${u.name}/${_gh_ver(u)}${u.path}`,
         },
         {
