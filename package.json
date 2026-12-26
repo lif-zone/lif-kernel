@@ -90,6 +90,7 @@
     "web/ssl_acme.js",
     "util/xassert.js",
     "compat/browser_env.js",
+    "compat/node_fix.js",
     "compat/indexeddb.js",
     "compat/cluster.js",
     "compat/compat.js",

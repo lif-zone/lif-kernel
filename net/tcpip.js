@@ -4,6 +4,7 @@
 // nodejs like network API (net, tls, fetch, WebSocket, dns), for the browser
 // and for nodejs processes that proxy their traffic: the real connections
 // are made by an out node (net/tcpip_s.js), reached over lifnet.
+import '../compat/node_fix.js'; // toHex/fromHex
 import EventEmitter from '../compat/events.js';
 import {lifnet} from './lifnet.js';
 

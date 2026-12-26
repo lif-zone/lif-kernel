@@ -3957,3 +3957,14 @@ Two features of the vivari relay protocol added to tcp/out:
 Tested by scratch nodejs scripts on a local --no-peer server; npm test 15
 passing.
 ---
+USER:
+tcp_sock fails in nodejs 22: it uses Uint8Array.toHex() ... how about an
+'env' to fix it up (add it to nodejs prototype if missing)?
+compat/hex_env.js -> lets call it compat/node_fix.js.
+
+CLAUDE:
+New compat/node_fix.js: Uint8Array toHex()/fromHex() when missing (nodejs
+22), moved out of compat/browser_env.js. Imported by net/tcpip.js and
+compat/browser_env.js, so a nodejs program that imports only lif-kernel/tcpip
+works. Added to "files" in package.json.
+---
