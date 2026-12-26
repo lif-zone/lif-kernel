@@ -3939,3 +3939,21 @@ scheduler (no main, no exports) gave npm/scheduler@0.28.0.js: a 404 request
 on jsdelivr, and with jsdelivr down esm.sh answered it with a redirect,
 which is an error, and the require failed.
 ---
+USER:
+yes, write net-lif.js [in ~/vivari] and test with the nodejs script. If you
+think there are good 'features' in the vivari net-relay protocol - then also
+add them in ours (both in server ('out') and client ('import tcpip'))
+
+CLAUDE:
+Two features of the vivari relay protocol added to tcp/out:
+- net/tcpip_s.js lif_tcp_out(): a failed connect answers {error, code} with
+  the nodejs code (ECONNREFUSED, ENOTFOUND...); host_to_ip() gives the code of
+  a failed dns lookup. net/lifnet.js connect(): passes the code of the last
+  failed out node. net/tcpip.js tcp_sock: the 'error' of a failed connect has
+  err.code.
+- write backpressure: lif_tcp_out() notifies 'pause' when tcp.write() returns
+  false and 'resume' on 'drain'; tcp_sock.write() returns false meanwhile
+  (writableNeedDrain) and emits 'drain'.
+Tested by scratch nodejs scripts on a local --no-peer server; npm test 15
+passing.
+---

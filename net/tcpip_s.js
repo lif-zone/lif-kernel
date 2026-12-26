@@ -25,7 +25,7 @@ async function host_to_ip(host){
     try {
       addrs = await dns.lookup(host, {family: 4, all: true});
     } catch(err){
-      return {error: 'cannot resolve '+host+': '+err};
+      return {error: 'cannot resolve '+host+': '+err, code: err.code};
     }
     ip = addrs[0]?.address;
   }
@@ -46,6 +46,8 @@ async function host_to_ip(host){
 // tls: TLS ends here: this node sees the plain data.
 // allow_ip: trusted caller: any ip is allowed. Otherwise only public ips,
 //   and the connection goes to the ip that was checked.
+// A failed connect answers {error, code}: code is the nodejs code
+// (ECONNREFUSED, ENOTFOUND, ETIMEDOUT...)
 export async function lif_tcp_out({msg, sock, allow_ip}){
   let {host, port, tls: is_tls, rejectUnauthorized} = msg.params;
   assert((port&0xffff)==port, 'invalid port');
@@ -56,7 +58,7 @@ export async function lif_tcp_out({msg, sock, allow_ip}){
     if (ip.error)
       return ip;
   }
-  let tcp, connected;
+  let tcp, connected, wait_drain;
   if (is_tls){
     tcp = tls.connect({host: ip, port,
       servername: net.isIP(host) ? undefined : host,
@@ -79,7 +81,15 @@ export async function lif_tcp_out({msg, sock, allow_ip}){
     sock.close();
   });
   sock.method('data', ({data})=>{
-    tcp.write(Buffer.from(data, 'hex'));
+    if (tcp.write(Buffer.from(data, 'hex')) || wait_drain)
+      return;
+    // the server is slow: the client is told to wait with its writes
+    wait_drain = true;
+    sock.notify('pause');
+    tcp.once('drain', ()=>{
+      wait_drain = false;
+      sock.notify('resume');
+    });
   });
   sock.method('end', ()=>tcp.end());
   sock.method('keep_alive', ({enable, delay})=>{
@@ -95,7 +105,8 @@ export async function lif_tcp_out({msg, sock, allow_ip}){
     await once(tcp, is_tls ? 'secureConnect' : 'connect');
   } catch(err){
     tcp.destroy();
-    return {error: 'failed connect '+host+':'+port+': '+err};
+    return {error: 'failed connect '+host+':'+port+': '+err,
+      code: err.code};
   }
   connected = true;
   return {addr: tcp.remoteAddress, port: tcp.remotePort};

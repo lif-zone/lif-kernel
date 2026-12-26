@@ -475,7 +475,7 @@ export class Lifnet extends EventEmitter {
         return {error: 'lifnet offline'};
       return {error: 'no '+topic+' servers online'};
     }
-    let rg, sock, _error, res;
+    let rg, sock, _error, _code, res;
     let rg_addr = [];
     for (let id of addr){
       let _rg = g_rg[id] ||= {id};
@@ -498,6 +498,7 @@ export class Lifnet extends EventEmitter {
         _rg.error_tm = Date.now();
         _rg.error = _ret.error;
         _error = _ret.error;
+        _code = _ret.code;
         continue;
       }
       sock = _sock;
@@ -505,8 +506,10 @@ export class Lifnet extends EventEmitter {
       ret = _ret;
       break;
     }
-    if (!rg)
-      return {error: 'no good '+topic+' servers online: '+_error};
+    if (!rg){
+      return {error: 'no good '+topic+' servers online: '+_error,
+        code: _code};
+    }
     return {sock, rg, ret};
   }.bind(this)); }
   async online({timeout}={}){

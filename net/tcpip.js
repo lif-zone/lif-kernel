@@ -379,6 +379,8 @@ export class tcp_sock extends EventEmitter {
     }
     if (error){
       this.connecting = false;
+      error = new Error(error.message||error);
+      error.code = (res.ret||res).code; // nodejs code, from the out node
       return this._close(error);
     }
     let sock = this.sock = res.sock;
@@ -473,6 +475,12 @@ export class tcp_sock extends EventEmitter {
       this._error = err;
     });
     sock.method('end', ()=>this.emit('end'));
+    // the server is slow: write() returns false until 'drain'
+    sock.method('pause', ()=>this.writableNeedDrain = true);
+    sock.method('resume', ()=>{
+      this.writableNeedDrain = false;
+      this.emit('drain');
+    });
     sock.method('close', ()=>this._close_remote());
     sock.on('close', ()=>{
       if (sock==this.sock)
@@ -533,7 +541,7 @@ export class tcp_sock extends EventEmitter {
     else
       this.sock.notify('data', {data: hex_enc(data)});
     cb?.();
-    return true;
+    return !this.writableNeedDrain;
   }
   // no more writes: the other side gets FIN
   end(data, encoding, cb){
