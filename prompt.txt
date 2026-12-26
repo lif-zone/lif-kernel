@@ -3999,3 +3999,13 @@ CODEX:
   with a local git http-backend through lifnet loopback. 22 kernel tests
   and 18 lif-os tests passed. No live network or browser test.
 ---
+USER:
+I see in lif-kernel there is different 'browser implementations' for nextTick.
+Some use setTimeout. can you change them to queueMicrotask?
+
+CODEX:
+compat/compat.js and compat/process.js use queueMicrotask with callback
+arguments, as boot.js does. Removed the old timer queue and corrected the
+comment in util/test_lib.js. Checked ordering and arguments in isolated JS
+contexts and verified Node keeps its native nextTick. 22 kernel tests passed.
+---

@@ -22,7 +22,7 @@ if (is_node)
 
 // the global process: of node, of the kernel (boot.js), or made here
 export const process = globalThis.process ||= {env: {}};
-process.nextTick ||= fn=>setTimeout(fn, 0);
+process.nextTick ||= (fn, ...args)=>queueMicrotask(()=>fn(...args));
 
 class AssertionError extends Error {}
 export const assert = function(val, msg){
