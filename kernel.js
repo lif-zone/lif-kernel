@@ -314,7 +314,14 @@ function path_append(lfile, add){
 async function lpm_file_get_alt({log, lfile, alt}){
   let first;
   alt = ['', ...(alt||[])];
+  // an alt that does not start with '/' ('.js') is not added to a
+  // directory: a path that ends with '/', or a module with no path
+  // (npm/mod@1.0.0: as if it ends with '/')
+  let path = T_lfile_parse(lfile).path;
+  let dir = !path || path.endsWith('/');
   for (let a of alt){
+    if (dir && a && a[0]!='/')
+      continue;
     let f = await lpm_file_get({log, lfile: path_append(lfile, a)});
     first ||= f;
     f = {...f};

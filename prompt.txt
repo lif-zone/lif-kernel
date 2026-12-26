@@ -3928,3 +3928,14 @@ test/reg.js: 8 cases with fake cdns; package.json: in the test scripts.
 videochat first visit (jsdelivr times out 30 s on the filelist of a new
 commit): 43 s -> 28 s.
 ---
+USER:
+yes, make the fix in lpm_file_get_alt() (with jsdelivr down, an app with a
+package that has no main did not load)
+
+CLAUDE:
+kernel.js lpm_file_get_alt(): for a package root or a directory, an alt
+ending that does not start with '/' is skipped. '.js' after the root of
+scheduler (no main, no exports) gave npm/scheduler@0.28.0.js: a 404 request
+on jsdelivr, and with jsdelivr down esm.sh answered it with a redirect,
+which is an error, and the require failed.
+---
