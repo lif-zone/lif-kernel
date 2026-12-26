@@ -759,10 +759,11 @@ async function res_mod_body_blocked(response, mod_body_blocked){
 // 'file_blocked'). If not: the file does not exist (not_exist).
 // redirect_ok: a redirect is the answer that is asked for (package.json by
 // a range: reg_ver_npm_semver()), not a block of the file.
+// on_start(): called when the answer started (its headers), or failed.
 // The answer: blob, or not_exist, or error with fail (the table of reg_get()).
 // fetch() threw: status 0, fail 'failed': reg_get() decides, by the ping
 export async function reg_http_get({log, url, cache, retry,
-  mod_body_blocked, file_body_blocked, redirect_ok})
+  mod_body_blocked, file_body_blocked, redirect_ok, on_start})
 {
   let response, err, blob;
   let slow = eslow(5000, 'fetch '+url);
@@ -783,6 +784,7 @@ export async function reg_http_get({log, url, cache, retry,
     return {error: err, status: 0, fail: 'failed'};
   } finally {
     slow.end();
+    on_start?.();
   }
   if (response.status==404){
     if (!file_body_blocked)
@@ -836,6 +838,64 @@ export async function reg_http_get({log, url, cache, retry,
   }
   return {blob, ctype};
 }
+// multi cdn fetch: asks the cdns of srcs for one thing, in order.
+// get(src, on_start): asks one cdn (on_start: of reg_http_get()). Its
+// answer is final (good, or does not exist), or it has fail: the next cdn.
+// A cdn that did not start to answer in cdn_slow_ms: the next is asked too,
+// in parallel. The first final answer wins.
+// A cdn that failed is marked here, by its fail (the table of reg_get()).
+// pkg_id: for the mark of mod_blocked.
+// Returns the final answer, else the last failure, with src: its cdn
+let cdn_slow_ms = 3000;
+export async function reg_http_get_multi({srcs, get, pkg_id,
+  slow_ms = cdn_slow_ms})
+{
+  let wait = ewait(), i = 0, active = 0, done;
+  function next(){
+    if (done || i>=srcs.length)
+      return false;
+    let src = srcs[i++];
+    let timer = setTimeout(next, slow_ms);
+    active++;
+    (async()=>{
+      let res;
+      try {
+        res = await get(src, ()=>clearTimeout(timer));
+      } catch(err){
+        done = true;
+        return void wait.throw(err);
+      } finally {
+        clearTimeout(timer);
+      }
+      active--;
+      res.src = src;
+      if (!res.fail){
+        done = true;
+        return void wait.return(res);
+      }
+      let _next = srcs[i]?.name || 'no other source';
+      if (res.fail=='mod_blocked')
+        src_mod_blocked_set(src, pkg_id, res.text);
+      else if (res.fail=='cdn_fail'){
+        cwarn('cdn failed '+src.name+'. switching cdn '+_next);
+        src.cdn_fail = Date.now();
+      } else {
+        cwarn('reg: '+src.name+' '+res.fail+' '+(res.url||res.error)+
+          '. asking '+_next);
+      }
+      // the others that are asked now are waited for, before the next
+      if (!active && !next() && !done){
+        done = true;
+        wait.return(res);
+      }
+    })();
+    return true;
+  }
+  if (!next())
+    return;
+  return await wait;
+}
+
 let reg_filelist_t = {};
 // The filelist of a package is forever (its of a perm lfile): its kept in
 // the db, the table reg_filelist, a row per package: {lmod, src (the name
@@ -1027,33 +1087,36 @@ async function reg_filelist_get({log, lfile, opt}){
     }
   }
   let pkg_id = reg_pkg_id(lfile);
-  for (let src of src_collect(list, _src=>!src_mod_blocked(_src, pkg_id))){
-    let i = list.indexOf(src);
-    t.src = i;
-    t.dirs = {};
-    if (src.walk){
-      t.walk = {}; // dir -> the wait of its fetch
-      // the root: every lookup needs it, and it tells if the source works
-      err = await filelist_dir_get({log, opt, t, dir: '/'});
-    } else {
-      t.walk = null;
-      err = await filelist_pages_get({log, opt,
-        lfile_page: page=>pkg_lmod+'/--files/'+i+'/'+page,
-        on_data: data=>{
-          for (let [dir, d] of OE(data))
-            t.dirs[dir] = {...t.dirs[dir], ...d};
-        }});
-    }
-    if (!err){
-      // a walk source: stored by filelist_dir_get()
-      if (!src.walk)
-        await filelist_db_set(t, list);
-      return do_ret();
-    }
-    cwarn('reg_filelist '+pkg_lmod+' source '+src.name+': '+err);
-  }
-  t.dirs = null;
-  return do_ret(err);
+  let ret = await reg_http_get_multi({pkg_id,
+    srcs: src_collect(list, _src=>!src_mod_blocked(_src, pkg_id)),
+    get: async(src, on_start)=>{
+      // its own table: two sources may be asked at once
+      let i = list.indexOf(src), _opt = {...opt, on_start};
+      // walk: dir -> the wait of its fetch
+      let _t = {lmod: pkg_lmod, list, src: i, dirs: {},
+        walk: src.walk ? {} : null};
+      let error;
+      if (src.walk){
+        // the root: every lookup needs it, and it tells if the source works
+        error = await filelist_dir_get({log, opt: _opt, t: _t, dir: '/'});
+      } else {
+        error = await filelist_pages_get({log, opt: _opt,
+          lfile_page: page=>pkg_lmod+'/--files/'+i+'/'+page,
+          on_data: data=>{
+            for (let [dir, d] of OE(data))
+              _t.dirs[dir] = {..._t.dirs[dir], ...d};
+          }});
+      }
+      return error ? {fail: 'failed', error: 'filelist '+pkg_lmod+': '+error} :
+        {t: _t};
+    }});
+  if (!ret?.t)
+    return do_ret(ret?.error||err);
+  Object.assign(t, ret.t);
+  // a walk source: stored by filelist_dir_get()
+  if (!t.walk)
+    await filelist_db_set(t, list);
+  return do_ret();
 }
 
 // tree walk: fetches the directory dir ('/', '/web/') of the filelist t.
@@ -1360,29 +1423,31 @@ export async function reg_get({log, lfile, opt}){
     (!_src.no_cors_fail || !is_file || must_exist || is_npm_pkg) &&
     !src_mod_blocked(_src, pkg_id) &&
     !(is_file && !is_npm_pkg && _src.file_blocked?.(u.path)));
-  for (let [i, _src] of OE(src)){
-    let url_fn = _src.url;
-    let url = url_fn(u);
-    reg.url = url;
-    reg.src_ver = _src;
+  // one cdn: its answer, or what its failure means (fail)
+  async function src_get(_src, _on_start){
+    let on_start = ()=>{
+      _on_start();
+      opt?.on_start?.();
+    };
+    let url = _src.url(u), ret;
     let mod_body_blocked = _src.mod_body_blocked;
     let file_body_blocked = is_file && _src.file_body_blocked;
     if (perm && get_files){
       ret = await reg_http_get({log, url, cache: 'force-cache', retry: true,
-        mod_body_blocked});
-    } else if (get_ver && opt?.no_cache)
+        mod_body_blocked, on_start});
+    } else if (get_ver && opt?.no_cache){
       ret = await reg_http_get({log, url, cache: 'no-cache',
-        mod_body_blocked});
-    else
+        mod_body_blocked, on_start});
+    } else {
       ret = await reg_http_get({log, url, mod_body_blocked,
-        file_body_blocked});
+        file_body_blocked, on_start});
+    }
     if (ret.blob) // fetch OK
-      break;
+      return {...ret, url};
     let fail = ret.fail;
     if (ret.not_exist || ret.status && ret.status==_src.not_exist_status){
       if (!is_file || !must_exist){
-        reg.not_exist = true;
-        return reg;
+        return {not_exist: true, url};
       }
       // the filelist has the file: the cdn blocks it. Only the version list
       // has it: not known why the cdn does not (a new version?)
@@ -1402,8 +1467,7 @@ export async function reg_get({log, lfile, opt}){
         await reg_ping_others({log, cdn: reg.cdn, list, src: _src});
       } else if (is_npm_pkg && !must_exist){
         // the cdn is up, and does not block it: the version does not exist
-        reg.not_exist = true;
-        return reg;
+        return {not_exist: true, url};
       } else {
         // not expected: a list has the version, and no npm cdn blocks it
         if (is_npm_pkg)
@@ -1412,14 +1476,16 @@ export async function reg_get({log, lfile, opt}){
       }
     }
     assert(fail, 'reg: no fail: '+url);
-    let next = src[+i+1]?.name || 'no other source';
-    if (fail=='mod_blocked')
-      src_mod_blocked_set(_src, pkg_id, ret.text);
-    else if (fail=='cdn_fail'){
-      cwarn('cdn failed '+_src.name+'. switching cdn '+next);
-      _src.cdn_fail = Date.now();
-    } else
-      cwarn('reg: '+_src.name+' '+fail+' '+url+'. asking '+next);
+    return {...ret, fail, url};
+  }
+  if (src.length){
+    ret = await reg_http_get_multi({srcs: src, get: src_get, pkg_id});
+    reg.url = ret.url;
+    reg.src_ver = ret.src;
+    if (ret.not_exist){
+      reg.not_exist = true;
+      return reg;
+    }
   }
   // versions: the sources failed. the last answer that the browser has
   // stored, however old
@@ -1579,47 +1645,47 @@ export async function reg_ver_npm_semver({log, lmod, range, opt}){
   let cdn = reg_cdn_t.npm;
   let srcs = src_collect(cdn.src, src=>src.semver &&
     !src_mod_blocked(src, lmod));
-  for (let src of srcs){
+  let ret = await reg_http_get_multi({srcs, pkg_id: lmod,
+    get: async(src, on_start)=>
+  {
     let url = src.url({...u, path: '/package.json',
       ver: range ? '@'+encodeURIComponent(range) : ''});
     let ret = await reg_http_get({log, url, redirect_ok: true,
       cache: opt?.no_cache ? 'no-cache' : undefined,
-      mod_body_blocked: src.mod_body_blocked});
-    // no version in the range, or no such package: the list tells which
-    if (ret.not_exist)
-      return;
-    if (!ret.blob){
-      if (ret.fail=='cdn_fail' || !ret.status && !src.no_cors_fail){
-        cwarn('cdn failed '+src.name);
-        src.cdn_fail = Date.now();
-      }
-      continue;
-    }
-    let pkg;
-    try {
-      pkg = JSON.parse(await ret.blob.text());
-    } catch(err){}
-    let ver = pkg?.version;
-    // an answer that is not of the range (a range that is a tag of npm:
-    // 'next'): the list tells
-    if (pkg?.name!=u.name || typeof ver!='string' ||
-      range && !semver_range_includes(ver, range))
-    {
-      cwarn('reg: '+src.name+' semver answer not in range '+url+': '+ver);
-      return;
-    }
-    let lfile = lmod+'@'+ver+'/package.json';
-    let reg = {id: lfile, tm: Date.now(), wait: ewait(), lfile, log,
-      u: T_lfile_parse(lfile), cdn, src_ver: src, blob: ret.blob};
-    reg.url = src.url(reg.u);
-    await reg_hash_set(reg);
-    reg.wait_complete = true;
-    reg.wait.return(reg);
-    reg_file_t[lfile] ||= reg;
-    (row.semver ||= {})[range] = {ver, tm: Date.now()};
-    await reg_ver_set(row);
-    return ver;
+      mod_body_blocked: src.mod_body_blocked, on_start});
+    if (!ret.blob && !ret.not_exist && !ret.status && !src.no_cors_fail)
+      ret.fail = 'cdn_fail';
+    return {...ret, url};
+  }});
+  // not_exist: no version in the range, or no such package: the list tells
+  // which
+  if (!ret?.blob)
+    return;
+  let {src, url} = ret;
+  let pkg;
+  try {
+    pkg = JSON.parse(await ret.blob.text());
+  } catch(err){}
+  let ver = pkg?.version;
+  // an answer that is not of the range (a range that is a tag of npm:
+  // 'next'): the list tells
+  if (pkg?.name!=u.name || typeof ver!='string' ||
+    range && !semver_range_includes(ver, range))
+  {
+    cwarn('reg: '+src.name+' semver answer not in range '+url+': '+ver);
+    return;
   }
+  let lfile = lmod+'@'+ver+'/package.json';
+  let reg = {id: lfile, tm: Date.now(), wait: ewait(), lfile, log,
+    u: T_lfile_parse(lfile), cdn, src_ver: src, blob: ret.blob};
+  reg.url = src.url(reg.u);
+  await reg_hash_set(reg);
+  reg.wait_complete = true;
+  reg.wait.return(reg);
+  reg_file_t[lfile] ||= reg;
+  (row.semver ||= {})[range] = {ver, tm: Date.now()};
+  await reg_ver_set(row);
+  return ver;
 }); }
 
 // is the version of u (a parsed lfile of npm) in the version list that we

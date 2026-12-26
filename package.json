@@ -175,8 +175,8 @@
     "gateway": "node ./web/gateway.js",
     "serve-lifcoin": "node ./net/lifcoin_s.js",
     "lint": "eslint",
-    "test": "mocha --reporter spec test/indexeddb.js test/browser.js",
-    "test-ci": "mocha --reporter mocha-multi-reporters --reporter-options configFile=test/mocharc.json test/indexeddb.js test/browser.js"
+    "test": "mocha --reporter spec test/indexeddb.js test/reg.js test/browser.js",
+    "test-ci": "mocha --reporter mocha-multi-reporters --reporter-options configFile=test/mocharc.json test/indexeddb.js test/reg.js test/browser.js"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

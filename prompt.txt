@@ -3912,3 +3912,19 @@ A re-export of another package points to its ?imp=name.
 lpm_fetch.js: cache_ver 38 (new meta field).
 videochat from source, fresh profile: 4,328 -> 1,416 requests.
 ---
+USER:
+(plan approved) a cdn that did not start to answer in 3 seconds: the next
+cdn in line is asked too, in parallel. One function that only loops the
+cdns, taken out of reg_get(): reg_http_get_multi().
+
+CLAUDE:
+reg.js: reg_http_get_multi({srcs, get, pkg_id}): the one loop over cdns: the
+order, cdn_slow_ms (3000) and the parallel request, the winner, the marks
+(cdn_fail, mod_blocked) and the log lines. reg_http_get(): on_start option.
+reg_get(): its loop body is src_get() (one cdn, what its answer means), the
+loop is a call. reg_filelist_get(): a call; each source fills its own table,
+the winner is copied. reg_ver_npm_semver(): a call.
+test/reg.js: 8 cases with fake cdns; package.json: in the test scripts.
+videochat first visit (jsdelivr times out 30 s on the filelist of a new
+commit): 43 s -> 28 s.
+---
