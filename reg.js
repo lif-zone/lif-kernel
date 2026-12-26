@@ -322,6 +322,11 @@ let reg_cdn_t = {
           // https://raw.githubusercontent.com/react/react/d9c1dbd61772f8f8ab0cdf389e70463d704c480b/package.json   200
           // https://raw.githubusercontent.com/react/react/d9c1dbd61772f8f8ab0cdf389e70463d704c480b/nope.js   404
           // https://raw.githubusercontent.com/lif-zone/nope-repo/main/x.js   404
+          // full repository download
+          // https://codeload.github.com/react/react/tar.gz/refs/heads/main
+          // https://codeload.github.com/react/react/tar.gz/refs/tags/v18.3.1
+          // https://codeload.github.com/react/react/tar.gz/d9c1dbd61772f8f8ab0cdf389e70463d704c480b
+          // https://codeload.github.com/react/react/zip/d9c1dbd61772f8f8ab0cdf389e70463d704c480b
           url: u=>`https://raw.githubusercontent.com/${u.name}/${_gh_ver(u)}${u.path}`,
         },
         {
