@@ -3968,3 +3968,18 @@ New compat/node_fix.js: Uint8Array toHex()/fromHex() when missing (nodejs
 compat/browser_env.js, so a nodejs program that imports only lif-kernel/tcpip
 works. Added to "files" in package.json.
 ---
+USER:
+The LIF errors will be ELIF_XXX. So its easy to know if the error was caused
+by LIF or by the real network. yes, make the change with these names
+
+CLAUDE:
+- net/lifnet.js connect(): errors of LIF have a code: ELIF_OFFLINE,
+  ELIF_TOPIC, ELIF_NO_SERVER, ELIF_TIMEOUT. An error of a server with a code
+  that is not ELIF_XXX (ECONNREFUSED, ENOTFOUND...) is the answer of the real
+  network: returned at once, the next server is not tried, and the server is
+  not marked as failed.
+- net/tcpip_s.js host_to_ip(): ELIF_IP_BLOCKED (non routable, not ipv4),
+  ELIF_DNS (lookup gave no address).
+Tested by scratch nodejs scripts on a local --no-peer server; npm test 15
+passing.
+---

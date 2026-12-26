@@ -30,13 +30,15 @@ async function host_to_ip(host){
     ip = addrs[0]?.address;
   }
   if (!ip)
-    return {error: 'cannot resolve dns '+host};
+    return {error: 'cannot resolve dns '+host, code: 'ELIF_DNS'};
   // the policy knows only ipv4: an ipv6 address (eg. ::1) is not let through
-  if (ip_aton(ip)==null)
-    return {error: 'not an ipv4 address: '+host+' '+ip};
+  if (ip_aton(ip)==null){
+    return {error: 'not an ipv4 address: '+host+' '+ip,
+      code: 'ELIF_IP_BLOCKED'};
+  }
   if (is_ip_no_route(ip)){
     console.warn('blocked req to non-routable: '+host+' '+ip);
-    return {error: 'ip non routable: '+host+' '+ip};
+    return {error: 'ip non routable: '+host+' '+ip, code: 'ELIF_IP_BLOCKED'};
   }
   return ip;
 }

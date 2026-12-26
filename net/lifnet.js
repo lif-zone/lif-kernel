@@ -448,6 +448,9 @@ export class Lifnet extends EventEmitter {
       this._.trunk_uplink_add(uplink);
     }
   }
+  // An error has a code. ELIF_XXX: caused by LIF. Any other code
+  // (ECONNREFUSED, ENOTFOUND...): the answer of the real network, given by a
+  // server.
   // lifnet_connect is the equivalent of TCP connect('domain.com:80'),
   // where domain.com:80 is the server/potic, and it resolves to/ IPs/RGs,
   //and tries them one by one.
@@ -459,21 +462,25 @@ export class Lifnet extends EventEmitter {
       timeout = opt.timeout;
     assert(typeof topic=='string', 'invalid topic '+topic);
     // XXX after all trunks fail, should not continue waiting 5 seconds
-    et.alarm(timeout, ()=>et.return({error: 'timeout online'}));
+    et.alarm(timeout, ()=>et.return({error: 'timeout online',
+      code: 'ELIF_OFFLINE'}));
     let ret = yield this.online({timeout});
     et.del_alarm();
     if (ret?.error)
-      return ret;
-    et.alarm(timeout, ()=>et.return({error: 'timeout topic_get'}));
+      return {...ret, code: 'ELIF_OFFLINE'};
+    et.alarm(timeout, ()=>et.return({error: 'timeout topic_get',
+      code: 'ELIF_TOPIC'}));
     ret = yield this._.topic_get(topic);
     et.del_alarm();
     let addr = ret?.addr;
-    if (!addr)
-      return {error: 'lifnet error: failed get topic '+topic};
+    if (!addr){
+      return {error: 'lifnet error: failed get topic '+topic,
+        code: 'ELIF_TOPIC'};
+    }
     if (!addr.length){
       if (this._.status!='online')
-        return {error: 'lifnet offline'};
-      return {error: 'no '+topic+' servers online'};
+        return {error: 'lifnet offline', code: 'ELIF_OFFLINE'};
+      return {error: 'no '+topic+' servers online', code: 'ELIF_NO_SERVER'};
     }
     let rg, sock, _error, _code, res;
     let rg_addr = [];
@@ -490,9 +497,13 @@ export class Lifnet extends EventEmitter {
       // a server that sends right after the connect
       opt.sock_init?.(_sock);
       wait = etask.wait_ext(wait);
-      et.alarm(timeout, ()=>wait.return({error: 'timeout connect'}));
+      et.alarm(timeout, ()=>wait.return({error: 'timeout connect',
+        code: 'ELIF_TIMEOUT'}));
       let _ret = yield wait;
       et.del_alarm();
+      // the answer of the real network: the same from every server
+      if (_ret?.error && _ret.code && !_ret.code.startsWith('ELIF_'))
+        return {error: _ret.error, code: _ret.code};
       if (_ret?.error){
         console.log('failed connecting to '+_rg.id);
         _rg.error_tm = Date.now();
