@@ -160,6 +160,11 @@ function tr_js_to_ast(js){
     ast.imports = [];
     ast.imports_dyn = [];
     ast.exports_require = [];
+    // a name the file exports, and takes from another file:
+    // export {a as b} from './x'; import {a} from './x'; export {a as b};
+    // b -> {module: './x', name: 'a'}
+    ast.reexports = {};
+    let import_bind = {}, export_local = [];
     let has = ast.has = {};
     // XXX merge _handle_import_source and _handle_export_source
     function _handle_import_source(path){
@@ -169,9 +174,17 @@ function tr_js_to_ast(js){
         return;
       let v = s.value;
       let imported = [], ns_spec, has_dyn;
+      function bind(local, name){
+        if (!n.attributes?.length) // not {type: 'json'}
+          import_bind[local] = {module: v, name};
+      }
       n.specifiers?.forEach(spec=>{
-        if (spec.type=='ImportSpecifier')
+        if (spec.type=='ImportSpecifier'){
           imported.push(spec.imported.name);
+          bind(spec.local.name, spec.imported.name);
+        }
+        if (spec.type=='ImportDefaultSpecifier')
+          bind(spec.local.name, 'default');
         if (spec.type=='ImportNamespaceSpecifier'){
           ns_spec = spec;
           let bind = path.scope.getBinding(spec.local.name);
@@ -197,6 +210,8 @@ function tr_js_to_ast(js){
       let imports = {module: v, start: s.start, end: s.end};
       if (imported.length)
         imports.imported = imported;
+      if (ns_spec)
+        imports.ns = true;
       if (imported_dyn)
         imports.imported_dyn = imported_dyn;
       if (_has_type_attr(n, 'json'))
@@ -213,8 +228,15 @@ function tr_js_to_ast(js){
       let v = s.value;
       let imported = [], ns_spec, has_dyn;
       n.specifiers?.forEach(spec=>{
-        if (spec.type=='ExportSpecifier')
-          imported.push(spec.exported.name);
+        if (spec.type=='ExportSpecifier'){
+          // the name in the module. 'default': not a named import
+          if (spec.local.name!='default')
+            imported.push(spec.local.name);
+          if (!n.attributes?.length){
+            ast.reexports[spec.exported.name] = {module: v,
+              name: spec.local.name};
+          }
+        }
         if (spec.type=='ExportNamespaceSpecifier'){
           ns_spec = spec;
           // bind is null: bind = path.scope.getBinding(spec.exported.name);
@@ -254,6 +276,8 @@ function tr_js_to_ast(js){
       let imports = {module: v, start: s.start, end: s.end};
       if (imported.length)
         imports.imported = imported;
+      if (ns_spec)
+        imports.ns = true;
       if (imported_dyn)
         imports.imported_dyn = imported_dyn;
       if (_has_type_attr(n, 'json'))
@@ -346,6 +370,8 @@ function tr_js_to_ast(js){
         path.node.specifiers.forEach(spec=>{
           if (spec.type=='ExportSpecifier' && spec.exported.name=='default')
             has.export_default = true;
+          if (spec.type=='ExportSpecifier' && !path.node.source)
+            export_local.push(spec);
         });
       },
       ExportDefaultDeclaration: path=>{
@@ -363,6 +389,11 @@ function tr_js_to_ast(js){
       has.define && !has.require ? 'amd' :
       has.require||has.module||has.exports ? 'cjs' : '';
     ast.exports = array_unique(ast.exports).sort();
+    for (let spec of export_local){
+      let v;
+      if (v=import_bind[spec.local.name])
+        ast.reexports[spec.exported.name] = v;
+    }
   };
   parse_ast();
   if (ast.error)
@@ -385,6 +416,8 @@ export function tr_js_to_meta(js){
     meta.imports_dyn = ast.imports_dyn;
   if (ast.has.export_default)
     meta.export_default = ast.has.export_default;
+  if (Object.keys(ast.reexports).length)
+    meta.reexports = ast.reexports;
   return meta;
 }
 
@@ -430,7 +463,21 @@ function test_ast(){
   t(`export {a, b} from "lif";`,
     {type: 'mjs', imports: [
       {imported: ['a', 'b'], module: 'lif', start: 19,
-        end: 24}]
+        end: 24}],
+      reexports: {a: {module: 'lif', name: 'a'},
+        b: {module: 'lif', name: 'b'}},
+    });
+  t(`export {a as b, default as c} from "lif";`,
+    {type: 'mjs', imports: [
+      {imported: ['a'], module: 'lif', start: 35, end: 40}],
+      reexports: {b: {module: 'lif', name: 'a'},
+        c: {module: 'lif', name: 'default'}},
+    });
+  t(`import d, {a} from "lif"; let x; export {a as b, d, x};`,
+    {type: 'mjs', imports: [
+      {imported: ['a'], module: 'lif', start: 19, end: 24}],
+      reexports: {b: {module: 'lif', name: 'a'},
+        d: {module: 'lif', name: 'default'}},
     });
   t(`export * from "lif";`,
     {type: 'mjs', imports: [
@@ -438,63 +485,63 @@ function test_ast(){
     });
   t(`import * as a from "lif";`,
     {type: 'mjs', imports: [
-      {module: 'lif', start: 19, end: 24}]
+      {module: 'lif', ns: true, start: 19, end: 24}]
     });
   t(`export * as a from "lif";`,
     {type: 'mjs', imports: [
-      {module: 'lif', start: 19, end: 24}]
+      {module: 'lif', ns: true, start: 19, end: 24}]
     });
   t(`import * as a from "lif"; let b = a.A || a.AA;`,
     {type: 'mjs', imports: [
-      {imported: ['A', 'AA'], module: 'lif',
+      {imported: ['A', 'AA'], module: 'lif', ns: true,
         start: 19, end: 24}]
     });
   t(`export * as a from "lif"; let b = a.A || a.AA;`,
     {type: 'mjs', imports: [
-      {imported: ['A', 'AA'], module: 'lif',
+      {imported: ['A', 'AA'], module: 'lif', ns: true,
         start: 19, end: 24}]
     });
   t(`import * as a from "lif"; let b = a['xx'];`,
     {type: 'mjs', imports: [
-      {imported: ['xx'], module: 'lif',
+      {imported: ['xx'], module: 'lif', ns: true,
         start: 19, end: 24}]
     });
   t(`export * as a from "lif"; let b = a['xx'];`,
     {type: 'mjs', imports: [
-      {imported: ['xx'], module: 'lif',
+      {imported: ['xx'], module: 'lif', ns: true,
         start: 19, end: 24}]
     });
   t(`import * as a from "lif"; let b = a[x]; let x;`,
     {type: 'mjs', imports: [
       {imported_dyn: {name_start: 12, name_end: 13, stmt_end: 25},
-        module: 'lif', start: 19, end: 24}]
+        module: 'lif', ns: true, start: 19, end: 24}]
     });
   t(`export * as a from "lif"; let b = a[x]; let x;`,
     {type: 'mjs', imports: [
       {imported_dyn: {name_start: 12, name_end: 13, stmt_end: 25},
-        module: 'lif', start: 19, end: 24}]
+        module: 'lif', ns: true, start: 19, end: 24}]
     });
   t(`import * as a from "lif"; let b = a['xx'+'yy'];`,
     {type: 'mjs', imports: [
       {imported_dyn: {name_start: 12, name_end: 13, stmt_end: 25},
-        module: 'lif', start: 19, end: 24}]
+        module: 'lif', ns: true, start: 19, end: 24}]
     });
   t(`export * as a from "lif"; let b = a['xx'+'yy'];`,
     {type: 'mjs', imports: [
       {imported_dyn: {name_start: 12, name_end: 13, stmt_end: 25},
-        module: 'lif', start: 19, end: 24}]
+        module: 'lif', ns: true, start: 19, end: 24}]
     });
   t(`import * as a from "lif"; let b = a['xx'] || a[x]; let x;`,
     {type: 'mjs', imports: [
       {imported: ['xx'],
         imported_dyn: {name_start: 12, name_end: 13, stmt_end: 25},
-        module: 'lif', start: 19, end: 24}]
+        module: 'lif', ns: true, start: 19, end: 24}]
     });
   t(`export * as a from "lif"; let b = a['xx'] || a[x]; let x;`,
     {type: 'mjs', imports: [
       {imported: ['xx'],
         imported_dyn: {name_start: 12, name_end: 13, stmt_end: 25},
-        module: 'lif', start: 19, end: 24}]
+        module: 'lif', ns: true, start: 19, end: 24}]
     });
   t(`module.exports = {api: ()=>{}};`, {type: 'cjs'});
   t(`export function a(){}`, {type: 'mjs'});

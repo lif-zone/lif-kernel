@@ -3894,3 +3894,21 @@ source (a CJS ts file failed in boot.js: it ran the source). A failed
 transform is the error of the entry ({error}), not {meta: {error}}: boot.js
 tests it.
 ---
+USER:
+yes, make the change now (the plan: for a package with "sideEffects": false,
+import only the names the app uses)
+
+CLAUDE:
+ast.js: the meta of a file records its re-exports (meta.reexports:
+name -> {module, name}), for export {a as b} from './x' and for
+import {a} from './x'; export {a}. imports of import * as / export * as get
+ns: true. export {a as b} from: imported is the name in the module (a), not
+the exported one.
+kernel.js: reexport_follow(), mjs_import_reexport(): the ?imp=names answer
+of an mjs file of a package with "sideEffects": false is one
+export {name} from "<the file that defines it>" line per name, and the index
+file is not loaded. Not for import * as (?imp=..&ns), workers, CJS/AMD.
+A re-export of another package points to its ?imp=name.
+lpm_fetch.js: cache_ver 38 (new meta field).
+videochat from source, fresh profile: 4,328 -> 1,416 requests.
+---

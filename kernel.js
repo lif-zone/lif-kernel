@@ -104,10 +104,12 @@ function imp_qs_add(imp, qs){
   return imp.includes('?') ? imp+'&'+qs.slice(1) : imp+qs;
 }
 
-function tr_import_lpm({imp, imported, lfile_self, pkg}){
+function tr_import_lpm({imp, imported, ns, lfile_self, pkg}){
   let v = lfile_imp_rel(imp, lfile_self);
   let q = {};
   q.imp = imported?.join(',') || '';
+  if (ns) // import * as: imported are only the names seen in use
+    q.ns = 1;
   return imp_qs_add(v, qs_enc(q));
 }
 
@@ -124,7 +126,7 @@ function tr_mjs_import(f){
       continue;
     }
     _v = qs!='?mjs' ? lfile_imp_rel(imp, f.lfile)+qs :
-      tr_import_lpm({imp, imported: d.imported,
+      tr_import_lpm({imp, imported: d.imported, ns: d.ns,
         lfile_self: f.lfile, pkg: f.lpm_pkg.pkg});
     if (d.imported_dyn){
       let dyn = d.imported_dyn;
@@ -241,6 +243,51 @@ function mjs_import_mjs(export_default, path){
   let js = `export * from ${_path};\n`;
   if (export_default)
     js += `export {default} from ${_path};\n`;
+  return js;
+}
+
+// "sideEffects": false in package.json: a name that a file only takes from
+// another file is imported from there, and the file itself is not loaded.
+// As the tree shaking of webpack and rollup.
+// returns the uri and the name to import, for a name of file f
+// XXX: a name that comes by export * from './x' is not followed
+// XXX: "sideEffects": [files] is taken as not declared
+let enable_treeshaking = 1;
+async function reexport_follow({f, lfile, name}){
+  for (let i=0; i<max_redirect; i++){
+    let re = f.meta.reexports?.[name];
+    let t = re && url_uri_type(re.module);
+    if (!re || t=='url' || t=='uri')
+      break;
+    let uri = imp_uri('/.lif/'+lfile, re.module);
+    if (t!='rel'){ // another package: by its own package.json
+      return {name: re.name,
+        uri: uri+qs_enc({imp: re.name=='default' ? '' : re.name})};
+    }
+    let _lfile = str.starts(uri, '/.lif/').rest;
+    let _f = await fetch_lpm_follow({log: f.lpm_pkg.log, imp: _lfile,
+      qs: '?mjs'});
+    if (_f.redirect){
+      _lfile = _f.redirect;
+      _f = _f.redirect_file;
+    }
+    if (!_f?.blob || (await file_tsx_to_js(_f)).error)
+      break;
+    if ((await file_js_to_meta(_f)).type!='mjs')
+      break;
+    f = _f;
+    lfile = _lfile;
+    name = re.name;
+  }
+  return {name, uri: '/.lif/'+lfile+'?mjs'};
+}
+async function mjs_import_reexport({f, lfile, names}){
+  let js = '';
+  for (let name of names){
+    let v = await reexport_follow({f, lfile, name});
+    js += `export {${v.name==name ? name : v.name+' as '+name}} from `
+      +json(v.uri)+`;\n`;
+  }
   return js;
 }
 
@@ -923,6 +970,15 @@ async function responce_tr_send({f, qs, lfile}){
     return {body: file_tr_mjs(f, {worker}), ext, cache};
   }
   if (q.has('imp') && (type=='mjs' || !type)){
+    let names = q.get('imp').split(',').filter(Boolean);
+    if (enable_treeshaking && type=='mjs' && names.length &&
+      !q.has('ns') && !worker && f.lpm_pkg?.pkg.sideEffects===false)
+    {
+      if (meta.export_default)
+        names.push('default');
+      return {body: await mjs_import_reexport({f, lfile, names}), ext,
+        cache};
+    }
     return {body: mjs_import_mjs(meta.export_default,
       '/.lif/'+lfile+'?mjs'+(worker?'&worker':'')), ext, cache};
   }

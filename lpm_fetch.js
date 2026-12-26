@@ -21,7 +21,7 @@ const cwarn = console.warn.bind(console);
 // deleted and opened again. storage users wait for it
 export const storage = {indexedDB: globalThis.indexedDB,
   caches: globalThis.caches, wait: undefined};
-export const cache_ver = 37;
+export const cache_ver = 38;
 // micro idb npm implementation, that works also on storageBuckets
 function idb_wrap(request){
   let wait = ewait();
