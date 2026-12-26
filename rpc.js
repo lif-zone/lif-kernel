@@ -598,6 +598,8 @@ export function sock_pair(c, s){
   s ||= new rpc_sock({is_connect: false});
   for (let [_c, _s] of [[c, s], [s, c]]){
     _c.send = msg=>_s.emit_msg(msg);
+    // A pair has no parent socket or id. Close both ends locally.
+    _c.close = ()=>_c.destroy();
     _c.on('error', ()=>{});
     _c.on('close', ()=>_s.close());
     _c.emit_connect();

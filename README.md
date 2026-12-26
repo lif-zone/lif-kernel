@@ -288,6 +288,10 @@ It runs at [os.lif.net](https://os.lif.net)
 LIF gives NodeJS networking in the browser, over the LIF network:
 
 - `fetch()` and `WebSocket()` without CORS limitations
+- `http.request()`, `https.request()` and `get()` with NodeJS streams.
+  For example, the lif-os terminal uses `isomorphic-git/http/node` for
+  `git clone --lifnet`. The `http/out` node makes the HTTPS connection and
+  sees the request and response. Use this client for public data.
 - raw TCP sockets: the `net` module of NodeJS
 - SSL: the `tls` module of NodeJS. It even includes an SSL stack that runs
   client side (in the browser), so the connection is encrypted end to end

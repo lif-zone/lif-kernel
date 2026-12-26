@@ -114,7 +114,7 @@ export async function lif_tcp_out({msg, sock, allow_ip}){
   return {addr: tcp.remoteAddress, port: tcp.remotePort};
 }
 
-// HTTP/HTTPS Client Proxy for lif_fetch_out()
+// HTTP/HTTPS client for http/out
 export async function lif_http_out({msg, sock, allow_ip}){
   let {url, method='GET', headers={}} = msg.params;
   assert(url && typeof url=='string', 'invalid url');
@@ -142,11 +142,13 @@ export async function lif_http_out({msg, sock, allow_ip}){
   if (is_https && !net.isIP(host))
     req_opt.servername = host;
   let req = mod.request(req_opt);
-  req.on('error', err=>{
+  function fail(err){
     sock.notify('error', {message: err.message, code: err.code||null});
     sock.close();
-  });
+  }
+  req.on('error', fail);
   req.on('response', res=>{
+    res.on('error', fail);
     sock.notify('response', {status: res.statusCode,
       status_text: res.statusMessage, headers: res.headers});
     res.on('data', data=>{
@@ -449,7 +451,7 @@ class rpc_tcp extends EventEmitter {
 
 export function lif_tcpip_out(){
   lifnet.listen('tcp/out', lif_tcp_out); // unused
-  lifnet.listen('http/out', lif_http_out); // unused
+  lifnet.listen('http/out', lif_http_out);
   lifnet.listen('websocket/out', lif_websocket_out); // unused
   lif_rpc_websocket_out('rpc/websocket/out'); // unused
   lifnet.listen('dns/out', lif_dns_out); // unused

@@ -99,6 +99,8 @@
     "compat/empty.js",
     "compat/events.js",
     "compat/net.js",
+    "compat/http.js",
+    "compat/https.js",
     "compat/path.js",
     "compat/os.js",
     "compat/process.js",
@@ -129,6 +131,8 @@
     "./events": "./compat/events.js",
     "./cluster": "./compat/cluster.js",
     "./net": "./compat/net.js",
+    "./http": "./compat/http.js",
+    "./https": "./compat/https.js",
     "./tls": "./compat/tls.js",
     "./dns": "./compat/dns.js",
     "./empty": "./compat/empty.js",
@@ -176,8 +180,8 @@
     "gateway": "node ./web/gateway.js",
     "serve-lifcoin": "node ./net/lifcoin_s.js",
     "lint": "eslint",
-    "test": "mocha --reporter spec test/indexeddb.js test/reg.js test/browser.js",
-    "test-ci": "mocha --reporter mocha-multi-reporters --reporter-options configFile=test/mocharc.json test/indexeddb.js test/reg.js test/browser.js"
+    "test": "mocha --reporter spec test/http.js test/indexeddb.js test/reg.js test/browser.js",
+    "test-ci": "mocha --reporter mocha-multi-reporters --reporter-options configFile=test/mocharc.json test/http.js test/indexeddb.js test/reg.js test/browser.js"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

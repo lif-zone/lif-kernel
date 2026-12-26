@@ -33,6 +33,8 @@ let process = globalThis.process ||= {
   browser: true,
   version: lif_version,
 };
+// Node streams pass the stream and its state to the next tick.
+process.nextTick ||= (fn, ...args)=>queueMicrotask(()=>fn(...args));
 let is_worker = typeof window=='undefined';
 const clog = console.log.bind(console);
 const cerror = console.error.bind(console);

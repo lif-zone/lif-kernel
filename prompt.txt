@@ -3983,3 +3983,19 @@ CLAUDE:
 Tested by scratch nodejs scripts on a local --no-peer server; npm test 15
 passing.
 ---
+USER:
+yes - thats the idea - add more compatibility in lif-kernel (lifnet) to
+nodejs's networking APIs, so that the modification in the ported apps is
+minimal
+
+CODEX:
+- Added the http and https clients (request and get) over http/out,
+  with Node streams, plus stream and url fallbacks and process.nextTick.
+  HTTPS ends at the out node. The clients reject credentials and a request
+  for end-to-end TLS.
+- Shared the streaming connection with lif_fetch. Handle response errors
+  at the out node and close a loopback socket pair locally.
+- lif-os git --lifnet uses isomorphic-git/http/node. Clone and fetch tested
+  with a local git http-backend through lifnet loopback. 22 kernel tests
+  and 18 lif-os tests passed. No live network or browser test.
+---

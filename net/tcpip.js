@@ -6,6 +6,7 @@
 // are made by an out node (net/tcpip_s.js), reached over lifnet.
 import '../compat/node_fix.js'; // toHex/fromHex
 import EventEmitter from '../compat/events.js';
+import {ewait} from '../util.js';
 import {lifnet} from './lifnet.js';
 
 // data travels as hex inside the rpc json messages
@@ -40,37 +41,85 @@ async function out_connect(topic, params, sock_init, timeout=10000){
   let error = res?.error || res?.ret?.error;
   if (error){
     res?.sock?.close();
-    return {error: ''+(error.message||error)};
+    return {error: ''+(error.message||error), code: res.ret?.code||res.code};
   }
   return {sock: res.sock, result: res.ret?.result ?? res.ret ?? {}};
+}
+
+// One HTTP request. The out node does the HTTP framing and TLS.
+// A 'close' message ends the response. Losing the socket before it is
+// an error, even if we already got part of the body.
+export async function http_connect({url, method='GET', headers={}},
+  {response, data, end})
+{
+  let ended = false;
+  function finish(err){
+    if (ended)
+      return;
+    ended = true;
+    end(err);
+  }
+  // lifnet may try several out nodes. A failed attempt closes its own
+  // socket. Only a close on the selected socket ends this request.
+  let {sock, error, code} = await out_connect('http/out',
+    {url, method, headers},
+    sock=>{
+      sock.method('response', response);
+      sock.method('data', msg=>data(hex_dec(msg.data)));
+      sock.method('close', ()=>finish());
+      sock.method('error', ({message, code})=>
+        finish(Object.assign(Error(message), {code})));
+    });
+  if (error)
+    return {error, code};
+  let closed = ()=>finish(Error('HTTP connection closed early'));
+  sock.on('close', closed);
+  if (sock.state=='close')
+    closed();
+  return {
+    write: bytes=>sock.notify('data', {data: hex_enc(to_bytes(bytes))}),
+    end: ()=>sock.notify('end', {}),
+    close: ()=>{
+      // On end the out node closes the socket itself.
+      if (ended)
+        return;
+      ended = true;
+      sock.close();
+    },
+  };
 }
 
 // HTTP/HTTPS request over 'http/out': one request, no redirects.
 // body: string or bytes
 // Returns {status, status_text, headers, body: Uint8Array} or {error}
-export async function http_sock_c({url, method='GET', headers={}, body}){
-  let chunks = [], resp;
-  let done = Promise.withResolvers();
-  let {sock, error} = await out_connect('http/out', {url, method, headers},
-    sock=>{
-      sock.method('response', res=>resp = res);
-      sock.method('data', ({data})=>void chunks.push(data));
-      sock.method('close', ()=>done.resolve());
-      sock.method('error', ({message})=>done.resolve({error: message}));
-      sock.on('close', ()=>done.resolve());
-    });
-  if (error)
-    return {error};
-  if (body!=null)
-    sock.notify('data', {data: hex_enc(to_bytes(body))});
-  sock.notify('end', {});
-  let res = await done.promise;
-  sock.close();
-  if (res?.error)
-    return res;
+export async function http_sock_c(opt){
+  let chunks = [], size = 0, resp;
+  let done = ewait();
+  let conn = await http_connect(opt, {
+    response: res=>{ resp = res; },
+    data: bytes=>{
+      chunks.push(bytes);
+      size += bytes.length;
+    },
+    end: done.return,
+  });
+  if (conn.error)
+    return conn;
+  if (opt.body!=null)
+    conn.write(opt.body);
+  conn.end();
+  let err = await done;
+  conn.close();
+  if (err)
+    return {error: err.message};
   if (!resp)
     return {error: 'connection closed without a response'};
-  return {...resp, body: hex_dec(chunks.join(''))};
+  let body = new Uint8Array(size), offset = 0;
+  for (let chunk of chunks){
+    body.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return {...resp, body};
 }
 
 // fetch() over 'http/out'. Returns a standard Response.
