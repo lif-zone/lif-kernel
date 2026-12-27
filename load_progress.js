@@ -21,6 +21,12 @@ function font_scale_watch(elm, size){
   return {set, stop: ()=>removeEventListener('resize', set)};
 }
 
+let g_load_progress;
+
+export function load_progress_get(){
+  return g_load_progress;
+}
+
 // Shows "Loading… N" over the page, until remove(). N is the number of
 // files the kernel fetched since the call.
 // The page under it stays visible and takes the clicks.
@@ -81,11 +87,14 @@ export function load_progress(opt={}){
       if (ops.removed)
         return;
       ops.removed = true;
+      if (g_load_progress===ops)
+        g_load_progress = null;
       clearInterval(iv);
       font.stop();
       elm.remove();
     },
   };
+  g_load_progress = ops;
   return ops;
 }
 
