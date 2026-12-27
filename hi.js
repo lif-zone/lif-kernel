@@ -142,7 +142,7 @@ async function sw_update_refresh(){
   let sw = navigator.serviceWorker;
   if (!sw.controller)
     return;
-  console.log('force reload - unreegister sw');
+  console.log('checking for a service worker update');
   sw.controller.postMessage({type: 'sw_boot_terminate_pending'});
   let reg = await sw.getRegistrations();
   try {
@@ -177,6 +177,8 @@ async function do_load_retry(){
 // Clear cache and reload: also what the kernel stored is deleted
 async function do_load_retry_clear(){
   await kernel_admin('cache_clear');
+  if ($lif.boot.sw_reset_reload)
+    return $lif.boot.sw_reset_reload();
   await load_reload();
 }
 // index.html has an empty icon, so that the browser does not request one

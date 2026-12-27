@@ -329,12 +329,23 @@ let import_modules = {};
 const kernel_files = ['util.js', 'kernel.js', 'rpc.js', 'compat/events.js',
   'lpm.js', 'mime_db.js', 'semver.js', 'semver_full.js', 'reg.js',
   'lpm_fetch.js', 'sha256.js', 'sha1.js', 'ast.js'];
-let prefetch_t = {}; // fetch() result - the first import fetch() uses it
+async function module_fetch(url){
+  let response = await fetch(url, fetch_opt(url));
+  if (response.status!=200)
+    throw Error('sw import_module('+url+') failed fetch: '+response.status);
+  sw_boot.progress++;
+  let body = await response_text(response);
+  sw_boot.progress++;
+  return body;
+}
+let prefetch_t = {}; // the first import takes the source
 function kernel_prefetch(){
   for (let file of kernel_files){
     let url = new URL(file, lif_kernel_base+'/').href;
-    let res = prefetch_t[url] = fetch(url, fetch_opt(url));
-    res.catch(err=>{}); // its failure is thrown to the import that takes it
+    // A failed prefetch is a miss, even if the import is already waiting.
+    prefetch_t[url] = module_fetch(url).catch(err=>{
+      cwarn('sw prefetch failed', url, err);
+    });
   }
 }
 function prefetch_take(url){
@@ -352,12 +363,7 @@ async function import_module(url, mod_self=lif_kernel_base+'/'){
     return await imod.wait;
   imod = import_modules[url] = {url, wait: ewait()};
   try {
-    let response = await (prefetch_take(url) || fetch(url, fetch_opt(url)));
-    if (response.status!=200)
-      throw Error('sw import_module('+url+') failed fetch');
-    sw_boot.progress++;
-    let body = await response_text(response);
-    sw_boot.progress++;
+    let body = await prefetch_take(url) ?? await module_fetch(url);
     let tr = esm_kernel_tr(body);
     imod.script = 
       `'use strict'; `

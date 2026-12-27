@@ -11,7 +11,8 @@ const sw = navigator.serviceWorker;
 function esleep(ms){
   return new Promise(resolve=>setTimeout(resolve, ms));
 }
-let sw_url;
+let sw_url, sw_base_url;
+const sw_reset_key = 'lif.boot.sw_reset';
 
 // conf.lif_kernel_base: where the files of the kernel are: on this server
 // (/.lif.lif-kernel), or a url of a cdn.
@@ -55,7 +56,31 @@ function sw_url_set(conf){
   // is a new service worker
   if (conf.kernel_etag)
     q.set('etag', conf.kernel_etag);
-  sw_url = new URL('/.lif.kernel_sw.js?'+q, location.href).href;
+  sw_url = sw_base_url = new URL('/.lif.kernel_sw.js?'+q, location.href).href;
+  // Keep a manual reset only while the entire registration URL is unchanged.
+  let saved = localStorage.getItem(sw_reset_key);
+  if (saved===null)
+    return;
+  let reset;
+  try { reset = JSON.parse(saved); } catch(err){}
+  if (reset?.base_url!==sw_base_url || !Number.isFinite(reset.timestamp))
+    return localStorage.removeItem(sw_reset_key);
+  sw_url = sw_reset_url(sw_base_url, reset.timestamp);
+}
+function sw_reset_url(base_url, timestamp){
+  return base_url+(base_url.includes('?') ? '&' : '?')+'ts='+timestamp;
+}
+// Clearing storage leaves the running worker's memory intact. Give
+// kernel_register() a different script URL on the next page load.
+function sw_reset_reload(){
+  let timestamp = Date.now();
+  try {
+    localStorage.setItem(sw_reset_key, JSON.stringify({
+      base_url: sw_base_url, timestamp}));
+  } catch(err){
+    cerror('failed saving service worker reset', err);
+  }
+  location.reload();
 }
 async function kernel_register(conf){
   if (sw.controller?.scriptURL==sw_url)
@@ -282,6 +307,7 @@ async function sw_boot_app(conf){
     throw err;
   }
   booting_close();
+  lif.boot.sw_reset_reload = sw_reset_reload;
   await lif.boot.boot_app(conf.boot_pkg);
 }
 
@@ -376,12 +402,11 @@ function progress_error(err){
     clear.onclick = async()=>{
       clear.disabled = true;
       try {
-        await sw_update_refresh();
         await kernel_data_clear();
       } catch(err){
         cerror('clear failed', err);
       }
-      location.reload();
+      sw_reset_reload();
     };
     btns.push(clear);
   }
