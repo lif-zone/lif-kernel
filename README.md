@@ -242,6 +242,12 @@ the image rule in the
 - `ts`, `tsx` and `jsx` files, transpiled when they are imported. No dev
   server.
 - `import url from './file.png?url'` and `?worker`.
+- `import text from './file.txt?raw'` exports the file as a string.
+- Each module gets a shallow copy of the browser's `process.env` as
+  `import.meta.env`. Set `globalThis.$lif.env` before importing the app to
+  override public values. LIF defaults to production, `BASE_URL` of `/` and
+  `SSR` false. Set `NODE_ENV` to `development` for development defaults.
+  LIF does not read `.env` files.
 - `import data from './file.json'`: the data is the default export.
 - The `public` directory: `"web_exports": {"./*": "./public/*"}`.
 - The `@/` alias of `src`: `"@": "./src"` in `lif.dependencies`.
@@ -253,7 +259,36 @@ the image rule in the
 - Tailwind 4: a css file with `@import "tailwindcss"`, by an add-on
   (`tailwind.js`) that is loaded only for such a file. The css is made in the
   page, of the classes that are on it. Not supported: `@plugin`, `@config`.
-- Not supported: `import.meta.glob`, `import.meta.env`, `define`.
+- For `import.meta.glob()`, register file names before importing the app.
+  LIF matches the paths in memory. It does not scan directories.
+- Not supported: `define`.
+
+In the launcher, register paths relative to the app root. A new list for
+the same root replaces the old one. The closest registered root applies.
+
+```js
+const root = new URL('./', import.meta.url);
+$lif.boot.filelist_set(root, ['src/locales/en.json', 'src/examples/hello.js']);
+await import('./src/main.js');
+```
+
+In `src/main.js` the matching keys are relative to the caller. A leading
+`/` starts at the registered root. Patterns support `*`, `**`, `?` and
+arrays with `!` exclusions.
+
+```js
+const messages = import.meta.glob('./locales/*.json', {
+  eager: true, import: 'default',
+});
+const examples = import.meta.glob('./examples/*.js', {
+  query: '?raw', import: 'default',
+});
+const source = await examples['./examples/hello.js']();
+```
+
+The result is synchronous. By default each value is a function that imports
+one module on demand. Eager loads support JSON, CommonJS, `?raw` and `?url`.
+Use lazy imports for ES modules. A cold eager read can block the page.
 
 Example: [colab-editor](https://github.com/lif-zone/colab-editor) is a vite
 app. Its `lif` section:

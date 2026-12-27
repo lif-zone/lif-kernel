@@ -178,6 +178,7 @@ function file_tr_mjs(f, opt){
   let _import = f.meta.imports?.length;
   if (opt?.worker)
     return file_tr_mjs_worker(f, opt);
+  pre += 'globalThis.$lif.boot.import_meta_init(import.meta); ';
   if (f.meta.imports_dyn?.length)
     pre += `let import_lif = function(){ return globalThis.$lif.boot.import_esm(import.meta.url, arguments); }; `;
   if (slow)
@@ -770,7 +771,8 @@ async function cache_store_init(){
   let cs = cache_store;
   if (!cs.enable || cs.inited)
     return;
-  cs.cache = await storage.caches.open('lif-cache-v'+cache_ver);
+  // Only the generated responses need a new version when the ESM prelude changes.
+  cs.cache = await storage.caches.open('lif-cache-v'+cache_ver+'-esm1');
   cs.inited = true;
 }
 is_browser && await cache_store_init();

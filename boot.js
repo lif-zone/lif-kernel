@@ -5,7 +5,7 @@ let in_test;
 
 import {ewait, eslow, assert_eq, str,
   Buffer, path_file, path_dir, _path_ext, OE, OA, assert, TUf,
-  qs_enc, qs_trim, qs_split, json, json_cp, str_to_buf,
+  qs_enc, qs_trim, qs_split, json, json_cp, str_to_buf, match_glob_to_regex,
   version as util_version, T_url_parse, html_elm,
 } from './util.js';
 import {
@@ -747,13 +747,15 @@ function require_cjs_sync_export(url, r){
   return r;
 }
 
-function require_cjs_sync(uri_self, imp){
+function require_cjs_sync(uri_self, imp, opt){
   let url = npm_imp_uri(uri_self, imp);
   D && clog('require_cjs_sync '+(uri_self||'')+' -> '+imp);
-  if (!mod_t[url])
+  if (!mod_t[url] && !opt?.glob)
     clog('dynamic sync require('+imp+') in '+uri_self);
   let m = require_cjs_load_follow_sync({uri_self, imp});
   m = require_cjs_sync_export(url, m);
+  if (opt?.glob && (m._meta.res=='err' || m.file.res=='err'))
+    throw Error('glob: cannot load '+url);
   require_cjs_run(m);
   return m.exports;
 }
@@ -857,6 +859,95 @@ function import_esm_to_cjs(mod){
     ret[k] = v;
   }
   return ret;
+}
+
+// A port supplies paths relative to its root. Keep the // of a LIF subpackage.
+let filelists = new Map();
+function filelist_set(root, files){
+  root = new URL(root, location.href).href;
+  if (!root.endsWith('/'))
+    root += '/';
+  let paths = new Set();
+  for (let file of files){
+    let url = new URL(file, root);
+    if (!url.href.startsWith(root) || url.search || url.hash)
+      throw Error('invalid file list entry: '+file);
+    paths.add(url.href);
+  }
+  filelists.set(root, [...paths].sort());
+}
+
+function glob_eager(url, query){
+  if (query=='?url')
+    return {default: url.pathname};
+  if (query=='?raw'){
+    let res = fetch_sync(url.href);
+    if (res.status!=200)
+      throw Error('glob: fetch '+url.href+' failed: '+res.status);
+    return {default: res.text};
+  }
+  if (query)
+    throw Error('unsupported eager glob query: '+query);
+  let value = require_cjs_sync(null, url.pathname, {glob: true});
+  if (url.pathname.endsWith('.json'))
+    return {default: value};
+  return exports_to_esm(value);
+}
+
+function import_meta_glob(pattern, opt={}){
+  let root = '';
+  for (let dir of filelists.keys()){
+    if (dir.length>root.length && this.url.startsWith(dir))
+      root = dir;
+  }
+  if (!root)
+    throw Error('glob: no file list for '+this.url);
+  let include = [], exclude = [];
+  for (let p of [pattern].flat()){
+    let negative = p.startsWith('!');
+    if (negative)
+      p = p.slice(1);
+    let prefix = p.match(/^(?:\/|(?:\.{1,2}\/)+)/)?.[0];
+    if (!prefix)
+      throw Error('glob: expected ./, ../ or / in '+p);
+    let base = prefix=='/' ? root : new URL(prefix, this.url).href;
+    let re = match_glob_to_regex(p.slice(prefix.length));
+    (negative ? exclude : include).push(file=>{
+      if (file.startsWith(base)){
+        let path = decodeURI(file.slice(base.length));
+        if (re.test(path))
+          return prefix+path;
+      }
+    });
+  }
+  let query = opt.query ? qs_enc(opt.query) : '';
+  let pick = mod=>!opt.import || opt.import=='*' ? mod : mod[opt.import];
+  let result = {};
+  for (let file of filelists.get(root)){
+    if (exclude.some(match=>match(file)))
+      continue;
+    for (let match of include){
+      let key = match(file);
+      if (!key)
+        continue;
+      result[key] = opt.eager ? pick(glob_eager(new URL(file), query)) :
+        async()=>pick(await import_esm(this.url, [file+query]));
+      break;
+    }
+  }
+  return result;
+}
+
+function import_meta_init(meta){
+  let env = {...process.env, ...lif.env};
+  let prod = env.NODE_ENV!='development';
+  env.BASE_URL ??= '/';
+  env.MODE ??= prod ? 'production' : 'development';
+  env.DEV ??= !prod;
+  env.PROD ??= prod;
+  env.SSR ??= false;
+  meta.env = env;
+  meta.glob = import_meta_glob;
 }
 
 async function import_esm(uri_self, [imp, opt={}]){
@@ -1234,6 +1325,8 @@ lif.boot = {
   require_cjs_async,
   require_cjs_sync,
   createRequire,
+  filelist_set,
+  import_meta_init,
   import_esm,
   import_amd,
   define_amd_get_mod,

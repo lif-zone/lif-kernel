@@ -465,8 +465,9 @@ const esc_regex = s=>s.replace(/[[\]{}()*+?.\\^$|\/]/g, '\\$&');
 
 export function match_glob_to_regex_str(glob){
   return '^(?:'
-  +glob.replace(/(\?|\*\*|\*)|([^?*]+)/g,
-    m=>m=='?' ? '[^/]' : m=='**' ? '(.*)' : m=='*' ? '([^/]*)' : esc_regex(m))
+  +glob.replace(/(\?|\*\*\/|\*\*|\*)|([^?*]+)/g,
+    m=>m=='?' ? '[^/]' : m=='**/' ? '(?:(.*)/)?' :
+      m=='**' ? '(.*)' : m=='*' ? '([^/]*)' : esc_regex(m))
   +')$';
 }
 export function match_glob_to_regex(glob){
@@ -712,6 +713,11 @@ function test_util(){
   t = (v, q)=>assert_eq(v, uri_enc(q));
   t('abc def %2B.%0A', 'abc def +.\n');
   t('a%40%3A/.', 'a@:/.');
+  t = (v, glob, path)=>assert_eq(v, match_glob(glob, path));
+  t(true, '**/*.js', 'main.js');
+  t(false, '**/*.js', 'lib/main.jsx');
+  t(true, 'src/**/index.js', 'src/index.js');
+  t(false, 'src/**/index.js', 'src/subindex.js');
   t = (v, q)=>assert_eq(v, qs_enc(q));
   t('', {});
   t('?a=1&b&c', {a: 1, b: '', c:''});
