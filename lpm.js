@@ -787,6 +787,10 @@ export function pkg_web_exports_lookup(pkg, file){
         continue;
       if (!(v=export_path_match(file, match, _tr)))
         continue;
+      // A wildcard such as './*' -> './public/*' must resolve to a file.
+      // Let the server handle '/' and other directory requests.
+      if (v.endsWith('/'))
+        continue;
       best = match;
       tr = v;
     }
@@ -1807,6 +1811,12 @@ function test_lpm(){
     './*': './public/*',
     './abc/*.js': './def/*.esm',
   }};
+  t(pkg, './');
+  t(pkg, './dir/');
+  t(pkg, './d1/d2/');
+  t({lif: {web_exports: {'./': './index.html', './*': './public/*'}}},
+    './', './index.html');
+  t({web_exports: {'./*/': './*/index.html'}}, './docs/', './docs/index.html');
   t(pkg, './file', './public/file');
   t(pkg, './dir/file', './public/dir/file');
   t(pkg, './dir', './dir');

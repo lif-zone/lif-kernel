@@ -4019,3 +4019,14 @@ LIF version. The browser process and nextTick fallback live in compat.
 Checked a standalone readable-stream Writable in a simulated worker and
 native Node nextTick. 22 kernel tests and lint passed.
 ---
+USER:
+It seems to me a bug in lif-kernel - asking for a directory
+
+CODEX:
+A request for / matched the daedalOS web_exports wildcard and redirected
+to public/. Skip wildcard results that end in / so the server handles
+directory requests. Keep explicit routes and directory-to-file mappings.
+Added lpm tests. The inline tests, lint and 22 kernel tests passed.
+In lif-os-pr and lif-os-sync, set NODE_ENV before importing React and
+React DOM. Tested both modes with delayed environment initialization.
+---
