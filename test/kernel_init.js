@@ -87,6 +87,28 @@ describe('kernel_init', ()=>{
 });
 
 describe('service worker control', ()=>{
+  it('finishes the status event while the claim is pending', async()=>{
+    let claims = 0, done = false, status;
+    let claim = Promise.withResolvers();
+    let {events} = worker(()=>{}, {
+      state: 'activated',
+      claim(){
+        if (++claims>1)
+          return claim.promise;
+      },
+    });
+    await settle();
+    events.message({
+      data: {type: 'sw_boot_status'}, source: {type: 'window', id: 'new-page'},
+      ports: [{postMessage(st){ status = st; }}],
+      async waitUntil(p){ await p; done = true; },
+    });
+    assert.equal(status.status, 'running');
+    await settle();
+    assert.equal(claims, 2);
+    assert.equal(done, true);
+    claim.resolve();
+  });
   async function wait(state, can_claim, controlled=false){
     let sw = {}, claims = 0, now = 0;
     let source = {type: 'window', id: 'new-page'};

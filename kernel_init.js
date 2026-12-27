@@ -225,8 +225,9 @@ function sw_init_pre(){
       if (sw_boot.status!='running')
         kernel_boot(); // a load that failed is tried again
       event.ports[0]?.postMessage(sw_boot_status());
+      // A slow claim must not keep the status event open.
       if (sw_boot.status=='running' && event.source?.type=='window')
-        await sw_claim(event.source);
+        sw_claim(event.source); // backgroupd
       return;
     }
     if (sw_boot.status=='loading')
@@ -438,7 +439,7 @@ async function _kernel_boot(){
   sw_boot.load_failed = false;
   sw_boot.error = undefined;
   pending_end();
-  sw_claim();
+  sw_claim(); // background
 }
 
 function test_kernel(){
