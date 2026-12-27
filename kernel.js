@@ -932,6 +932,15 @@ async function responce_tr_send({f, qs, lfile}){
   let cache = f.cache===false || is_imp ? 0 : 1;
   if (!q.has('mjs') && !q.has('imp') && !q.has('cjs') && !q.has('amd'))
     return {body: f.blob, ext, cache};
+  // Vite/nextjs/webpack ?raw is added ?raw&mjs ?raw&imp to separate
+  // from lif ?raw, returning an ESM module exporting contnet as a text string.
+  // lif ?raw is served raw binary file (not ESM module to import).
+  if (q.has('raw') && (q.has('mjs') || q.has('imp'))){
+    let text = await f.blob.text();
+    return {body: 'export default '+json(text)+';\n', ext: 'js', cache};
+  }
+  if (q.has('url'))
+    return {body: mjs_export_url('/.lif/'+lfile), ext: 'js', cache};
   // import data from './file.json', with no {type: 'json'}: not a web
   // standard. as vite and webpack: the data is the default export
   if (ext=='json' && !q.has('json')){
@@ -948,11 +957,8 @@ async function responce_tr_send({f, qs, lfile}){
     return {body: mjs_import_css('/.lif/'+lfile, tailwind && {tailwind}),
       ext: 'js', cache};
   }
-  if (q.has('url') || pkg_transform_type(f.lpm_pkg?.pkg||{},
-    T_lfile_parse(lfile).path)=='url')
-  {
+  if (pkg_transform_type(f.lpm_pkg?.pkg||{}, T_lfile_parse(lfile).path)=='url')
     return {body: mjs_export_url('/.lif/'+lfile), ext: 'js', cache};
-  }
   ext = 'js';
   let v;
   let js = await file_tsx_to_js(f);
