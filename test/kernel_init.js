@@ -3,6 +3,9 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 
 const src = readFileSync(new URL('../kernel_init.js', import.meta.url), 'utf8');
+// Run the page module in a fresh context for each simulated page.
+const boot_src = readFileSync(new URL('../boot_init.js', import.meta.url),
+  'utf8').replace(/^export /m, '');
 const base = 'http://localhost:3000/.lif.lif-kernel';
 const files = {
   'kernel.js': `await import('./reg.js');
@@ -106,9 +109,7 @@ describe('service worker control', ()=>{
       sw.controller = sw.page;
     sw.getRegistration = ()=>state=='activated' ? {active: sw.page} :
       {waiting: sw.page};
-    let html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-    let script = html.split('<script type=module>')[1].split('let conf =')[0];
-    let result = await runInNewContext(script+'\nsw_url = url; kernel_wait()', {
+    let result = await runInNewContext(boot_src+'\nsw_url = url; kernel_wait()', {
       navigator: {serviceWorker: sw}, url: sw.page.scriptURL,
       localStorage: {getItem(){}}, Date: {now: ()=>now},
       setTimeout(cb, ms){ if (ms==200){ now += 10000; cb(); } },
@@ -138,8 +139,6 @@ describe('service worker control', ()=>{
 describe('service worker reset', ()=>{
   it('keeps a hard reset until any part of the base URL changes',
     async()=>{
-      let html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-      let script = html.split('<script type=module>')[1].split('</script>')[0];
       let store = new Map(), registrations = [], deleted = [], reloads = 0;
       let localStorage = {getItem: k=>store.get(k)??null,
         setItem: (k, v)=>store.set(k, ''+v), removeItem: k=>store.delete(k)};
@@ -157,8 +156,8 @@ describe('service worker reset', ()=>{
       async function page(kernel_etag='one'){
         let buttons = [];
         let reset_url = await runInNewContext(
-          '(async()=>{'+script+'\nreturn sw_reset_url;})()', {
-          __CONF__: {lif_kernel_base: base, kernel_etag},
+          boot_src+'\n(async()=>{await boot_init(conf); return sw_reset_url;})()', {
+          conf: {lif_kernel_base: base, kernel_etag},
           Date: {now: ()=>now},
           localStorage, URL, URLSearchParams, setTimeout, clearTimeout,
           location: {href: base+'/', reload(){ reloads++; }},

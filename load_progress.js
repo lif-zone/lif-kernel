@@ -98,7 +98,7 @@ export function load_progress(opt={}){
   return ops;
 }
 
-// when Reload of the error box was last clicked: the same key as index.html
+// when Reload of the error box was last clicked: the same key as boot_init.js
 const retry_key = 'lif.boot.retry';
 const retry_again_ms = 60000;
 

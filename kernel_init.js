@@ -174,7 +174,7 @@ function sw_boot_fetch(path){
     sw_boot_terminate_pending();
     return json_response({ok: true, msg: 'pending events terminated'});
   }
-  // the status of the load of the kernel (index.html watches it).
+  // the status of the load of the kernel (boot_init.js watches it).
   // progress: it moves as long as the load goes on. error: the load failed.
   // status 'running': the kernel runs, and answers /.lif/kernel/status
   if (path=='/.lif/sw_boot/status')

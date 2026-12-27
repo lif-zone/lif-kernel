@@ -9,7 +9,8 @@ description: Change lif-kernel itself - where each part is (index.html, kernel_i
 
 | File | Runs in | What it does |
 |---|---|---|
-| `index.html` | the page | registers the service worker, shows the load progress and errors, starts `boot.js` |
+| `index.html` | the page | passes the server configuration to `boot_init.js` |
+| `boot_init.js` | the page | registers the service worker, shows the load progress and errors, starts `boot.js` |
 | `lif_kernel_sw.js`, `kernel_init.js` | the service worker | loads the kernel, answers while it loads, passes the kernel's own files |
 | `kernel.js` | the service worker | answers every `/.lif/` request: resolves the package and the file, transpiles, wraps cjs/amd as esm, caches |
 | `lpm.js` | both | names and paths: lfile, lmod, `exports`, dependencies, patches. Pure functions with tests |

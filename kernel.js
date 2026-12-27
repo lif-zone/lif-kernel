@@ -35,7 +35,7 @@ const cwarn = console.warn.bind(console);
 const json = JSON.stringify;
 // where the kernel itself fetches its files from: the server, or a cdn
 let lif_kernel_base;
-// boot.js for a page and for a worker: by the kernel, as index.html does:
+// boot.js for a page and for a worker: by the kernel, as boot_init.js does:
 // one url, so one copy of it
 let boot_js = '/.lif/npm/lif-kernel/boot.js';
 
@@ -1452,7 +1452,7 @@ async function _lif_kernel_admin(request, path, client_id){
   if (path=='/.lif/kernel/version')
     res = {version: lif_version, instance: kernel_instance, client_id};
   else if (path=='/.lif/kernel/status'){
-    // index.html watches it, until boot.js is loaded. Before the kernel
+    // boot_init.js watches it, until boot.js is loaded. Before the kernel
     // runs, kernel_init.js answers it (module: 'sw_boot').
     res = {module: 'kernel', status: 'running', version: lif_version,
       instance: kernel_instance,
