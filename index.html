@@ -249,6 +249,10 @@ async function kernel_wait(){
           +' and then reload this page.\n\n'
           +'Failed updating '+sw.controller.scriptURL+' -> '+sw_url+'\n';
       }
+      if (run){
+        return 'Service Worker: no controller for this page (worker state: '
+          +(worker?.state||'unknown')+', last status: '+w.key+')';
+      }
       cerror('sw kernel did not load: '+err);
       return err;
     }

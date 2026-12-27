@@ -12,14 +12,15 @@ export function boot(){}`,
 await import('./sha1.js');`,
 };
 
-function worker(fail){
+function worker(fail, {state, claim=async()=>{}, matchAll=async()=>[]}={}){
   let events = {}, calls = {};
   runInNewContext(src, {
     location: new URL(base+'/sw.js?lif_kernel_base='+base),
     URL, URLSearchParams, TextDecoder, Response,
     addEventListener(type, cb){ events[type] = cb; },
     registration: {addEventListener(){}},
-    clients: {matchAll: async()=>[], claim: async()=>{}},
+    serviceWorker: {state},
+    clients: {matchAll, claim},
     async fetch(url){
       let file = url.slice(base.length+1);
       calls[file] = (calls[file]||0)+1;
@@ -32,7 +33,7 @@ function worker(fail){
       ports: [{postMessage(st){ status = st; }}]});
     return status;
   }
-  return {calls, ping};
+  return {calls, ping, events};
 }
 
 // All fetches and body reads in the worker settle in microtasks.
@@ -80,6 +81,58 @@ describe('sw_boot', ()=>{
       assert.equal(running.load_failed, false);
       assert.equal(calls['util.js'], 3);
     });
+});
+
+describe('service worker control', ()=>{
+  async function wait(state, can_claim, controlled=false){
+    let sw = {}, claims = 0, now = 0;
+    let source = {type: 'window', id: 'new-page'};
+    let {events} = worker(()=>{}, {
+      state,
+      matchAll: async()=>sw.controller ? [source] : [],
+      async claim(){
+        claims++;
+        if (can_claim && sw.page)
+          sw.controller = sw.page;
+      },
+    });
+    await settle();
+    assert.equal(claims, 1); // initial claim, before this page opened
+    sw.page = {state, scriptURL: base+'/sw.js', postMessage(data, ports){
+      assert.equal(data.type, 'sw_boot_status');
+      events.message({data, ports, source, waitUntil(){}});
+    }};
+    if (controlled)
+      sw.controller = sw.page;
+    sw.getRegistration = ()=>state=='activated' ? {active: sw.page} :
+      {waiting: sw.page};
+    let html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+    let script = html.split('<script type=module>')[1].split('let conf =')[0];
+    let result = await runInNewContext(script+'\nsw_url = url; kernel_wait()', {
+      navigator: {serviceWorker: sw}, url: sw.page.scriptURL,
+      localStorage: {getItem(){}}, Date: {now: ()=>now},
+      setTimeout(cb, ms){ if (ms==200){ now += 10000; cb(); } },
+      MessageChannel: class {
+        port1 = {};
+        port2 = {postMessage: data=>this.port1.onmessage({data})};
+      },
+    });
+    return {result, claims};
+  }
+  it('claims an uncontrolled page on its status request', async()=>{
+    assert.deepEqual(await wait('activated', true), {result: 'ok', claims: 2});
+  });
+  it('leaves a controlled page alone', async()=>{
+    assert.deepEqual(await wait('activated', true, true), {result: 'ok', claims: 1});
+  });
+  it('tries once per page and skips a waiting worker', async()=>{
+    for (let state of ['activated', 'installed']){
+      let {result, claims} = await wait(state, false);
+      assert.equal(claims, state=='activated' ? 2 : 1);
+      assert.match(result, /no controller/);
+      assert.ok(result.includes(state));
+    }
+  });
 });
 
 describe('service worker reset', ()=>{

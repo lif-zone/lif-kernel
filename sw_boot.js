@@ -98,11 +98,21 @@ function pending_end(reason){
 }
 // move all pages immediatly to this sw. by the activate event, and when the
 // kernel is loaded (an activate that ended by timeout, a restarted sw).
-let claimed;
-async function sw_claim(){
-  if (claimed)
+let claimed, last_claim_id;
+async function sw_claim(client){
+  if (claimed && !client)
     return;
   try {
+    // A page waiting for control (e.g. after Shift+F5) asks for status.
+    // matchAll() lists only the windows this worker already controls.
+    if (client){
+      if (globalThis.serviceWorker?.state!='activated')
+        return;
+      let pages = await globalThis.clients.matchAll({type: 'window'});
+      if (client.id==last_claim_id || pages.some(p=>p.id==client.id))
+        return;
+      last_claim_id = client.id;
+    }
     await globalThis.clients.claim();
   } catch(err){
     // not the active sw yet: the activate event will claim
@@ -214,7 +224,10 @@ function sw_init_pre(){
     if (event.data?.type=='sw_boot_status'){
       if (sw_boot.status!='running')
         kernel_boot(); // a load that failed is tried again
-      return event.ports[0]?.postMessage(sw_boot_status());
+      event.ports[0]?.postMessage(sw_boot_status());
+      if (sw_boot.status=='running' && event.source?.type=='window')
+        await sw_claim(event.source);
+      return;
     }
     if (sw_boot.status=='loading')
       cwarn('sw message event before inited', event);
