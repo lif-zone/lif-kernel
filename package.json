@@ -61,7 +61,7 @@
     "tailwind.js",
     "semver.js",
     "semver_full.js",
-    "sw_boot.js",
+    "kernel_init.js",
     "lif_kernel_sw.js",
     "lif-kernel.service",
     "lif.svg",
@@ -180,8 +180,8 @@
     "gateway": "node ./web/gateway.js",
     "serve-lifcoin": "node ./net/lifcoin_s.js",
     "lint": "eslint",
-    "test": "mocha --reporter spec test/http.js test/indexeddb.js test/reg.js test/glob.js test/sw_boot.js test/browser.js",
-    "test-ci": "mocha --reporter mocha-multi-reporters --reporter-options configFile=test/mocharc.json test/http.js test/indexeddb.js test/reg.js test/glob.js test/sw_boot.js test/browser.js"
+    "test": "mocha --reporter spec test/http.js test/indexeddb.js test/reg.js test/glob.js test/kernel_init.js test/browser.js",
+    "test-ci": "mocha --reporter mocha-multi-reporters --reporter-options configFile=test/mocharc.json test/http.js test/indexeddb.js test/reg.js test/glob.js test/kernel_init.js test/browser.js"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

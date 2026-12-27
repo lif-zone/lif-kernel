@@ -1,6 +1,6 @@
 ---
 name: lif-kernel-dev
-description: Change lif-kernel itself - where each part is (index.html, sw_boot.js, kernel.js, boot.js, lpm.js, reg.js, ast.js, compat), the checks to run, the rules of a kernel change (cache_ver, exports, generated code), and the code style. Use before editing any file of lif-kernel.
+description: Change lif-kernel itself - where each part is (index.html, kernel_init.js, kernel.js, boot.js, lpm.js, reg.js, ast.js, compat), the checks to run, the rules of a kernel change (cache_ver, exports, generated code), and the code style. Use before editing any file of lif-kernel.
 ---
 
 # Change lif-kernel
@@ -10,7 +10,7 @@ description: Change lif-kernel itself - where each part is (index.html, sw_boot.
 | File | Runs in | What it does |
 |---|---|---|
 | `index.html` | the page | registers the service worker, shows the load progress and errors, starts `boot.js` |
-| `lif_kernel_sw.js`, `sw_boot.js` | the service worker | loads the kernel, answers while it loads, passes the kernel's own files |
+| `lif_kernel_sw.js`, `kernel_init.js` | the service worker | loads the kernel, answers while it loads, passes the kernel's own files |
 | `kernel.js` | the service worker | answers every `/.lif/` request: resolves the package and the file, transpiles, wraps cjs/amd as esm, caches |
 | `lpm.js` | both | names and paths: lfile, lmod, `exports`, dependencies, patches. Pure functions with tests |
 | `reg.js` | the service worker | fetches from the cdns (skill lif-cdn) |

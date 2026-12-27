@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 
-const src = readFileSync(new URL('../sw_boot.js', import.meta.url), 'utf8');
+const src = readFileSync(new URL('../kernel_init.js', import.meta.url), 'utf8');
 const base = 'http://localhost:3000/.lif.lif-kernel';
 const files = {
   'kernel.js': `await import('./reg.js');
@@ -39,7 +39,7 @@ function worker(fail, {state, claim=async()=>{}, matchAll=async()=>[]}={}){
 // All fetches and body reads in the worker settle in microtasks.
 const settle = ()=>new Promise(resolve=>setImmediate(resolve));
 
-describe('sw_boot', ()=>{
+describe('kernel_init', ()=>{
   it('retries failed prefetches on demand in the same boot', async()=>{
     let {calls, ping} = worker((file, n)=>{
       if (n!=1)

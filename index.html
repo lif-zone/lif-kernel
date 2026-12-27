@@ -139,7 +139,7 @@ async function load_error(err){
 
 // 'Booting… N': shown when boot.js is not loaded booting_ms after the start
 // of the page, and no error page is shown. A fast load shows nothing.
-// N: only goes up: every move of the progress is added to it (of sw_boot.js
+// N: only goes up: every move of the progress is added to it (of kernel_init.js
 // while the kernel loads, and then of the kernel while boot.js loads). No
 // N: no progress was seen yet.
 // Closed when boot.js is loaded (before it runs), or by the error page.
@@ -210,7 +210,7 @@ function sw_worker_get(reg){
   return [sw.controller, reg?.installing, reg?.waiting, reg?.active]
     .find(worker=>worker?.scriptURL==sw_url);
 }
-// the status of sw_boot.js, by a message: it reaches a service worker that
+// the status of kernel_init.js, by a message: it reaches a service worker that
 // did not claim this page yet. sw_st: its last answer
 let sw_st;
 function sw_status_ping(worker){
@@ -263,8 +263,8 @@ async function kernel_wait(){
 // the status of the load of the kernel, from the service worker:
 // {module: 'sw_boot'|'kernel', progress, error}. undefined: no answer
 // within 2000ms.
-// sw_boot.js answers it until the kernel runs, and then the kernel. An old
-// sw_boot.js answers it too, without module and progress.
+// kernel_init.js answers it until the kernel runs, and then the kernel. An old
+// kernel_init.js answers it too, without module and progress.
 async function status_get(){
   try {
     let res = await fetch('/.lif/kernel/status',

@@ -1453,7 +1453,7 @@ async function _lif_kernel_admin(request, path, client_id){
     res = {version: lif_version, instance: kernel_instance, client_id};
   else if (path=='/.lif/kernel/status'){
     // index.html watches it, until boot.js is loaded. Before the kernel
-    // runs, sw_boot.js answers it (module: 'sw_boot').
+    // runs, kernel_init.js answers it (module: 'sw_boot').
     res = {module: 'kernel', status: 'running', version: lif_version,
       instance: kernel_instance,
       // the requests that were answered, without the admin ones (as this
@@ -1671,7 +1671,7 @@ function boot_chan_accept(event){
   chan.accept(event);
   return true;
 }
-// the id of this run of the service worker (sw_boot.js)
+// the id of this run of the service worker (kernel_init.js)
 let kernel_instance;
 // The kernel started under pages that are already open: the browser stopped
 // the service worker and started it again. The channel a page had to the

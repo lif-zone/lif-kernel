@@ -25,7 +25,7 @@ let sha256 = (await import('./sha256.js')).default;
 let mod_t = {};
 let kernel_chan;
 // the id of the kernel that kernel_chan is connected to: of the run of the
-// service worker (sw_boot.js)
+// service worker (kernel_init.js)
 let kernel_instance;
 let npm_root;
 

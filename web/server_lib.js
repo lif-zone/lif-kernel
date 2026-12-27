@@ -138,7 +138,7 @@ function req_not_modified(req, {etag, lmod}){
 }
 
 // for calculating kernel_etag to force reload the service worker
-const kernel_files = ['lif_kernel_sw.js', 'sw_boot.js', 'kernel.js',
+const kernel_files = ['lif_kernel_sw.js', 'kernel_init.js', 'kernel.js',
   'util.js', 'rpc.js', 'lpm.js', 'reg.js', 'lpm_fetch.js', 'ast.js',
   'sha256.js', 'sha1.js', 'semver.js', 'semver_full.js', 'mime_db.js',
   'compat/events.js'];
