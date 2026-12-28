@@ -1,4 +1,4 @@
-import {lif_domain_parse, qs_enc} from './util.js';
+import {lif_url_parse} from './util.js';
 let lif = globalThis.$lif;
 
 // tmp domains: a webapp played without a domain of its own.
@@ -10,11 +10,12 @@ let lif = globalThis.$lif;
 // gateway. All the previewed webapps share this one origin.
 // webapp: 'github:user/repo', or the pkg given to boot_app() as JSON:
 // '{"lif": {"webapp": "github:user/repo", ...}}'
-let sub = lif_domain_parse(location.hostname).sub;
-let root_host = location.host.slice(sub.length+1);
-function tmp_url(_sub, webapp){
-  return location.protocol+'//'+_sub+'.'+root_host+'/'
-    +(webapp ? qs_enc({webapp}) : '');
+let page = lif_url_parse();
+function tmp_url(sub, webapp){
+  let u = lif_url_parse(sub);
+  if (webapp)
+    u.searchParams.set('webapp', webapp);
+  return ''+u;
 }
 
 function html_elm_frag(html){
@@ -41,16 +42,6 @@ function gateway_alloc(webapp){
 
 function gateway_go(webapp){
   window.location = tmp_url('tmp--'+gateway_alloc(webapp), webapp);
-}
-
-// the ending of a permanent domain: the one of the site the user is on,
-// '.pub.site' on localhost or an IP address (as the wallet: domain_ending())
-function domain_ending(){
-  let h = location.hostname.split('.');
-  let last = h.at(-1);
-  if (last=='localhost' || last==+last || h.length==1)
-    return '.pub.site';
-  return '.'+h.slice(-2).join('.');
 }
 
 function input_webapp(){
@@ -110,7 +101,9 @@ function input_webapp(){
   body.querySelector('button.perm').addEventListener('click', ()=>{
     h2.innerHTML = `https://<input class=domain placeholder=your-domain>`
       +`<span></span> <button class=reg>Register domain</button>`;
-    h2.querySelector('span').textContent = domain_ending();
+    // As in Wallet, show a public domain when registering on localhost.
+    let ending = '.'+(page.root=='localhost' ? 'pub.site' : page.root);
+    h2.querySelector('span').textContent = ending;
     const domain = h2.querySelector('input.domain');
     const reg = ()=>{
       const webapp = input.value.trim();
@@ -119,8 +112,10 @@ function input_webapp(){
         return input.focus();
       if (!name)
         return domain.focus();
-      window.location = tmp_url('wallet')+'get_domain'
-        +qs_enc({domain: name+domain_ending(), webapp});
+      let u = lif_url_parse('wallet/get_domain');
+      u.searchParams.set('domain', name+ending);
+      u.searchParams.set('webapp', webapp);
+      window.location = u;
     };
     h2.querySelector('button.reg').addEventListener('click', reg);
     domain.addEventListener('keydown', e=>{ if (e.key=='Enter') reg(); });
@@ -210,9 +205,9 @@ async function preview_play(){
   return await webapp_boot(webapp);
 }
 
-if (sub=='tmp')
+if (page.sub=='tmp')
   gateway();
-else if (sub=='tmp--preview')
+else if (page.sub=='tmp--preview')
   await preview_play();
 else
   await tmp_webapp_resolve();

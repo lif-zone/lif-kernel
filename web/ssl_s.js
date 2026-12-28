@@ -295,7 +295,7 @@ export function ssl_conf_resolve(conf, local_ips){
     if (!domain_valid(d))
       throw Error('invalid domain '+d);
     // the browser side takes the last two parts of a host name as the
-    // domain, see util.js lif_domain_parse()
+    // domain, see util.js lif_root_get()
     if (d.split('.').length!=2){
       throw Error('domain '+d+' is not supported: only a two part domain'+
         ' (as example.com) supported. '+

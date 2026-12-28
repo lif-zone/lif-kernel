@@ -647,38 +647,11 @@ export function html_elm_frag_append(parent, html){
     parent.appendChild(c);
 }
 
-export function lif_domain_parse(hostname){
-  let v;
-  let h = hostname.split('.').reverse();
-  let sub_idx;
-  if (h[0]=='localhost' || h[0]=='lif')
-    sub_idx = 1; // LIF-DOMAIN.localhost
-  else
-    sub_idx = 2; // LIF-DOMAIN.lif.zone
-  return {
-    sub: h.slice(sub_idx).reverse().join('.'),
-    root: h.slice(0, sub_idx).reverse().join('.'),
-  };
-}
-
-export function lif_url_tr(url, base){
-  let u = URL_parse(url);
-  if (!u || !str.is(u.protocol, 'http:', 'https:'))
-    return url;
-  if (!u.hostname.endsWith('.lif'))
-    return url;
-  base = new URL(base || location);
-  u.port = base.port;
-  let cur = lif_domain_parse(base.hostname).root;
-  u.hostname = u.hostname.replace(/\.lif$/, '.'+cur);
-  u.protocol = base.protocol;
-  return ''+u;
-}
-
-const lif_roots = new Set(['lif.net', 'pub.site', 'bright.life', 'lif.site',
+// Public gateways, also listed by WHOIS.
+export const lif_roots = Object.freeze(['pub.site', 'bright.life', 'lif.site',
   'lifcoin.org', 'lifcoin.com', 'lif-coin.com', 'lifnet.com', 'lifnet.net',
-  'lifnet.io', 'lifsite.com', 'site.center', 'zon.life', 'fartyfart.com',
-  'localhost']);
+  'lifnet.io', 'lif.net', 'lifsite.com', 'site.center', 'zon.life',
+  'fartyfart.com']);
 
 function lif_root_get(hostname){
   if (hostname.startsWith('[') || /^[\d.]+$/.test(hostname))
@@ -693,7 +666,7 @@ function is_lif_url(u){
   if (u.protocol!='https:' && u.protocol!='http:')
     return false;
   let root = lif_root_get(u.hostname);
-  if (lif_roots.has(root))
+  if (root=='localhost' || root=='lif' || lif_roots.includes(root))
     return true;
   // A private gateway is known only on the page it serves.
   return !!globalThis.$lif && !!globalThis.location && root.includes('.')
@@ -911,30 +884,17 @@ function test_util(){
   scr.splice(7, 7, '-');
   scr.splice(8, 8, '-');
   t('012ABCD5-QW-  -89abcdef');
-  t = (domain, v)=>assert_obj(v, lif_domain_parse(domain));
-  t('site.lifcoin.org', {sub: 'site', root: 'lifcoin.org'});
-  t('site.localhost', {sub: 'site', root: 'localhost'});
-  t('sub.site.lifcoin.org', {sub: 'sub.site', root: 'lifcoin.org'});
-  t('sub.site.localhost', {sub: 'sub.site', root: 'localhost'});
-  t('sub.site.lif', {sub: 'sub.site', root: 'lif'});
-  t('lifcoin.org', {sub: '', root: 'lifcoin.org'});
-  t('localhost', {sub: '', root: 'localhost'});
-  t('lif', {sub: '', root: 'lif'});
-  t = (url, base, v)=>assert_obj(v, lif_url_tr(url, base));
-  t('http://wallet.lif', 'https://test.site.org', 'https://wallet.site.org/');
-  t('http://wallet.lif/test?a#b', 'https://test.site.org:/def',
-    'https://wallet.site.org/test?a#b');
-  t('http://wallet.lif/def', 'http://localhost:1803/abc',
-    'http://wallet.localhost:1803/def');
-  t('https://wallet.net/def', 'http://localhost:1803/abc',
-    'https://wallet.net/def');
   let local = 'http://start.localhost:30000/dir/page';
   let site = 'https://start.pub.site';
   t = (url, base, v)=>assert_eq(v, ''+lif_url_parse(url, base));
   for (let s of ['wallet', 'wallet.lif', '//wallet.lif', 'https://wallet.lif'])
     t(s+'/mine?a=1#b', local, 'http://wallet.localhost:30000/mine?a=1#b');
   t('http://wallet.lif', site, 'https://wallet.pub.site/');
+  t('https://lif', site, 'https://lif/');
+  t('lif', site, 'https://lif.pub.site/');
+  t('lif', 'about:blank', 'https://lif.lif.net/');
   t('wallet', 'https://pub.site:8443', 'https://wallet.pub.site:8443/');
+  t('sub.site.lif', 'https://start.lif', 'https://sub.site.lif/');
   t('wallet', 'https://os.lif.net', 'https://wallet.lif.net/');
   t('wallet', new URL('http://localhost:3000'), 'http://wallet.localhost:3000/');
   t('wallet', 'http://127.0.0.1:3000', 'https://wallet.lif.net/');
@@ -957,8 +917,10 @@ function test_util(){
       [u.root, u.sub, u.name, u.args, u.is_lif]);
   };
   t('https://pub.site', 'pub.site', '', '', []);
+  t('https://lif', 'lif', '', '', []);
   t('http://localhost:3000', 'localhost', '', '', []);
   t('sub.site.lifcoin.org', 'lifcoin.org', 'sub.site', 'sub.site', []);
+  t('sub.site.localhost', 'localhost', 'sub.site', 'sub.site', []);
   t('http://TMP--preview.localhost:3000', 'localhost', 'tmp--preview',
     'tmp', ['preview']);
   t('puter--pdf--edit.lif/file?a=1#page', 'pub.site', 'puter--pdf--edit',

@@ -1,28 +1,25 @@
 // LICENSE_CODE JPL hi world!
-import {OE, html_elm, html_elm_frag_append, str, qs_append, qs_enc,
-  lif_domain_parse, esleep, html_favicon_set,
+import {html_elm, html_elm_frag_append, qs_append, lif_url_parse,
+  esleep, html_favicon_set,
 } from './util.js';
 import {hosts} from './hosts.js';
 import {load_progress, load_error} from './load_progress.js';
 let $lif = globalThis.$lif;
 
-function page_domain_not_found(sub){
+function page_domain_not_found({sub, root, hostname}){
   let body = document.querySelector('body');
-  let domain = location.hostname;
-  let domain_rest = domain.slice(sub.length);
-  let host_rest = location.host.slice(sub.length);
-  let pre = location.protocol+'//';
-  let wallet = pre+'wallet'+host_rest;
+  let wallet = lif_url_parse('wallet/get_domain');
+  wallet.searchParams.set('domain', hostname);
   html_elm_frag_append(body, `
-    <h1>Domain <a href="${location.host}"><b>${sub}</b>${domain_rest}</a> is available!</h1>
+    <h1>Domain <a href="${location.host}"><b>${sub}</b>.${root}</a> is available!</h1>
     <h2>
-      No one registered <b>${sub}</b>${domain_rest} domain yet.
+      No one registered <b>${sub}</b>.${root} domain yet.
       You may register it with LIF for free.
     </h2>
     <div>
-      <a href="${wallet}/get_domain${qs_enc({domain})}"
+      <a href="${wallet}"
         style="display: inline-block; padding: 14px 28px; background-color: #0066ff; color: white; text-decoration: none; border-radius: 8px; font-weight: bold; box-shadow: 0 4px 12px rgba(0,0,0,0.15); transition: all 0.2s ease;" >
-        Make <b>${sub}</b>${domain_rest} your own
+        Make <b>${sub}</b>.${root} your own
       </a> - In 5 minute, for free!
     </div>
   `);
@@ -72,14 +69,16 @@ async function lif_kv_get(key){
 // webapp: 'github:user/repo', or the pkg given to boot_app() as JSON:
 // '{"lif": {"webapp": "github:user/repo", ...}}'
 function tmp_webapp_url(webapp){
-  return location.protocol+'//tmp.'+location.host+'/'+qs_enc({webapp});
+  let u = lif_url_parse('tmp');
+  u.searchParams.set('webapp', webapp);
+  return ''+u;
 }
 
 // The address a redirect domain leads to: the redirect, with the path, the
 // query and the hash of the visited address passed on. The path is appended
 // with its '/', unless the redirect ends with a '/'.
 function redirect_url(redirect){
-  let u = new URL(redirect, location);
+  let u = lif_url_parse(redirect);
   if (location.pathname!='/'){
     u.pathname += location.pathname.slice(
       u.pathname.endsWith('/') ? 1 : 0);
@@ -92,19 +91,15 @@ function redirect_url(redirect){
 }
 
 async function webapp_resolve(){
-  let v, sub;
-  if (sub = lif_domain_parse(location.hostname).sub){
-    let name = sub;
-    if (v = hosts[name])
+  let v, u = lif_url_parse();
+  if (u.sub){
+    if (v = hosts[u.sub] || hosts[u.name])
       return {webapp: v};
-    let name_prefix = name.split('--')[0];
-    if (v = hosts[name_prefix])
-      return {webapp: v};
-    v = await lif_kv_get('dns/'+name_prefix);
+    v = await lif_kv_get('dns/'+u.name);
     if (v?.error)
       return v;
     if (!v)
-      return {page: ()=>page_domain_not_found(sub)};
+      return {page: ()=>page_domain_not_found(u)};
     // webapp: a npm: or git: link, or the pkg given to boot_app()
     if (v.webapp)
       return {webapp: v.webapp};
@@ -117,25 +112,19 @@ async function webapp_resolve(){
     return {error: 'invalid missing webapp kv', whois: true};
   }
   // root domain: http://localhost https://lifcoin.org
-  let path = location.pathname.slice(1);
+  let path = u.pathname.slice(1);
   // a webapp as the path: https://lifcoin.org/github:user/repo
   if (/^(git|github|gitlab|npm):/.test(path))
     return {redirect: tmp_webapp_url(path)};
   if (path)
     return {page: ()=>page_not_found()};
-  let q = new URLSearchParams(location.search);
+  let q = u.searchParams;
   if (v=q.get('webapp'))
     return {redirect: tmp_webapp_url(v)};
   let qe = [...q.entries()];
   if (qe.length==1 && qe[0][0] && !qe[0][1])
     return {redirect: tmp_webapp_url(qe[0][0])};
-  let redirect = hosts[''].redirect;
-  let u = new URL(redirect, location);
-  u.protocol = location.protocol;
-  if (u.hostname.endsWith('.lif'))
-    u.hostname = u.hostname.replace(/\.lif$/, '.'+location.hostname);
-  u.port = location.port;
-  return {redirect: ''+u};
+  return {redirect: ''+lif_url_parse(hosts[''].redirect)};
 }
 
 async function sw_update_refresh(){
