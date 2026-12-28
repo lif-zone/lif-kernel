@@ -948,9 +948,9 @@ function test_util(){
   let host_space = 'https://bad host/';
   assert_eq(URL_parse(host_space, site)?.href,
     lif_url_parse(host_space, site)?.href);
-  t = s=>{
-    assert_te(()=>new lif_URL(s, site));
-    assert_eq(null, lif_url_parse(s, site));
+  t = url=>{
+    assert_te(()=>new lif_URL(url, site));
+    assert_eq(null, lif_url_parse(url, site));
   };
   t('https://');
   t('http://[bad');
