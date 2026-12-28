@@ -59,8 +59,9 @@ $ cd my-app
 $ npx lif-serve
 ```
 
-Open http://localhost:3000. Another port: `npx lif-serve -p 5000`, or
-`PORT=5000 npm run serve`.
+`lif-serve` prints both http://localhost:3000 and a URL based on the
+package name. For example, `My.App` gets http://my-app.localhost:3000.
+To use another port, run `npx lif-serve -p 5000` or `PORT=5000 npm run serve`.
 
 ## Write a webapp
 

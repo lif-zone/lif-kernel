@@ -422,6 +422,8 @@ async function server_init({port, ssl}){
   server.on('upgrade', ws_upgrade_accept);
   console.log('Serving '+path.resolve(g_opt.root));
   console.log('Local: http://localhost:'+port);
+  if (g_opt.local_name)
+    console.log('Local: http://'+g_opt.local_name+'.localhost:'+port);
   try {
     await server_listen(server, 'http', port, '127.0.0.1');
   } catch(err){

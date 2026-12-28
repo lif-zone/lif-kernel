@@ -46,4 +46,7 @@ let peers = [
   'https://zon.life/.lif.net',
   'https://fartyfart.com/.lif.net',
 ];
-server({map, root, peers, is_gateway: false});
+// Use a single DNS label for the hostname. Keep the package paths intact.
+let local_name = pkg.name.toLowerCase().replace(/[^a-z0-9-]/g, '-')
+  .replace(/^-+/, '').slice(0, 63).replace(/-+$/, '');
+server({map, root, peers, is_gateway: false, local_name});
