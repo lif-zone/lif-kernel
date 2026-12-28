@@ -675,6 +675,81 @@ export function lif_url_tr(url, base){
   return ''+u;
 }
 
+const lif_roots = new Set(['lif.net', 'pub.site', 'bright.life', 'lif.site',
+  'lifcoin.org', 'lifcoin.com', 'lif-coin.com', 'lifnet.com', 'lifnet.net',
+  'lifnet.io', 'lifsite.com', 'site.center', 'zon.life', 'fartyfart.com',
+  'localhost']);
+
+function lif_root_get(hostname){
+  if (hostname.startsWith('[') || /^[\d.]+$/.test(hostname))
+    return hostname;
+  let h = hostname.split('.');
+  if (h.at(-1)=='localhost' || h.at(-1)=='lif')
+    return h.at(-1);
+  return h.slice(-2).join('.');
+}
+
+function is_lif_url(u){
+  if (u.protocol!='https:' && u.protocol!='http:')
+    return false;
+  let root = lif_root_get(u.hostname);
+  if (lif_roots.has(root))
+    return true;
+  // A private gateway is known only on the page it serves.
+  return !!globalThis.$lif && !!globalThis.location && root.includes('.')
+    && !/^[\d.]+$/.test(root) && root==lif_root_get(location.hostname);
+}
+
+// wallet, wallet.lif, //wallet.lif and https://wallet.lif all use the
+// protocol, root and port of the gateway. Use ./ for a relative path.
+export class lif_URL extends URL {
+  constructor(url=globalThis.location?.href, base=globalThis.location?.href){
+    if (url==null)
+      throw TypeError('Missing URL');
+    let s = String(url).trim();
+    let host = s.match(/^([\w-]+)(?=[/?#]|$)/)?.[1];
+    if (host && host.toLowerCase()!='localhost')
+      s = 'https://'+host+'.lif'+s.slice(host.length);
+    else if (/^(?:[\w-]+\.)*localhost(?=[:/?#]|$)/i.test(s))
+      s = 'http://'+s;
+    else if (/^(?:[\w-]+\.)+[\w-]+(?=[:/?#]|$)/.test(s))
+      s = 'https://'+s;
+    if (s.startsWith('//') && !/^https?:/i.test(base))
+      s = 'https:'+s;
+    super(s, base);
+    if (!this.hostname.endsWith('.lif') ||
+      this.protocol!='https:' && this.protocol!='http:')
+    {
+      return;
+    }
+    let gateway = base && new URL(base);
+    if (!gateway || !is_lif_url(gateway))
+      gateway = new URL('https://lif.net');
+    this.protocol = gateway.protocol;
+    this.root = lif_root_get(gateway.hostname);
+    this.port = gateway.port;
+  }
+  static parse = lif_url_parse;
+  get is_lif(){ return is_lif_url(this); }
+  get root(){ return lif_root_get(this.hostname); }
+  set root(v){
+    let sub = this.sub;
+    this.hostname = sub ? sub+'.'+v : v;
+  }
+  get sub(){ return this.hostname.slice(0, -this.root.length-1); }
+  set sub(v){ this.hostname = v ? v+'.'+this.root : this.root; }
+  get name(){ return this.sub.split('--')[0]; }
+  set name(v){ this.sub = [v, ...this.args].join('--'); }
+  // Assign the whole array to change the URL. The getter returns a copy.
+  get args(){ return this.sub.split('--').slice(1); }
+  set args(v){ this.sub = [this.name, ...v].join('--'); }
+}
+
+export function lif_url_parse(url, base){
+  try { return new lif_URL(url, base); }
+  catch(err){ return null; }
+}
+
 function test_util(){
   in_test = 1;
   let t;
@@ -853,6 +928,67 @@ function test_util(){
     'http://wallet.localhost:1803/def');
   t('https://wallet.net/def', 'http://localhost:1803/abc',
     'https://wallet.net/def');
+  let local = 'http://start.localhost:30000/dir/page';
+  let site = 'https://start.pub.site';
+  t = (url, base, v)=>assert_eq(v, ''+lif_url_parse(url, base));
+  for (let s of ['wallet', 'wallet.lif', '//wallet.lif', 'https://wallet.lif'])
+    t(s+'/mine?a=1#b', local, 'http://wallet.localhost:30000/mine?a=1#b');
+  t('http://wallet.lif', site, 'https://wallet.pub.site/');
+  t('wallet', 'https://pub.site:8443', 'https://wallet.pub.site:8443/');
+  t('wallet', 'https://os.lif.net', 'https://wallet.lif.net/');
+  t('wallet', new URL('http://localhost:3000'), 'http://wallet.localhost:3000/');
+  t('wallet', 'http://127.0.0.1:3000', 'https://wallet.lif.net/');
+  t('wallet', 'http://[::1]:3000', 'https://wallet.lif.net/');
+  t('//wallet.lif', 'file:///index.html', 'https://wallet.lif.net/');
+  t('//wallet.lif', 'about:blank', 'https://wallet.lif.net/');
+  t = (s, v)=>assert_eq(v, ''+new lif_URL(s, local));
+  t('wallet.pub.site', 'https://wallet.pub.site/');
+  t('wallet.localhost:3000', 'http://wallet.localhost:3000/');
+  t('https://wallet.pub.site:8443/a', 'https://wallet.pub.site:8443/a');
+  t('//wallet.pub.site', 'http://wallet.pub.site/');
+  t('https://example.org/wallet.lif', 'https://example.org/wallet.lif');
+  t('mailto:test@wallet.lif', 'mailto:test@wallet.lif');
+  t('/mine', 'http://start.localhost:30000/mine');
+  t('./wallet', 'http://start.localhost:30000/dir/wallet');
+  t('?a=1#b', local+'?a=1#b');
+  t = (s, root, sub, name, args, is_lif=true)=>{
+    let u = lif_url_parse(s, site);
+    assert_obj([root, sub, name, args, is_lif],
+      [u.root, u.sub, u.name, u.args, u.is_lif]);
+  };
+  t('https://pub.site', 'pub.site', '', '', []);
+  t('http://localhost:3000', 'localhost', '', '', []);
+  t('sub.site.lifcoin.org', 'lifcoin.org', 'sub.site', 'sub.site', []);
+  t('http://TMP--preview.localhost:3000', 'localhost', 'tmp--preview',
+    'tmp', ['preview']);
+  t('puter--pdf--edit.lif/file?a=1#page', 'pub.site', 'puter--pdf--edit',
+    'puter', ['pdf', 'edit']);
+  t('http://127.0.0.1:3000', '127.0.0.1', '', '', [], false);
+  t('http://[::1]', '[::1]', '', '', [], false);
+  let u = lif_URL.parse('puter--pdf.lif/file?a=1#page', site);
+  assert(u instanceof lif_URL && u instanceof URL);
+  u.args = ['sheet', 'edit'];
+  assert_eq('puter--sheet--edit.pub.site', u.hostname);
+  u.name = 'office';
+  u.root = 'lif.net';
+  u.searchParams.set('file', 'test 1');
+  assert_eq('https://office--sheet--edit.lif.net/file?a=1&file=test+1#page',
+    ''+u);
+  u.args = [];
+  assert_eq('office', u.sub);
+  u.sub = 'tmp--42';
+  assert_obj(['42'], u.args);
+  u.hostname = 'wallet.pub.site';
+  assert_obj(['pub.site', 'wallet', []], [u.root, u.name, u.args]);
+  u.sub = '';
+  assert_eq('pub.site', u.hostname);
+  t = s=>{
+    assert_te(()=>new lif_URL(s, site));
+    assert_eq(null, lif_url_parse(s, site));
+  };
+  t('https://bad host/');
+  t('http://[bad');
+  t('http://wallet.lif:99999');
   in_test = 0;
 }
 test_util();
