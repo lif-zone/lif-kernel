@@ -1153,6 +1153,7 @@ async function boot_app(boot_pkg){
   if (!boot_pkg)
     return;
   let pkg = json_cp(boot_pkg);
+  lif.boot.pkg = pkg;
   let webapp = pkg.lif?.webapp||pkg.webapp;
   if (webapp)
     webapp = npm_norm(webapp);

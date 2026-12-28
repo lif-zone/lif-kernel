@@ -85,6 +85,17 @@ npm. A site is a webapp link to its source code:
 "webapp": "npm:lif-basic"
 ```
 
+A domain can also supply the boot package as JSON. For example, this
+registration opens PDF directly:
+
+```json
+{"webapp":{"lif":{"webapp":"github:lif-zone/puter-apps","args":{"app":"pdf"}}}}
+```
+
+The entry module can read the boot package as `globalThis.$lif.boot.pkg`.
+Here, `globalThis.$lif.boot.pkg.lif.args.app` is `"pdf"`. These values are
+public and separate from the visitor's query string.
+
 Try any of them, without registering a domain:
 [lif.net/?webapp=github:lif-zone/lif-basic](https://lif.net/?webapp=github:lif-zone/lif-basic)
 
