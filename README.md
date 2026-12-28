@@ -65,6 +65,10 @@ Run `npx lif-serve --pkg-domain demo` to use http://demo.localhost:3000
 instead. The package name and module paths stay the same.
 To use another port, run `npx lif-serve -p 5000` or `PORT=5000 npm run serve`.
 
+The project runs on `localhost`, `127.0.0.1` and its chosen subdomain.
+Other `*.localhost` names use the LIF gateway on the same port. For example,
+open http://wallet.localhost:3000 to load the registered wallet site.
+
 ## Write a webapp
 
 [lif-basic](https://github.com/lif-zone/lif-basic) is a minimal React

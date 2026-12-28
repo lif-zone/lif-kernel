@@ -242,6 +242,29 @@ function res_send(res, {body, ext, ctype, json, status=200, headers}){
   res.end(body);
 }
 
+// The same gateway for lif-gateway and other sites on *.localhost.
+let gateway_conf = {
+  lif_kernel_base: '/.lif.lif-kernel',
+  // hi.js resolves the domain. Only the final app is persisted.
+  boot_pkg: {lif: {webapp: 'lif-kernel/hi.js', temp: true}},
+};
+export const gateway = {
+  root: import.meta.dirname+'/..',
+  map: {
+    '/.lif.lif-kernel': '.',
+    '/index.html': {path: './index.html', tr: {__CONF__: gateway_conf}},
+  },
+};
+
+function site_opt(host, opt){
+  if (opt.is_gateway || !host)
+    return opt;
+  let name = host.toLowerCase().replace(/\.?(:\d+)?$/, '');
+  if (name.endsWith('.localhost') && name!=opt.local_name+'.localhost')
+    return gateway;
+  return opt;
+}
+
 function map_uri({uri, opt: {map, root}}){
   let _uri, to, opt;
   if (path_is_dir(uri))
@@ -299,6 +322,15 @@ function test_server(){
   delete map['/'];
   t('/', undefined);
   t('/util.js', undefined);
+  let local = {local_name: 'puter-com', root, map};
+  let site = host=>site_opt(host, local);
+  assert_obj(true, site('localhost:3000')==local);
+  assert_obj(true, site('127.0.0.1:3000')==local);
+  assert_obj(true, site('Puter-Com.localhost:4321')==local);
+  assert_obj(true, site('wallet.localhost:3000')==gateway);
+  assert_obj(true, site('wallet.localhost')==gateway);
+  assert_obj(undefined, map_uri({uri: '/os/package.json',
+    opt: site('wallet.localhost')}));
 }
 test_server();
 
@@ -329,14 +361,15 @@ function http_listener(req, res){
     return http_pipe({req, res, url: `http://localhost:8432/blockstream/${v.rest}`});
   if (uri=='/.lif.net/coinbase/v2/prices/LIF-USD/spot')
     return res_send(res, {json: {data: {amount: "0.01",base: "LIF",currency: "USD"}}});
-  if (v=map_uri({uri, opt: g_opt}))
+  let opt = site_opt(req.headers.host, g_opt);
+  if (v=map_uri({uri, opt}))
     return res_send_file(req, res, v);
   if (g_opt?.js_map && (v=str.starts(req.url, '/.lif/npm/')) && req.url.endsWith('.map'))
     return res.writeHead(302, {Location: `https://unpkg.com/${v.rest}`}).end();
   if (str.starts(uri, '/.lif/', '/.lif.'))
     return res_err(res, 404, 'invalid /.lif/ uri');
   if (spa)
-    return res_send_file(req, res, map_uri({uri: '/', opt: g_opt}));
+    return res_send_file(req, res, map_uri({uri: '/', opt}));
   0 && console.log(req.headers);
   return res_err(res, 404, 'no map found');
 }
@@ -377,7 +410,7 @@ async function server_listen(server, what, port, address){
   server.off('error', on_error);
 }
 
-// is_gateway false: serve - a single site, of the local directory.
+// is_gateway false: serve - the local project and other *.localhost sites.
 // is_gateway true: gateway - every site, by its domain ('*'). none of them
 // is local.
 function port_default(){
@@ -433,9 +466,8 @@ async function server_init({port, ssl}){
   certs_start?.();
 }
 
-async function start_web(){
+function map_defaults(map){
   let lif_kernel;
-  let map = g_opt.map;
   if (!(lif_kernel = map['/.lif.lif-kernel']))
     map['/.lif.lif-kernel'] = lif_kernel = import.meta.dirname;
   if (!map['/.lif.kernel_sw.js'])
@@ -444,6 +476,12 @@ async function start_web(){
     map['/index.html'] = lif_kernel+'/index.html';
   if (!map['/favicon.ico'])
     map['/favicon.ico'] = lif_kernel+'/favicon.ico';
+}
+
+async function start_web(){
+  map_defaults(g_opt.map);
+  if (!g_opt.is_gateway)
+    map_defaults(gateway.map);
   await server_init({port: g_opt.port, ssl: g_opt.ssl});
 }
 
