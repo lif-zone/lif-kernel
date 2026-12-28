@@ -929,25 +929,24 @@ function test_util(){
   t('http://[::1]', '[::1]', '', '', [], false);
   let u = lif_URL.parse('puter--pdf.lif/file?a=1#page', site);
   assert(u instanceof lif_URL && u instanceof URL);
-  u.args = ['sheet', 'edit'];
-  assert_eq('puter--sheet--edit.pub.site', u.hostname);
-  u.name = 'office';
-  u.root = 'lif.net';
-  u.searchParams.set('file', 'test 1');
-  assert_eq('https://office--sheet--edit.lif.net/file?a=1&file=test+1#page',
-    ''+u);
-  u.args = [];
-  assert_eq('office', u.sub);
-  u.sub = 'tmp--42';
-  assert_obj(['42'], u.args);
-  u.hostname = 'wallet.pub.site';
-  assert_obj(['pub.site', 'wallet', []], [u.root, u.name, u.args]);
-  u.sub = '';
-  assert_eq('pub.site', u.hostname);
+  t = ({searchParams, ...set}, expected)=>{
+    OA(u, set);
+    for (let [k, v] of OE(searchParams))
+      u.searchParams.set(k, v);
+    for (let [k, v] of OE(expected))
+      assert_obj(v, u[k]);
+  };
+  t({args: ['sheet', 'edit']}, {hostname: 'puter--sheet--edit.pub.site'});
+  t({name: 'office', root: 'lif.net', searchParams: {file: 'test 1'}},
+    {href: 'https://office--sheet--edit.lif.net/file?a=1&file=test+1#page'});
+  t({args: []}, {sub: 'office'});
+  t({sub: 'tmp--42'}, {args: ['42']});
+  t({hostname: 'wallet.pub.site'},
+    {root: 'pub.site', name: 'wallet', args: []});
+  t({sub: ''}, {hostname: 'pub.site'});
   // Chrome accepts a space in this host. Follow the native URL parser.
-  let host_space = 'https://bad host/';
-  assert_eq(URL_parse(host_space, site)?.href,
-    lif_url_parse(host_space, site)?.href);
+  t = s=>assert_eq(URL_parse(s, site)?.href, lif_url_parse(s, site)?.href);
+  t('https://bad host/');
   t = url=>{
     assert_te(()=>new lif_URL(url, site));
     assert_eq(null, lif_url_parse(url, site));
