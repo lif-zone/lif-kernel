@@ -7,8 +7,9 @@ import path from 'path';
 import crypto from 'crypto';
 import {ext2mime} from '../mime_db.js';
 import '../compat/browser_env.js';
-import {esleep, ewait, assert_obj, path_starts, path_join, path_dots, qs_enc, OE,
-  path_file, path_is_dir, str, version as util_version, OA, url_http_to_ws,
+import {esleep, ewait, assert_eq, assert_obj, path_starts, path_join, path_dots,
+  qs_enc, OE, path_file, path_is_dir, str, version as util_version, OA,
+  url_http_to_ws,
 } from '../util.js';
 import {rpc_websocket, rpc_sock_pipe, websocket_pipe} from '../rpc.js';
 import {sni_cb, do_ssl} from './ssl_s.js';
@@ -307,8 +308,8 @@ function test_server(){
     '/': './',
   };
   let root = '/ROOT/os';
-  let t = (uri, path, opt)=>
-    assert_obj(path, map_uri({uri, opt: {root, map}}));
+  let local = {local_name: 'puter-com', root, map};
+  let t = (uri, path, opt=local)=>assert_obj(path, map_uri({uri, opt}));
   t('/', '/ROOT/os/index.html');
   t('/util.js', '/ROOT/os/util.js');
   t('/sw.js', '/root/os/kernel/sw.js');
@@ -323,15 +324,13 @@ function test_server(){
   delete map['/'];
   t('/', undefined);
   t('/util.js', undefined);
-  let local = {local_name: 'puter-com', root, map};
-  let site = host=>site_opt(host, local);
-  assert_obj(true, site('localhost:3000')==local);
-  assert_obj(true, site('127.0.0.1:3000')==local);
-  assert_obj(true, site('Puter-Com.localhost:4321')==local);
-  assert_obj(true, site('wallet.localhost:3000')==gateway);
-  assert_obj(true, site('wallet.localhost')==gateway);
-  assert_obj(undefined, map_uri({uri: '/os/package.json',
-    opt: site('wallet.localhost')}));
+  t('/os/package.json', undefined, site_opt('wallet.localhost', local));
+  t = (host, v)=>assert_eq(v, site_opt(host, local));
+  t('localhost:3000', local);
+  t('127.0.0.1:3000', local);
+  t('Puter-Com.localhost:4321', local);
+  t('wallet.localhost:3000', gateway);
+  t('wallet.localhost', gateway);
 }
 test_server();
 

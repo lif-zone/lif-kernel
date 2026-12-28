@@ -46,6 +46,9 @@ npx eslint FILE
 - The self-tests of `kernel.js`, `lpm.js`, `reg.js`, `ast.js` run when the
   file is imported. Add a test next to the others for a new case
   (`test_lpm()`, `test_ast()`, `test_reg()`).
+- In self-tests, declare `let t = (input, v)=>assert_eq(v, fn(input));`
+  once. Write each case as a short `t(input, expected);` call. Reassign
+  `t` for the next group of cases. See `test_server()` in `web/server_lib.js`.
 - Then a browser: the skill lif-test-browser. Node cannot run the service
   worker.
 - Say what ran, and what did not.
