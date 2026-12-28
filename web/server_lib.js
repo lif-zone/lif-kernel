@@ -294,6 +294,7 @@ function map_uri({uri, opt: {map, root}}){
     return {...opt, uri, path: to};
   return to;
 }
+
 function test_server(){
   let map = {
     '/os': '../',
