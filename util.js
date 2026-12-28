@@ -944,11 +944,15 @@ function test_util(){
   assert_obj(['pub.site', 'wallet', []], [u.root, u.name, u.args]);
   u.sub = '';
   assert_eq('pub.site', u.hostname);
+  // Chrome accepts a space in this host. Follow the native URL parser.
+  let host_space = 'https://bad host/';
+  assert_eq(URL_parse(host_space, site)?.href,
+    lif_url_parse(host_space, site)?.href);
   t = s=>{
     assert_te(()=>new lif_URL(s, site));
     assert_eq(null, lif_url_parse(s, site));
   };
-  t('https://bad host/');
+  t('https://');
   t('http://[bad');
   t('http://wallet.lif:99999');
   in_test = 0;
