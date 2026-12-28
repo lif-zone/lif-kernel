@@ -471,13 +471,15 @@ export function usage(){
   console.error('lif-kernel usage:');
   console.error('  npx lif-serve: lif-kernel serve');
   console.error('  npx lif-gateway: lif-kernel gateway');
-  console.error('  lif-kernel serve [-p PORT] [--peer PEER[,PEER]]');
-  console.error('    [--no-peer]');
+  console.error('  lif-kernel serve [-p PORT] [--pkg-domain DOMAIN]');
+  console.error('    [--peer PEER[,PEER]] [--no-peer]');
   console.error('  lif-kernel gateway [-p PORT] [--domain DOMAIN[,DOMAIN]]');
   console.error('    [--ip IP[,IP]] [--ip-nat] [--mx MX] [--conf PATH]');
   console.error('    [--peer PEER[,PEER]] [--no-peer]');
   console.error('  -p, --port: the port on localhost. default: 3000 of');
   console.error('    serve, 1842 of gateway. also by PORT of the environment');
+  console.error('  --pkg-domain: use DOMAIN.localhost instead of the package');
+  console.error('    name for lif-serve');
   console.error('  --peer: connect to these LIF servers, in place of the');
   console.error('    default ones. PEER: a url (https://host/.lif.net), local');
   console.error('    (the gateway of this machine, port 1842), or default');
@@ -511,6 +513,7 @@ async function _run(opt){
   let [...argv] = [...process.argv];
   let a, v;
   let conf_file, conf_cli = {};
+  let pkg_domain;
   OA(g_opt, opt);
   if (typeof g_opt.is_gateway!='boolean')
     throw Error('server: is_gateway must be true or false');
@@ -533,9 +536,13 @@ async function _run(opt){
     else if (a=='-s' || a=='--ssl')
       throw '--ssl was replaced by --domain DOMAIN';
     else if (v=str.starts(a, '--ip=', '--domain=', '--conf=', '--mx=',
-      '--port='))
+      '--port=', '--pkg-domain='))
       argv.unshift(v.start.slice(0, -1), v.rest);
-    else if (a=='--ip')
+    else if (a=='--pkg-domain' && !g_opt.is_gateway){
+      pkg_domain = argv.shift();
+      if (!pkg_domain || pkg_domain.startsWith('-'))
+        throw 'missing value of --pkg-domain';
+    } else if (a=='--ip')
       conf_cli.ip = argv.shift();
     else if (a=='--domain')
       conf_cli.domain = argv.shift();
@@ -573,6 +580,14 @@ async function _run(opt){
     throw {usage: true, message: 'invalid args '+JSON.stringify(argv)};
   if (!Number.isInteger(g_opt.port) || g_opt.port<1 || g_opt.port>65535)
     throw 'invalid port (-p PORT, or PORT in the environment)';
+  if (!g_opt.is_gateway){
+    // Use a single DNS label for the hostname. Keep the package paths intact.
+    let name = pkg_domain ?? opt.pkg_name;
+    g_opt.local_name = name.toLowerCase().replace(/[^a-z0-9-]/g, '-')
+      .replace(/^-+/, '').slice(0, 63).replace(/-+$/, '');
+    if (pkg_domain && !g_opt.local_name)
+      throw 'invalid --pkg-domain';
+  }
   // what the gateway serves: the conf file, then the command line over it
   let ssl = {...(conf_file ? conf_read(conf_file) : {})};
   for (let k in conf_cli){

@@ -61,6 +61,8 @@ $ npx lif-serve
 
 `lif-serve` prints both http://localhost:3000 and a URL based on the
 package name. For example, `My.App` gets http://my-app.localhost:3000.
+Run `npx lif-serve --pkg-domain demo` to use http://demo.localhost:3000
+instead. The package name and module paths stay the same.
 To use another port, run `npx lif-serve -p 5000` or `PORT=5000 npm run serve`.
 
 ## Write a webapp
