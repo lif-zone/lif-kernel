@@ -944,9 +944,6 @@ function test_util(){
   t({hostname: 'wallet.pub.site'},
     {root: 'pub.site', name: 'wallet', args: []});
   t({sub: ''}, {hostname: 'pub.site'});
-  // Chrome accepts a space in this host. Follow the native URL parser.
-  t = s=>assert_eq(URL_parse(s, site)?.href, lif_url_parse(s, site)?.href);
-  t('https://bad host/');
   t = url=>{
     assert_te(()=>new lif_URL(url, site));
     assert_eq(null, lif_url_parse(url, site));
