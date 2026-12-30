@@ -23,6 +23,16 @@ export function lfile_append(lfile, add){
 function path_parts(parts){
   return parts.length ? '/'+parts.join('/') : '';
 }
+function git_repo_ver_split(repo){
+  let [name, ref, extra] = repo.split('@');
+  if (!name)
+    throw Error('Missing Git repository name');
+  if (extra!=undefined)
+    throw Error('Use only one Git reference');
+  if (ref=='')
+    throw Error('Missing Git branch, tag or commit');
+  return {name, ver: ref==undefined ? '' : '@'+ref};
+}
 export function T_lfile_parse(lfile, is_lmod){
   let l = {};
   let p = lfile.split('/');
@@ -82,7 +92,7 @@ export function T_lfile_parse(lfile, is_lmod){
     l.host = next('host');
     l.user = next('user');
     repo = next('repo');
-    v = ver_split(repo);
+    v = git_repo_ver_split(repo);
     l.repo = v.name;
     l.name = l.user+'/'+l.repo;
     l.ver = v.ver;
@@ -272,13 +282,14 @@ function git_to_lfile(url){
   }
   let p = u.pathname.slice(1).split('/');
   let user = p.shift();
-  let repo = p.shift();
-  if (!user || !repo)
-    throw Error('invalid gith user/repo');
+  if (!user || !p.length)
+    throw Error('Missing Git user or repository');
+  // github:user/repo@ref/path and github:user/repo/path#ref
+  let hash = u.hash ? '@'+u.hash.slice(1) : '';
+  let {name: repo, ver} = git_repo_ver_split(p.shift()+hash);
   if (v=str.ends(repo, '.git'))
     repo = v.rest;
   let _path = p.map(p=>'/'+p).join('');
-  let ver = u.hash ? '@'+u.hash.slice(1) : '';
   return 'git/'+host+'/'+user+'/'+repo+ver+_path;
 }
 
@@ -1366,6 +1377,7 @@ function test_lpm(){
   t = (v, lfile)=>assert_eq(v, !!lfile_parse(lfile));
   t(true, 'npm/mod/dir/file.js');
   t(true, 'npm/mod/dir//file.js');
+  t(false, 'git/github.com/user/repo@/package.json');
   t = (imp, lmod_self, v)=>assert_eq(v, lfile_imp_rel(imp, lmod_self));
   t('mod', 'npm/self/file.js', './.lif.imp/mod');
   t('mod', 'npm/self/a/file.js', '../.lif.imp/mod');
@@ -1504,6 +1516,12 @@ function test_lpm(){
   t('.lif/git/github.com/a_user/a_repo', 'git/github.com/a_user/a_repo');
   t('git://github.com/a_user/a_repo', 'git/github.com/a_user/a_repo');
   t('github:a_user/a_repo', 'git/github.com/a_user/a_repo');
+  t('github:lif-zone/lif@br_lif', 'git/github.com/lif-zone/lif@br_lif');
+  t('github:lif-zone/lif#br_lif', 'git/github.com/lif-zone/lif@br_lif');
+  t('github:user/repo.git@dev/file.js', 'git/github.com/user/repo@dev/file.js');
+  t('github:user/repo@');
+  t('github:user/repo#', 'git/github.com/user/repo');
+  t('github:user/repo@main#dev');
   t('.lif/git/github.com/a_user/a_repo/dir/file',
     'git/github.com/a_user/a_repo/dir/file');
   t('.lif/local/file.js', 'local/file.js');
