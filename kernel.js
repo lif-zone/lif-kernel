@@ -5,7 +5,7 @@ const $lif = globalThis.$lif ||= {};
 const is_browser = globalThis.process?.versions?.node===undefined;
 
 const util = await import('./util.js');
-const {str, OE, OA, OV, assert, ecache, json_cp, ewait, Donce,
+const {str, OE, OA, _OH, OV, assert, ecache, json_cp, ewait, Donce,
   _path_ext, path_starts, qs_enc, qs_append, uri_dec,
   T_url_parse, eslow, Scroll, assert_obj_f, response_500,
 } = util;
@@ -256,7 +256,7 @@ function mjs_import_mjs(export_default, path){
 let enable_tree_shaking = 1;
 async function reexport_follow({f, lfile, name}){
   for (let i=0; i<max_redirect; i++){
-    let re = f.meta.reexports?.[name];
+    let re = _OH(f.meta.reexports, name);
     let t = re && url_uri_type(re.module);
     if (!re || t=='url' || t=='uri')
       break;

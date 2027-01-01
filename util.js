@@ -127,8 +127,13 @@ export function Donce(once, fn){
 }
 
 // shortcuts
+export function O(){ return {__proto__: null}; }
 export function OE(o){ return o ? Object.entries(o) : []; }
 export const OA = Object.assign;
+export const OH = Object.hasOwn;
+export function _OH(o, k){
+  return o!=null && Object.hasOwn(o, k) ? o[k] : undefined;
+}
 export const OV = Object.values;
 export function json(obj){ return JSON.stringify(obj); }
 export function json_cp(obj){
@@ -726,6 +731,11 @@ export function lif_url_parse(url, base){
 function test_util(){
   in_test = 1;
   let t;
+  t = (o, k, v)=>assert_eq(v, _OH(o, k));
+  t(undefined, 'x', undefined);
+  t(null, 'x', undefined);
+  t({}, 'toString', undefined);
+  t({toString: false}, 'toString', false);
   t = (v, s, arr)=>assert_eq(v, str.is(s, ...arr));
   t(false, 'ab', ['']);
   t(true, 'ab', ['ab']);

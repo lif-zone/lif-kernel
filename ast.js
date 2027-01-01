@@ -2,7 +2,7 @@
 let ast_version = '2026.9.4';
 export const version = ast_version;
 let D = 0; // Debug
-const {assert, assert_obj} = await import('./util.js');
+const {O, assert, assert_obj} = await import('./util.js');
 const Babel = globalThis.import_npm
   ? await globalThis.import_npm('@babel/standalone@7.29.1/babel.js')
   : await import('@babel/standalone');
@@ -163,8 +163,8 @@ function tr_js_to_ast(js){
     // a name the file exports, and takes from another file:
     // export {a as b} from './x'; import {a} from './x'; export {a as b};
     // b -> {module: './x', name: 'a'}
-    ast.reexports = {};
-    let import_bind = {}, export_local = [];
+    ast.reexports = O();
+    let import_bind = O(), export_local = [];
     let has = ast.has = {};
     // XXX merge _handle_import_source and _handle_export_source
     function _handle_import_source(path){
@@ -478,6 +478,13 @@ function test_ast(){
       {imported: ['a'], module: 'lif', start: 19, end: 24}],
       reexports: {b: {module: 'lif', name: 'a'},
         d: {module: 'lif', name: 'default'}},
+    });
+  t(`let toString, constructor; export {toString, constructor as c};`,
+    {type: 'mjs'});
+  t(`import {a as __proto__} from "lif"; export {__proto__};`,
+    {type: 'mjs', imports: [
+      {imported: ['a'], module: 'lif', start: 29, end: 34}],
+      reexports: {['__proto__']: {module: 'lif', name: 'a'}},
     });
   t(`export * from "lif";`,
     {type: 'mjs', imports: [
