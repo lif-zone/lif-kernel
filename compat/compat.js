@@ -1,5 +1,5 @@
 // LICENSE_CODE JPL node/browser compatibility
-import {O} from '../util.js';
+import {assert as br_assert} from '../util.js';
 
 export const xerr = function(){ console.log(...arguments); };
 xerr.debug = function(){};
@@ -17,25 +17,11 @@ xerr.on_exception = function(err){
 
 export const is_node = globalThis.process?.versions?.node!==undefined;
 
-export const node = {};
-if (is_node)
-  node.assert = (await import('assert')).default;
+export const assert = is_node ? (await import('assert')).default : br_assert;
 
 // Shared by boot.js and modules used without the kernel.
 export const process = globalThis.process ||= {env: {}, browser: true};
 process.nextTick ||= (fn, ...args)=>queueMicrotask(()=>fn(...args));
-
-class AssertionError extends Error {}
-export const assert = function(val, msg){
-  if (val)
-    return;
-  if (assert.debugger_break){
-    console.error(msg);
-    debugger; // eslint-disable-line no-debugger
-  }
-  throw new AssertionError('assert '+msg);
-};
-assert.debugger_break = true;
 
 export const setImmediate = is_node ? globalThis.setImmediate : function(fn, ...args){
   return setTimeout(function(){

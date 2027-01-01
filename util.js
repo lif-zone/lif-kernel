@@ -282,13 +282,24 @@ str.diff_pos = (s1, s2)=>{
 };
 
 // assert.js
+class AssertionError extends Error {}
 export function assert(ok, ...msg){
   if (ok)
     return;
   console.error('assert FAIL:', ...msg);
-  debugger; // eslint-disable-line no-debugger
-  throw Error('assert FAIL');
+  if (assert.debugger_break)
+    debugger; // eslint-disable-line no-debugger
+  throw new AssertionError('assert FAIL');
 }
+assert.debugger_break = true;
+assert.AssertionError = AssertionError;
+assert.ok = assert;
+assert.fail = function(msg){
+  assert(false, msg);
+};
+assert.strictEqual = function(actual, expected, msg){
+  assert(Object.is(actual, expected), msg);
+};
 export function assert_eq(exp, res){
   assert(Object.is(exp, res), 'exp', exp, 'got', res);
 }
