@@ -37,24 +37,13 @@ export const assert = function(val, msg){
 };
 assert.debugger_break = true;
 
-let nextId = 1;
-let callbacks = O();
 export const setImmediate = is_node ? globalThis.setImmediate : function(fn, ...args){
-  if (typeof fn!='function')
-    throw new TypeError('setImmediate argument must be a function');
-  var id = nextId++;
-  callbacks[id] = true; // mark as active
-  setTimeout(function(){
-    if (!callbacks[id])
-      return;
-    delete callbacks[id];
+  return setTimeout(function(){
     fn(...args);
   }, 0);
-  return id;
 };
 export const clearImmediate = is_node ? globalThis.clearImmediate : function(id){
-  if (id)
-    delete callbacks[id];
+  clearTimeout(id);
 };
 
 const _exports = {
