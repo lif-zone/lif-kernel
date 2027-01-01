@@ -8,13 +8,13 @@ import etask from '../util/etask.js';
 
 const topics = O();       // topic → {rg_id: rpc} (locally published)
 const peer_topics = O();  // topic → {rg_id: trunk_id} (published on peer trunks)
-const rg_conn = {};
-const peer_conn = {};    // trunk_id → rpc
-const rg_peer = {};      // rg_id → trunk_id
-const peer_urls = {};    // url → {url, last}
+const rg_conn = O();
+const peer_conn = O();    // trunk_id → rpc
+const rg_peer = O();      // rg_id → trunk_id
+const peer_urls = O();    // url → {url, last}
 let g_rg_id = ''+Math.floor(Math.random()*1000000000);
 let g_br_id = 0;
-const br_t = {};
+const br_t = O();
 const PEER_RETRY_MS = 5000;
 
 export function rpc_methods_basic(rpc){
@@ -106,7 +106,7 @@ export function rpc_methods_lifnet_trunk(rpc){
       throw 'no rg_id for conn';
     if (typeof topic!='string')
       throw 'invalid topic';
-    let t = topics[topic] ||= {};
+    let t = topics[topic] ||= O();
     t[rpc.rg_id] = rpc;
     rpc.topics ||= O();
     rpc.topics[topic] = true;
@@ -154,7 +154,7 @@ export function rpc_methods_lifnet_trunk(rpc){
     for (let id of (rg_ids||[]))
       rg_peer[id] = trunk_id;
     for (let topic in (peer_t||{})){
-      let t = peer_topics[topic] ||= {};
+      let t = peer_topics[topic] ||= O();
       for (let rg_id of peer_t[topic])
         t[rg_id] = trunk_id;
     }
@@ -172,7 +172,7 @@ export function rpc_methods_lifnet_trunk(rpc){
   rpc.method('peer_topic_add', ({topic, rg_id})=>{
     if (!rpc.trunk_id)
       return;
-    let t = peer_topics[topic] ||= {};
+    let t = peer_topics[topic] ||= O();
     t[rg_id] = rpc.trunk_id;
   });
   rpc.method('peer_topic_remove', ({topic, rg_id})=>{
@@ -281,7 +281,7 @@ async function _peer_connect(url){
     for (let rg_id of (ret.rg_ids||[]))
       rg_peer[rg_id] = ret.trunk_id;
     for (let topic in (ret.topics||{})){
-      let t = peer_topics[topic] ||= {};
+      let t = peer_topics[topic] ||= O();
       for (let rg_id of ret.topics[topic])
         t[rg_id] = ret.trunk_id;
     }

@@ -6,6 +6,7 @@ import xerr from '../util/xerr.js';
 import NodeId from './node_id.js';
 import * as util from './util.js';
 import xutil from '../util/util.js';
+import {O} from '../util.js';
 import NodeMap from './node_map.js';
 import {log_msg, dbg_msg} from './util.js';
 import LBuffer from './lbuffer.js';
@@ -30,7 +31,7 @@ export default class Router extends EventEmitter {
     this.routes = {};
     this._queue = [];
     this._channels = channels;
-    this.state = {};
+    this.state = O();
     this.node = new NodeMap.Node({id, self: this});
     this.node_map.set(id, this.node);
     this._channels.on('added', channel=>this._onChannelAdded(channel));
@@ -347,7 +348,7 @@ export default class Router extends EventEmitter {
     let src = NodeId.from(msg.from), dst = NodeId.from(msg.to);
     let src0 = NodeId.from(msg0.from), dst0 = NodeId.from(msg0.to);
     let state_o = this.state[req_id] = this.state[req_id]|| {req_id, ts,
-      src, dst, state: 'opening', '>': {}, '<': {}};
+      src, dst, state: 'opening', '>': O(), '<': O()};
     let seq_o = state_o[dir][seq] = state_o[dir][seq]||
       {ts, prev_ts: ts, type, src: src0, dst: dst0};
     let seq_state = this.id.eq(NodeId.from(msg0.from)) ? 'out' : 'in';

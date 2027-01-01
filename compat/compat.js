@@ -1,4 +1,5 @@
 // LICENSE_CODE JPL node/browser compatibility
+import {O} from '../util.js';
 
 export const xerr = function(){ console.log(...arguments); };
 xerr.debug = function(){};
@@ -37,7 +38,7 @@ export const assert = function(val, msg){
 assert.debugger_break = true;
 
 let nextId = 1;
-let callbacks = {};
+let callbacks = O();
 export const setImmediate = is_node ? globalThis.setImmediate : function(fn, ...args){
   if (typeof fn!='function')
     throw new TypeError('setImmediate argument must be a function');

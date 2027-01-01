@@ -6,12 +6,13 @@ import date from '../util/date.js';
 import xescape from '../util/escape.js';
 import etask from '../util/etask.js';
 import util from '../util/util.js';
+import {O} from '../util.js';
 import xerr from '../util/xerr.js';
 import NodeId from './node_id.js';
 const assign = Object.assign;
 const REQ_TIMEOUT = 20*date.ms.SEC;
 
-const reqs = {};
+const reqs = O();
 let free_req_id = util.is_mocha() ? 10000 : 1;
 
 function res_handler(lbuffer){
@@ -76,8 +77,8 @@ export default class Req extends EventEmitter {
     this.seq = 0;
     this.rt = rt;
     this.ack = [];
-    this.sent = {};
-    this.ooo = {};
+    this.sent = O();
+    this.ooo = O();
     assert(util.is_mocha() || !req_id, 'manual req_id only in tests '+req_id);
     req_id = req_id || ''+free_req_id++;
     reqs[req_id] = {req: this};

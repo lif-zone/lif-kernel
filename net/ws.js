@@ -3,6 +3,7 @@
 import {inherits} from 'util';
 import {EventEmitter} from 'events';
 import xutil from '../util/util.js';
+import {O} from '../util.js';
 import {dbg_id, dbg_sd} from './util.js';
 import ws_util from '../util/ws.js';
 import NodeId from './node_id.js';
@@ -21,7 +22,7 @@ function WsConnector(id, server){
   // XXX HACK: review tmp_id_n+channels - it's a quick hack to cleanup
   // open channels - need to properly rewrite everything
   this.tmp_id_n = 0;
-  this.channels = {};
+  this.channels = O();
   this.destroyed = false;
   this._wss = null;
   this.url = null;

@@ -226,7 +226,7 @@ class Trunk_router extends Trunk {
 
 export class _Lifnet extends EventEmitter {
   method_fn = O();
-  trunk_t = {};
+  trunk_t = O();
   pub_t = O();
   rg_id = rg_id_get();
   client_name;
@@ -562,7 +562,7 @@ export class Lifnet extends EventEmitter {
   }
 }
 
-let g_rg = {};
+let g_rg = O();
 let g_rg_id = ''+Math.floor(Math.random()*1000000000);
 export function rg_id_get(){
   return g_rg_id;

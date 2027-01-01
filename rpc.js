@@ -15,7 +15,7 @@ export class rpc_base extends EventEmitter {
   method_fn = O();
   id_fn = O();
   id = 0;
-  req = {};
+  req = O();
   _wait_open = ewait();
   error;
   state;
@@ -296,7 +296,6 @@ rpc_base.sym_filter = Symbol('filter');
 export class rpc_sock extends rpc_base {
   rpc;
   _id;
-  req = {};
   send(msg, opt){
     if (this.state=='close')
       return void clog(this.pre+': send() after close', msg);

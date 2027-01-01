@@ -349,7 +349,7 @@ async function lpm_file_get_alt({log, lfile, alt}){
 // patches_t: the lfiles patched by the lif.patches of the loaded packages
 // (see lpm.js). a patched lfile is never read from, nor written to,
 // cache_store
-let patches_t = {};
+let patches_t = O();
 function patches_add(patches){
   for (let lfile of patches_lfiles(patches))
     patches_t[lfile] = 1;
@@ -1052,7 +1052,7 @@ async function meta_require({log, lfile_self, imp, lfiles, sent}){
 // only when a sync require() got an ES module, to look for a file that is
 // not one
 let enable_meta_follow = 1;
-let meta_sent_t = {}; // client id -> {lfile: 1}: lfiles sent to it
+let meta_sent_t = O(); // client id -> {lfile: 1}: lfiles sent to it
 async function meta_file({log, lfile, f, e, lfiles, sent}){
   let meta, js, type = file_ctype(f.lfile);
   if (type!='js')
@@ -1108,8 +1108,8 @@ async function fetch_lpm_meta({log, imp, client, sync_export}){
       return {not_exist: true};
     return {body: json({sync_export: f.sync_export}), ext: 'json'};
   }
-  let sent = meta_sent_t[client] ||= {};
-  let lfiles = {};
+  let sent = meta_sent_t[client] ||= O();
+  let lfiles = O();
   await meta_lfile({log, lfile: imp, lfiles, sent, force: true});
   // an lfile that failed: not sent
   for (let [lfile, e] of OE(lfiles)){
@@ -1355,7 +1355,7 @@ async function _do_app_pkg(boot_pkg){
   lpm_pkg_t = O();
   vue_module?.tr_vue_clear();
   builtin_pkg_set();
-  patches_t = {};
+  patches_t = O();
   if (refrash_clear_cache){
     for (let k in lpm_file_t)
       delete lpm_file_t[k];

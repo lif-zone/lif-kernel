@@ -698,7 +698,7 @@ function src_mod_blocked(src, pkg_id){
   return src.mod_blocked_t?.[pkg_id];
 }
 function src_mod_blocked_set(src, pkg_id, text){
-  src.mod_blocked_t ||= {};
+  src.mod_blocked_t ||= O();
   if (src.mod_blocked_t[pkg_id])
     return;
   src.mod_blocked_t[pkg_id] = text||'blocked';
@@ -904,7 +904,7 @@ export async function reg_http_get_multi({srcs, get, pkg_id,
   return await wait;
 }
 
-let reg_filelist_t = {};
+let reg_filelist_t = O();
 // The filelist of a package is forever (its of a perm lfile): its kept in
 // the db, the table reg_filelist, a row per package: {lmod, src (the name
 // of its source), walk, dirs}. A walk source: the row is stored again with
@@ -1552,7 +1552,7 @@ export function reg_memory_clear(){
 // git: {lmod, refs: {ref: {sha, tm, kind}}, at: {ref: {date: sha}}}. Its
 // commits: the table reg_ver_commit, a row per commit
 // XXX to be moved to reg_ver.js
-let reg_ver_t = {}; // lmod -> {wait, row, commits}
+let reg_ver_t = O(); // lmod -> {wait, row, commits}
 
 // fn(row), one at a time per package. the row: from the db, once
 async function reg_ver_run(id, fn){
@@ -1581,7 +1581,7 @@ async function reg_ver_set(row){
 // ref: a full commit id, or a short one: the first commit id of the db that
 // starts with it
 async function reg_commit_get(id, ref){
-  let mem = (reg_ver_t[id] ||= {}).commits ||= {};
+  let mem = (reg_ver_t[id] ||= {}).commits ||= O();
   if (mem[ref]!=null)
     return {sha: ref, date: mem[ref]};
   if (!cache_enable)
@@ -1596,7 +1596,7 @@ async function reg_commit_get(id, ref){
 }
 
 async function reg_commit_set(id, sha, date){
-  ((reg_ver_t[id] ||= {}).commits ||= {})[sha] = date;
+  ((reg_ver_t[id] ||= {}).commits ||= O())[sha] = date;
   if (cache_enable)
     await reg_db.set('reg_ver_commit', {lmod: id, sha, date});
 }

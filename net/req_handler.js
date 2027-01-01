@@ -31,8 +31,8 @@ class Res extends EventEmitter {
     this.req_id = opt.req_id;
     this.seq = 0;
     this.ack = [];
-    this.sent = {};
-    this.ooo = {};
+    this.sent = O();
+    this.ooo = O();
     if (ReqHandler.t_new_res_hook)
       ReqHandler.t_new_res_hook(this);
   }
@@ -158,7 +158,7 @@ function req_handler_cb(lbuffer){
       return xerr('invalid req start seq '+seq);
     res = new Res({req_handler, from: msg.from, req_id, stream: type!='req'});
     // XXX: need cleanup
-    util.set(nodes, [id, from_id, 'req_id', req_id], {res});
+    (nodes[id][from_id] ||= {req_id: O()}).req_id[req_id] = {res};
   }
   if (res.ack.find(s=>s==seq)!==undefined)
     xerr('duplicated seq '+seq);

@@ -338,7 +338,7 @@ const json = JSON.stringify;
 let sw_q = new URLSearchParams(location.search);
 let lif_kernel_base = sw_boot.lif_kernel_base = sw_q.get('lif_kernel_base');
 let local_dev_enable = sw_boot.local_dev_enable = sw_q.get('local_dev_enable');
-let import_modules = {};
+let import_modules = {__proto__: null};
 // faster load of kernel files in parallel
 const kernel_files = ['util.js', 'kernel.js', 'rpc.js', 'compat/events.js',
   'lpm.js', 'mime_db.js', 'semver.js', 'semver_full.js', 'reg.js',
@@ -352,7 +352,7 @@ async function module_fetch(url){
   sw_boot.progress++;
   return body;
 }
-let prefetch_t = {}; // the first import takes the source
+let prefetch_t = {__proto__: null}; // the first import takes the source
 function kernel_prefetch(){
   for (let file of kernel_files){
     let url = new URL(file, lif_kernel_base+'/').href;
