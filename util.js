@@ -290,7 +290,7 @@ export function assert(ok, ...msg){
   throw Error('assert FAIL');
 }
 export function assert_eq(exp, res){
-  assert(exp===res, 'exp', exp, 'got', res);
+  assert(Object.is(exp, res), 'exp', exp, 'got', res);
 }
 assert.eq = assert_eq;
 export function assert_obj(exp, res){
