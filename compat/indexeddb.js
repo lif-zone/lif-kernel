@@ -12,10 +12,11 @@ import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs';
 import v8 from 'node:v8';
+import {O} from '../util.js';
 
 // a request: its result comes later, by the event success or error
 class Request {
-  listeners = {};
+  listeners = O();
   addEventListener(type, fn){
     (this.listeners[type] ||= []).push(fn);
   }
@@ -48,7 +49,7 @@ function key_enc(key){
 
 // a value is kept by v8.serialize(), as the structured clone of indexedDB.
 // A Blob that is a field of it: kept as its bytes and its type
-const blob_mark = '$lif_blob';
+const blob_mark = '$idb_blob';
 async function val_enc(val){
   val = {...val};
   for (let [k, v] of Object.entries(val)){

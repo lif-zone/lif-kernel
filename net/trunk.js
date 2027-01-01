@@ -1,13 +1,13 @@
 // LIF Residential Gateway: a Hypernet between residences.
 // Zion Overlay Network. LICENSE_CODE JPL - JEM Jungo Public License
 let lif_rg_version = '2026.8.23';
-import {assert_eq, version as util_version, date_time, CEL, assert, OV,
+import {assert_eq, version as util_version, date_time, CEL, assert, O, OV,
   } from '../util.js';
 import {rpc_websocket, rpc_sock, rpc_sock_pipe, sock_pair} from '../rpc.js';
 import etask from '../util/etask.js';
 
-const topics = {};       // topic → {rg_id: rpc} (locally published)
-const peer_topics = {};  // topic → {rg_id: trunk_id} (published on peer trunks)
+const topics = O();       // topic → {rg_id: rpc} (locally published)
+const peer_topics = O();  // topic → {rg_id: trunk_id} (published on peer trunks)
 const rg_conn = {};
 const peer_conn = {};    // trunk_id → rpc
 const rg_peer = {};      // rg_id → trunk_id
@@ -35,7 +35,7 @@ export function trunk_router(){
 
 export function ws_trunk_accept(ws, opt={full: 1}){
   let rpc = new rpc_websocket({D: 1, pre: 'trunk_s'});
-  rpc.topics = {};
+  rpc.topics = O();
   rpc_methods_basic(rpc);
   rpc.accept({ws});
   return rpc;
@@ -85,7 +85,7 @@ export async function rpc_sock_rconnect({msg, sock}){
 }
 
 function my_topics_snapshot(){
-  let snap = {};
+  let snap = O();
   for (let topic in topics)
     snap[topic] = Object.keys(topics[topic]);
   return snap;
@@ -108,7 +108,7 @@ export function rpc_methods_lifnet_trunk(rpc){
       throw 'invalid topic';
     let t = topics[topic] ||= {};
     t[rpc.rg_id] = rpc;
-    rpc.topics ||= {};
+    rpc.topics ||= O();
     rpc.topics[topic] = true;
     for (let peer of OV(peer_conn))
       peer.call('peer_topic_add', {topic, rg_id: rpc.rg_id});

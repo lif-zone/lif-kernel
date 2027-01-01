@@ -4,7 +4,7 @@
 import dns2 from 'dns2';
 import net from 'net';
 import '../compat/browser_env.js';
-import {ewait} from '../util.js';
+import {ewait, O, _O_has} from '../util.js';
 let D = +process.env.D || 0;
 const {Packet} = dns2;
 // based: dig @8.8.8.8 google.com SOA
@@ -29,7 +29,7 @@ const OA = Object.assign;
 const OV = Object.values;
 const OK = Object.keys;
 
-E.hosts = {};
+E.hosts = O();
 function get_raw_ip_domain(host){
   let v;
   if (!(v=str_starts(host, 'ip--')))
@@ -58,10 +58,10 @@ export function domain_lookup(name){
   let v, p_v;
   let {host, parent} = domain_parent(name);
   // parent domain?
-  if (v=E.domains[name])
+  if (v=_O_has(E.domains, name))
     return {name, parent: name, ...v};
   // sub-domain?
-  if (!(p_v=E.domains[parent]))
+  if (!(p_v=_O_has(E.domains, parent)))
     return;
   // handle sub-domain
   let info = {soa: p_v.soa, parent, name};
@@ -75,7 +75,7 @@ export function domain_lookup(name){
   return {...info, ...p_v};
 }
 
-E.domains = {};
+E.domains = O();
 export function set_domains(domains){
   E.domains = domains;
 }
@@ -271,7 +271,7 @@ export async function start(opt){
   opt = opt||{};
   let {ips} = opt;
   E.res_cache = {};
-  E.txt = {};
+  E.txt = O();
   E.ttl = opt.ttl||DEF_TTL;
   E.ttl_refresh = opt.ttl_refresh||DEF_TTL_REFRESH;
   E.ttl_retry = opt.ttl_refresh||DEF_TTL_RETRY;

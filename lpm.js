@@ -3,7 +3,7 @@ let lpm_version = '2026.8.30';
 export const version = lpm_version;
 let D = 0; // Debug
 let in_test = 0;
-const {T, Tf, str, assert, OE, assert_obj, assert_obj_f, assert_eq,
+const {T, Tf, str, assert, OE, _O_has, assert_obj, assert_obj_f, assert_eq,
   url_parse, T_url_parse, URL_parse, url_proto_parse, _path_ext,
 } = await import('./util.js');
 const mime_db = await import('./mime_db.js');
@@ -858,7 +858,7 @@ export function pkg_import_lookup({lmod_self, pkg, lfile}){
       return npm_import_parse({lmod_self, lfile: u.lmod, dep: d,
         pkg_name: pkg.name});
     }
-    if (!(d = deps?.[npm_imp]))
+    if (!(d = _O_has(deps, npm_imp)))
       return;
     if (v = npm_import_parse({lmod_self, lfile, dep: d, pkg_name: pkg.name}))
       return v;
@@ -875,7 +875,7 @@ export function pkg_import_lookup({lmod_self, pkg, lfile}){
     let b = pkg.browser;
     if (!b || typeof b!='object')
       return;
-    let d = b[u.name+u.path];
+    let d = _O_has(b, u.name+u.path);
     if (d===false)
       return 'npm/lif-kernel/empty';
     if (typeof d!='string' || d[0]=='/')
@@ -1086,7 +1086,7 @@ const ctype_map = { // content-type
   ico: {ctype: 'image/x-icon'},
 };
 export function ctype_get(ext){
-  let t = ctype_map[ext];
+  let t = _O_has(ctype_map, ext);
   if (!t){
     if (!(t = mime_db.ext2mime[ext]))
       return;

@@ -5,15 +5,15 @@ const is_worker = !globalThis.window;
 export const is_node = globalThis.process?.versions?.node!==undefined;
 let D = globalThis.localStorage?.getItem('lif_rpc_D'); // Debug
 
-const {eslow, ewait, assert, CE, CEL, OE, str} = await import('./util.js');
+const {eslow, ewait, assert, CE, CEL, O, OE, str} = await import('./util.js');
 const EventEmitter = (is_node ? await import('events') :
   await import('./compat/events.js')).default;
 const clog = console.log.bind(console);
 const cerror = console.error.bind(console);
 
 export class rpc_base extends EventEmitter {
-  method_fn = {};
-  id_fn = {};
+  method_fn = O();
+  id_fn = O();
   id = 0;
   req = {};
   _wait_open = ewait();
@@ -376,7 +376,7 @@ export class rpc_sock extends rpc_base {
     rpc._method(method);
   }
   static listen(rpc, method, fn){
-    rpc.listen_req ||= {};
+    rpc.listen_req ||= O();
     if (!fn)
       return rpc_sock.listen_close(rpc, method);
     rpc._method(method, async(msg)=>{

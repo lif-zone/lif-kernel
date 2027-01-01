@@ -1,6 +1,7 @@
 // author: derry. coder: arik.
 'use strict';
 import qs from 'querystring';
+import {O} from '../util.js';
 var assign = Object.assign;
 const E = {};
 export default E;
@@ -278,7 +279,7 @@ E.parse = function(url, strict){
 };
 
 E.qs_parse = function(q, bin, safe){
-  var obj = {};
+  var obj = O();
   q = q.length ? q.split('&') : [];
   var len = q.length;
   var unescape_val = bin ? function(val){
@@ -392,7 +393,7 @@ E.qs_str = function(qs){
 };
 
 E.qs_add = function(url, qs){
-  var u = E.parse(url), q = assign(u.query ? E.qs_parse(u.query) : {}, qs);
+  var u = E.parse(url), q = assign(u.query ? E.qs_parse(u.query) : O(), qs);
   u.path = u.pathname+'?'+E.qs_str(q);
   return E.uri_obj_href(u);
 };

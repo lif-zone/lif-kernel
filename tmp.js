@@ -1,4 +1,4 @@
-import {lif_url_parse} from './util.js';
+import {lif_url_parse, O, O_mk} from './util.js';
 let lif = globalThis.$lif;
 
 // tmp domains: a webapp played without a domain of its own.
@@ -28,10 +28,8 @@ function html_elm_frag(html){
 // The assignments (webapp -> N) are kept, so the same webapp gets the same
 // domain again.
 function gateway_alloc(webapp){
-  let t = {};
   let s = localStorage.getItem('tmp_webapps');
-  if (s)
-    t = JSON.parse(s);
+  let t = s && O_mk(JSON.parse(s)) || O();
   let n = t[webapp];
   if (!n){
     n = t[webapp] = Math.max(0, ...Object.values(t))+1;

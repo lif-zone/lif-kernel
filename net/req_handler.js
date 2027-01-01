@@ -3,6 +3,7 @@
 import assert from '../util/xassert.js';
 import {EventEmitter} from 'events';
 import util from '../util/util.js';
+import {O} from '../util.js';
 import NodeId from './node_id.js';
 import xerr from '../util/xerr.js';
 import xescape from '../util/escape.js';
@@ -189,7 +190,7 @@ export default class ReqHandler extends EventEmitter {
     let id = this.id = router.id.s;
     // XXX: need unregister + cleanup
     assert(!ReqHandler.has(id, cmd), 'handler already exists '+cmd);
-    nodes[id] = nodes[id]||{cmd: {}};
+    nodes[id] = nodes[id]||{cmd: O()};
     nodes[id].cmd[cmd] = {req_handler: this};
     if (!router.req_handler_attached){ // XXX: cleanup
       router.on('message', req_handler_cb);

@@ -5,7 +5,7 @@ const $lif = globalThis.$lif ||= {};
 const is_browser = globalThis.process?.versions?.node===undefined;
 
 const util = await import('./util.js');
-const {str, OE, OA, _OH, OV, assert, ecache, json_cp, ewait, Donce,
+const {str, O, OE, OA, _O_has, OV, assert, ecache, json_cp, ewait, Donce,
   _path_ext, path_starts, qs_enc, qs_append, uri_dec,
   T_url_parse, eslow, Scroll, assert_obj_f, response_500,
 } = util;
@@ -97,7 +97,7 @@ let lpm_pkg_app;
 let webapp_dep_at_publish = 0;
 let app_init_wait = ewait();
 let lpm_pkg_root;
-let lpm_pkg_t = {};
+let lpm_pkg_t = O();
 
 // './file.png?url' + '?mjs' -> './file.png?url&mjs'
 function imp_qs_add(imp, qs){
@@ -256,7 +256,7 @@ function mjs_import_mjs(export_default, path){
 let enable_tree_shaking = 1;
 async function reexport_follow({f, lfile, name}){
   for (let i=0; i<max_redirect; i++){
-    let re = _OH(f.meta.reexports, name);
+    let re = _O_has(f.meta.reexports, name);
     let t = re && url_uri_type(re.module);
     if (!re || t=='url' || t=='uri')
       break;
@@ -1352,7 +1352,7 @@ async function _do_app_pkg(boot_pkg){
   lpm_pkg_app = undefined;
   lpm_app.date = undefined;
   lpm_pkg_root = undefined;
-  lpm_pkg_t = {};
+  lpm_pkg_t = O();
   vue_module?.tr_vue_clear();
   builtin_pkg_set();
   patches_t = {};

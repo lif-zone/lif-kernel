@@ -106,7 +106,7 @@ export function Promise_stuck_init(){
 if (globalThis.$lif)
   globalThis.$lif.Promise_stuck_init = Promise_stuck_init;
 
-let once_obj = {};
+let once_obj = O();
 let once_set = new Set();
 export function Donce(once, fn){
   if (typeof once=='object'){
@@ -128,10 +128,14 @@ export function Donce(once, fn){
 
 // shortcuts
 export function O(){ return {__proto__: null}; }
+export function O_mk(o){
+  if (o!=null)
+    return Object.setPrototypeOf(o, null);
+}
 export function OE(o){ return o ? Object.entries(o) : []; }
 export const OA = Object.assign;
-export const OH = Object.hasOwn;
-export function _OH(o, k){
+export const O_has = Object.hasOwn;
+export function _O_has(o, k){
   return o!=null && Object.hasOwn(o, k) ? o[k] : undefined;
 }
 export const OV = Object.values;
@@ -731,7 +735,7 @@ export function lif_url_parse(url, base){
 function test_util(){
   in_test = 1;
   let t;
-  t = (o, k, v)=>assert_eq(v, _OH(o, k));
+  t = (o, k, v)=>assert_eq(v, _O_has(o, k));
   t(undefined, 'x', undefined);
   t(null, 'x', undefined);
   t({}, 'toString', undefined);

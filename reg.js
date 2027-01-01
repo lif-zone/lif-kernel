@@ -3,8 +3,8 @@ let reg_version = '2026.10.19';
 export const version = reg_version;
 let D = 0; // Debug
 
-const {str, assert, OE, ecache, eslow, ewait, str_to_buf, assert_eq,
-  text_line} = await import('./util.js');
+const {str, assert, O, O_mk, OA, OE, _O_has, ecache, eslow, ewait, str_to_buf,
+  assert_eq, text_line} = await import('./util.js');
 const sha256 = (await import('./sha256.js')).default;
 const sha1 = (await import('./sha1.js')).default;
 const {T_lfile_parse, lfile_ver_missing, lfile_is_perm, T_lmod_parse,
@@ -645,7 +645,7 @@ function reg_get_cdn(u){
 // A nice HTML orginal 3D world, movable by mouse:
 // https://ordiscan.com/inscription/69458794
 
-export const reg_file_t = {};
+export const reg_file_t = O();
 // 0 no-cache, 1 cache registry, 2 cache http/https, 3 cache local
 let cache_enable = 1;
 export function reg_cache_enable(enable){
@@ -928,7 +928,7 @@ async function filelist_db_set(t, list){
 // that answers in pages) -> filelist. Of a walk source: -> the entries of
 // the directory, {name: entry}
 function filelist_jsdelivr(files, dir, dirs){
-  let d = dirs[dir] = {};
+  let d = dirs[dir] = O();
   for (let f of files){
     if (f.type=='file')
       d[f.name] = {type: 'file', size: f.size, sha256: base64_hex(f.hash)};
@@ -940,13 +940,13 @@ function filelist_jsdelivr(files, dir, dirs){
   return dirs;
 }
 function filelist_unpkg(files){
-  let dirs = {'/': {}};
+  let dirs = {'/': O()};
   for (let f of files){
     let parts = f.path.split('/').slice(1), dir = '/';
     for (let i=0; i<parts.length-1; i++){
       dirs[dir][parts[i]] ||= {type: 'dir'};
       dir += parts[i]+'/';
-      dirs[dir] ||= {};
+      dirs[dir] ||= O();
     }
     dirs[dir][parts.at(-1)] = {type: 'file', size: f.size,
       sha256: base64_hex(str.starts(f.integrity||'', 'sha256-')?.rest)};
@@ -956,19 +956,19 @@ function filelist_unpkg(files){
 // a list of a git source: [{path, type: 'blob'|'tree'|'commit', size}], and
 // the git hash in the field of name id
 function filelist_git(files, id){
-  let dirs = {'/': {}};
+  let dirs = {'/': O()};
   for (let f of files){
     let parts = f.path.split('/'), dir = '/';
     for (let i=0; i<parts.length-1; i++){
       dirs[dir][parts[i]] ||= {type: 'dir'};
       dir += parts[i]+'/';
-      dirs[dir] ||= {};
+      dirs[dir] ||= O();
     }
     let name = parts.at(-1);
     let hash = {[f[id]?.length==64 ? 'git_sha256' : 'git_sha1']: f[id]};
     if (f.type=='tree'){
       dirs[dir][name] = {type: 'dir', ...hash};
-      dirs[dir+name+'/'] ||= {};
+      dirs[dir+name+'/'] ||= O();
     } else if (f.type=='blob')
       dirs[dir][name] = {type: 'file', size: f.size, ...hash};
     // 'commit': a submodule. a dir that is not listed: not known
@@ -980,7 +980,7 @@ function filelist_git(files, id){
 // one directory of a git source (tree walk): [{type, size}], the name of an
 // entry in the field of name name, its git hash in the field of name id
 function filelist_git_dir(files, id, name){
-  let d = {};
+  let d = O();
   for (let f of files){
     let hash = {[f[id]?.length==64 ? 'git_sha256' : 'git_sha1']: f[id]};
     if (f.type=='tree')
@@ -1008,7 +1008,7 @@ function filelist_lookup(dirs, path){
     let d = dirs[dir];
     if (!d)
       return;
-    let e = d[parts[i]];
+    let e = _O_has(d, parts[i]);
     if (i==parts.length-1)
       return e?.type=='file' ? e : false;
     if (e?.type!='dir')
@@ -1112,7 +1112,7 @@ async function reg_filelist_get({log, lfile, opt}){
           lfile_page: page=>pkg_lmod+'/--files/'+i+'/'+page,
           on_data: data=>{
             for (let [dir, d] of OE(data))
-              _t.dirs[dir] = {..._t.dirs[dir], ...d};
+              OA(_t.dirs[dir] ||= O(), d);
           }});
       }
       return error ? {fail: 'failed', error: 'filelist '+pkg_lmod+': '+error} :
@@ -1132,7 +1132,7 @@ async function reg_filelist_get({log, lfile, opt}){
 // Page N of the directory is the lfile --dir/<source index>/N<dir>.
 // Returns an error text, or undefined
 async function filelist_dir_get({log, opt, t, dir, hash}){
-  let d = {};
+  let d = O();
   let err = await filelist_pages_get({log, opt: {...opt, dir_hash: hash},
     lfile_page: page=>t.lmod+'/--dir/'+t.src+'/'+page+dir,
     on_data: data=>Object.assign(d, data)});
@@ -1158,7 +1158,7 @@ async function filelist_walk({log, opt, t, path}){
       if (err)
         return;
     }
-    let e = t.dirs[dir][parts[i]];
+    let e = _O_has(t.dirs[dir], parts[i]);
     if (i==parts.length-1)
       return e?.type=='file' ? e : false;
     if (e?.type!='dir')
@@ -1560,9 +1560,12 @@ async function reg_ver_run(id, fn){
   let prev = t.wait;
   let wait = t.wait = (async()=>{
     try { await prev; } catch(err){}
-    t.row ||= cache_enable && await reg_db.get('reg_ver', [id]) ||
-      {lmod: id};
-    return await fn(t.row);
+    if (!t.row && cache_enable){
+      t.row = await reg_db.get('reg_ver', [id]);
+      O_mk(t.row?.refs);
+      O_mk(t.row?.at);
+    }
+    return await fn(t.row ||= {lmod: id});
   })();
   return await wait;
 }
@@ -1753,7 +1756,7 @@ export async function reg_ver_git({log, lmod, opt, date}){
   let kind = is_commit ? 'commit' : ref=='HEAD' ? 'head' :
     semver_parse(ref.replace(/^v/, '')) ? 'tag' : undefined;
   return await reg_ver_run(id, async row=>{
-    let refs = row.refs ||= {};
+    let refs = row.refs ||= O();
     let sha, c, r = refs[ref];
     if (is_commit)
       sha = ref;
@@ -1796,7 +1799,7 @@ export async function reg_ver_git({log, lmod, opt, date}){
       cwarn(id+'@'+ref+': no source of a commit at a date, '+
         'using its latest');
     } else if (need_at){
-      let at = (row.at ||= {})[ref] ||= {};
+      let at = (row.at ||= O())[ref] ||= {};
       if (at[date]==null){
         let ver_file = id+'@'+ref+'/--at/'+new Date(date).toISOString();
         let reg = await reg_get({log, lfile: ver_file, opt});

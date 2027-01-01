@@ -6,7 +6,7 @@
 // are made by an out node (net/tcpip_s.js), reached over lifnet.
 import '../compat/node_fix.js'; // toHex/fromHex
 import EventEmitter from '../compat/events.js';
-import {ewait} from '../util.js';
+import {ewait, O} from '../util.js';
 import {lifnet} from './lifnet.js';
 
 // data travels as hex inside the rpc json messages
@@ -291,7 +291,7 @@ export class lif_rpc_websocket extends EventEmitter {
   constructor(url){
     super();
     this.url = url;
-    this._methods = {};
+    this._methods = O();
   }
   async connect(){
     let {sock, error} = await out_connect('rpc/websocket/out',

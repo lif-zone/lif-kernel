@@ -1,4 +1,5 @@
 // author: derry. coder: arik.
+import {O} from '../util.js';
 const events = (await import('events')).default;
 const compat = await import('../compat/compat.js');
 let {xerr, assert, is_node} = compat;
@@ -40,7 +41,7 @@ E.nextTick = process.nextTick;
 E.set_xerr = function(_xerr){ xerr = _xerr; };
 E.events = new events();
 var cb_pre, cb_post, cb_ctx, longcb_ms, perf_enable;
-E.perf_stat = {};
+E.perf_stat = O();
 function _cb_pre(et){ return {start: Date.now()}; }
 function _cb_post(et, ctx){
   ctx = ctx||cb_ctx;
@@ -127,7 +128,7 @@ function Etask(opt, states){
   this.info = {};
   this.this = opt.this;
   this._ = opt._;
-  var idx = this.states.idx = {};
+  var idx = this.states.idx = O();
   for (var i=0; i<states.length; i++){
     var pstate = states[i], t;
     assert(typeof pstate=='function', 'invalid state type');
@@ -410,7 +411,7 @@ E.prototype._set_down = function(down){
   down.up = this;
 };
 
-var func_type_cache = {};
+var func_type_cache = O();
 E.prototype._get_func_type = function(func, on_fail){
   var name = func.name;
   var type = func_type_cache[name];

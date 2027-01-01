@@ -1,4 +1,5 @@
 // author: derry. coder: arik.
+const O = ()=>({__proto__: null});
 /**
  * Minimal EventEmitter interface that is molded against the Node.js
  * EventEmitter interface.
@@ -7,7 +8,7 @@
  * @api public
  */
 export function EventEmitter(){
-  this._events = {};
+  this._events = O();
 }
 
 /**
@@ -18,7 +19,7 @@ export function EventEmitter(){
  * @api public
  */
 EventEmitter.prototype.listeners = function listeners(name){
-  this._events ||= {}; // XXX bug in mocha 9.1.3
+  this._events ||= O(); // XXX bug in mocha 9.1.3
   let events = this._events[name] ||= [];
   let listeners = [];
   for (let i = 0; i<events.length; i++)
@@ -34,7 +35,7 @@ EventEmitter.prototype.listeners = function listeners(name){
  * @api public
  */
 EventEmitter.prototype.emit = function emit(name, ...args){
-  this._events ||= {}; // XXX bug in mocha 9.1.3
+  this._events ||= O(); // XXX bug in mocha 9.1.3
   let events = this._events[name] ||= [];
   let listeners = this._events[name];
   if (!listeners)
@@ -49,7 +50,7 @@ EventEmitter.prototype.emit = function emit(name, ...args){
 };
 
 function add_listener(name, fn, opt){
-  this._events ||= {}; // XXX bug in mocha 9.1.3
+  this._events ||= O(); // XXX bug in mocha 9.1.3
   opt = opt||{};
   this._events[name] ||= [];
   let event = {fn: fn};
@@ -65,7 +66,7 @@ function add_listener(name, fn, opt){
 }
 
 function remove_listener(name, listener){
-  this._events ||= {}; // XXX bug in mocha 9.1.3
+  this._events ||= O(); // XXX bug in mocha 9.1.3
   let listeners = this._events[name], events = [];
   if (!listeners)
     return this;
@@ -144,11 +145,11 @@ EventEmitter.prototype.removeListener = function removeListener(name, fn){
  * @api public
  */
 EventEmitter.prototype.removeAllListeners = function removeAllListeners(name){
-  this._events ||= {}; // XXX bug in mocha 9.1.3
+  this._events ||= O(); // XXX bug in mocha 9.1.3
   if (name)
     this._events[name] = null;
   else
-    this._events = {};
+    this._events = O();
   return this;
 };
 
@@ -169,7 +170,7 @@ EventEmitter.prototype.getMaxListeners = function getMaxListeners(){
 // as listeners(), but a once() listener is given as its wrapper: a function
 // that removes the listener and calls it. wrapper.listener is the listener
 EventEmitter.prototype.rawListeners = function rawListeners(name){
-  this._events ||= {}; // XXX bug in mocha 9.1.3
+  this._events ||= O(); // XXX bug in mocha 9.1.3
   let res = [];
   for (let event of this._events[name]||[]){
     if (!event.once){
@@ -186,11 +187,11 @@ EventEmitter.prototype.rawListeners = function rawListeners(name){
   return res;
 };
 EventEmitter.prototype.listenerCount = function listenerCount(eventName){
-  this._events ||= {}; // XXX bug in mocha 9.1.3
+  this._events ||= O(); // XXX bug in mocha 9.1.3
   return this._events[eventName]?.length||0;
 };
 EventEmitter.prototype.eventNames = function eventNames(){
-  this._events ||= {}; // XXX bug in mocha 9.1.3
+  this._events ||= O(); // XXX bug in mocha 9.1.3
   return Object.keys(this._events).filter(e=>this._events[e]!==null);
 };
 

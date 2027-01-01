@@ -1,5 +1,6 @@
 // author: derry. coder: arik.
 'use strict';
+import {O} from '../util.js';
 export default sprintf;
 var E = sprintf;
 E.sprintf = sprintf;
@@ -13,7 +14,7 @@ function sprintf(fmt /* args... */){
     E.cache_cb(fmt);
   return E.cache[fmt](arguments);
 }
-E.cache = {};
+E.cache = O();
 E.cache_n = 0;
 E.to_int = function(num){
   return (num = +num)>=0 ? Math.floor(num) : -Math.floor(-num); };

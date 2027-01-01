@@ -1,6 +1,7 @@
 // author: derry. coder: arik.
 'use strict';
 import node_util from 'util';
+import {O} from '../util.js';
 const is_node = process?.versions?.node!==undefined;
 
 const E = {};
@@ -330,7 +331,7 @@ E.has = (o, path)=>E.get(o, path, has_unique)!==has_unique;
 E.own = (o, prop)=>Object.prototype.hasOwnProperty.call(o, prop);
 
 E.bool_lookup = function(a, split){
-  var ret = {}, i;
+  var ret = O(), i;
   if (typeof a=='string')
     a = a.split(split||/\s/);
   for (i=0; i<a.length; i++)

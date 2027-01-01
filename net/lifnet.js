@@ -1,6 +1,6 @@
 // TCP proxy client - browser side, tunnels TCP over rpc_sock via lif_rg tcp_connect
 import {Buffer, assert, version as util_version,
-  is_node, url_http_to_ws, ewait, OA, OV,
+  is_node, url_http_to_ws, ewait, O, OA, OV,
 } from '../util.js';
 import {rpc_sock, rpc_websocket, sock_pair, rpc_sock_pipe} from '../rpc.js';
 import etask from '../util/etask.js';
@@ -225,9 +225,9 @@ class Trunk_router extends Trunk {
 }
 
 export class _Lifnet extends EventEmitter {
-  method_fn = {};
+  method_fn = O();
   trunk_t = {};
-  pub_t = {};
+  pub_t = O();
   rg_id = rg_id_get();
   client_name;
   client_version;

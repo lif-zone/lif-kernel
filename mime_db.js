@@ -1,4 +1,5 @@
 // https://github.com/jshttp/mime-db/blob/master/src/nginx-types.json
+const {O} = await import('./util.js');
 export const mime2ext = {
   "application/atom+xml": ["atom"],
   "application/java-archive": ["jar","war","ear"],
@@ -83,7 +84,7 @@ export const mime2ext = {
   "video/x-ms-wmv": ["wmv"],
   "video/x-msvideo": ["avi"],
 };
-export const ext2mime = {};
+export const ext2mime = O();
 for (let t in mime2ext){
   let e = mime2ext[t];
   e.forEach(ext=>ext2mime[ext] = t);

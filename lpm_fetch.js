@@ -3,7 +3,7 @@
 // Of the kernel (kernel.js). Also of a page with no kernel: lif_fetch() and
 // lif_resolve() here are what lif_fetch.js calls then.
 let D = 0; // debug
-const {str, assert, ecache, ewait, eslow, str_to_buf, _path_ext, uri_dec,
+const {str, assert, O, ecache, ewait, eslow, str_to_buf, _path_ext, uri_dec,
   response_500} = await import('./util.js');
 const {T_lfile_parse, T_lmod_parse, T_lmod_str, lmod_str, lfile_ver_final,
   lfile_no_submod, npm_ver_lookup, ctype_get,
@@ -147,7 +147,7 @@ export const lpm_app = {lmod: undefined, date: undefined};
 // version history is requested from npmjs.com, and resolved in reg.js.
 // dep_at_publish cannot work when fast_semver enabled.
 let enable_fast_semver = 1;
-export const lpm_file_t = {};
+export const lpm_file_t = O();
 
 // 0 no-cache, 1 cache registry, 2 cache http/https, 3 cache local
 export let cache_enable = 1;

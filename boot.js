@@ -4,7 +4,7 @@ let D = globalThis.localStorage?.getItem('lif_boot_D'); // Debug
 let in_test;
 
 import {ewait, eslow, assert_eq, str,
-  Buffer, path_file, path_dir, _path_ext, OE, OA, assert, TUf,
+  Buffer, path_file, path_dir, _path_ext, O, OE, OA, assert, TUf,
   qs_enc, qs_trim, qs_split, json, json_cp, str_to_buf, match_glob_to_regex,
   version as util_version, T_url_parse, html_elm,
 } from './util.js';
@@ -22,7 +22,7 @@ lif.lif_loaded = true;
 lif.assert = assert;
 lif.Buffer = Buffer;
 let sha256 = (await import('./sha256.js')).default;
-let mod_t = {};
+let mod_t = O();
 let kernel_chan;
 // the id of the kernel that kernel_chan is connected to: of the run of the
 // service worker (kernel_init.js)
@@ -205,7 +205,7 @@ function require_cjs_load_meta_sync(m){
 // meta and text, or not_exist), and entries of the lfiles its requires lead
 // to, that the kernel adds. All are kept in lfiles_t, which is looked up
 // before any request. The kernel does all the caching: no caches read here.
-let lfiles_t = {}; // lfile -> entry, as received from the kernel
+let lfiles_t = O(); // lfile -> entry, as received from the kernel
 // id of the page in the kernel: sent with a request, since a sync request of
 // the page is done by boot_worker, which is another client
 let client_id;
