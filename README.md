@@ -425,6 +425,36 @@ README and to the domain list of
 [lif-whois](https://github.com/lif-zone/lif-whois), and send us a pull
 request, so that we can include your domain.
 
+### DNS records
+
+Both `lif-gateway` and `lif-serve` read JSON with `--conf gw.conf`.
+For example, run `npx lif-gateway --conf gw.conf`
+with this file to route mail for `admin@my-domain.com` and all other
+addresses at `my-domain.com` to your mail provider.
+
+```json
+{
+  "domain": "my-domain.com",
+  "dns": {
+    "root": {"mx": "mx.example.org", "txt": "verification=example"}
+  }
+}
+```
+
+Replace the example values with your domain and provider's records.
+Set up the mailbox or forwarding at the provider.
+
+- `root` applies to the domain itself. By default it has no MX record.
+- `sub` applies to its immediate subdomains. Each defaults to its own MX.
+- `all` sets defaults for both. A value in `root` or `sub` replaces
+  the corresponding `all` value. Use `[]` to clear a record type.
+
+Each `mx` or `txt` takes a string or a list of strings. MX hosts have
+priority 10. Each TXT string is a separate record of up to 255 bytes.
+The top-level `mx` setting overrides `dns.root.mx`. Command-line options
+(`--domain`, `--ip`, `--ip-nat`, `--mx`) override the matching JSON keys
+(`domain`, `ip`, `ip_nat`, `mx`).
+
 ## LIF sites
 
 | Source Code | Live | What it is |

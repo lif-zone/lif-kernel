@@ -64,7 +64,7 @@ export function domain_lookup(name){
   if (!(p_v=_O_has(E.domains, parent)))
     return;
   // handle sub-domain
-  let info = {soa: p_v.soa, parent, name};
+  let info = {soa: p_v.soa, parent, name, mx: p_v.sub?.mx, txt: p_v.sub?.txt};
   let host_part = host.split('--')[0];
   if (v=get_host_of_domain(host))
     return {...info, ...v};
@@ -72,7 +72,7 @@ export function domain_lookup(name){
     return {...info, ...v};
   if (v=get_raw_ip_domain(host))
     return {...info, ...v};
-  return {...info, ...p_v};
+  return {...p_v, ...info};
 }
 
 E.domains = O();
@@ -133,17 +133,15 @@ function res_type_any(name, info){
 
 function res_type_txt(name, info){
   let type = Packet.TYPE.TXT, c = Packet.CLASS.IN;
-  // XXX: allow to set ttl per TXT
-  return get_txt(name).map(data=>({name, type, class: c, ttl: 5, data}));
+  let records = (values, ttl)=>
+    values.map(data=>({name, type, class: c, ttl, data}));
+  return records(info.txt||[], E.ttl).concat(records(get_txt(name), 5));
 }
 
-// The mail server of a name.
-// A base domain (pub.site): the mx of its conf (--mx); none when not set.
-// A sub-domain (abc.pub.site): the server itself, by its own name.
+// By default a root has no MX and a subdomain handles its own mail.
 function res_type_mx(name, info){
   let type = Packet.TYPE.MX, c = Packet.CLASS.IN;
-  let is_base = info.name==info.parent;
-  let mx = is_base ? info.mx||[] : [name.toLowerCase()];
+  let mx = info.mx ?? (info.name==info.parent ? [] : [info.name]);
   return mx.map(exchange=>({name, type, class: c, ttl: E.ttl, exchange,
     priority: 10}));
 }
@@ -181,7 +179,7 @@ function res_type_soa(name, info){
   return ret;
 }
 
-function dns_server_handler(req, send, rinfo){
+export function dns_server_handler(req, send, rinfo){
   try {
     let res = Packet.createResponseFromRequest(req);
     if (req.questions.length!=1){

@@ -431,8 +431,7 @@ function port_error(port, err){
     other+' '+cmd+')');
 }
 
-// ssl: {ip, ip_nat, domain, mx} given by --ip --ip-nat --domain --mx --conf,
-// or none
+// ssl: {ip, ip_nat, domain, mx, dns} from the command line or JSON file
 // Throws when a port cannot be bound.
 async function server_init({port, ssl}){
   let certs_start;
@@ -485,8 +484,7 @@ async function start_web(){
   await server_init({port: g_opt.port, ssl: g_opt.ssl});
 }
 
-// the json file of --conf: {"ip": ..., "domain": ..., "ip_nat": true,
-// "mx": ...}, as --ip --domain --ip-nat --mx
+// The JSON file of --conf. See ssl_conf_resolve().
 function conf_read(file){
   let conf;
   try {
@@ -497,7 +495,7 @@ function conf_read(file){
   if (!conf || typeof conf!='object' || Array.isArray(conf))
     throw Error('conf '+file+' must be a json object');
   for (let k in conf){
-    if (!str.is(k, 'ip', 'domain', 'ip_nat', 'mx'))
+    if (!str.is(k, 'ip', 'domain', 'ip_nat', 'mx', 'dns'))
       throw Error('conf '+file+': invalid key '+k);
   }
   return conf;
@@ -510,7 +508,7 @@ export function usage(){
   console.error('  npx lif-serve: lif-kernel serve');
   console.error('  npx lif-gateway: lif-kernel gateway');
   console.error('  lif-kernel serve [-p PORT] [--pkg-domain DOMAIN]');
-  console.error('    [--peer PEER[,PEER]] [--no-peer]');
+  console.error('    [--conf PATH] [--peer PEER[,PEER]] [--no-peer]');
   console.error('  lif-kernel gateway [-p PORT] [--domain DOMAIN[,DOMAIN]]');
   console.error('    [--ip IP[,IP]] [--ip-nat] [--mx MX] [--conf PATH]');
   console.error('    [--peer PEER[,PEER]] [--no-peer]');
@@ -530,8 +528,8 @@ export function usage(){
   console.error('  --ip-nat: the --ip is a public address that a NAT maps');
   console.error('    to this server (EC2, Google Cloud, Azure...)');
   console.error('  --mx: the mail server of the domains. default: no MX');
-  console.error('  --conf: a json file: {"ip": [...], "domain": [...],');
-  console.error('    "ip_nat": true, "mx": "..."}');
+  console.error('  --conf: JSON file with domain, ip, ip_nat, mx, dns');
+  console.error('    dns.root, dns.sub and dns.all accept mx and txt records');
 }
 
 // a failure at startup: one line, and exit. An argument that is not known

@@ -265,22 +265,63 @@ function conf_list(v, name){
 const domain_valid = d=>d.length<=253 &&
   /^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(d);
 
+function conf_dns({dns={}, mx}){
+  let check = (v, name, keys)=>{
+    if (!v || typeof v!='object' || Array.isArray(v))
+      throw Error(name+' must be an object');
+    for (let k in v){
+      if (!keys.includes(k))
+        throw Error('invalid key '+name+'.'+k);
+    }
+  };
+  check(dns, 'dns', ['all', 'root', 'sub']);
+  let records = {};
+  for (let scope in dns){
+    let v = dns[scope], name = 'dns.'+scope;
+    check(v, name, ['mx', 'txt']);
+    let r = records[scope] = {};
+    if (v.mx!==undefined)
+      r.mx = conf_mx(v.mx, name+'.mx');
+    if (v.txt!==undefined){
+      r.txt = Array.isArray(v.txt) ? v.txt : [v.txt];
+      if (r.txt.some(s=>typeof s!='string' || Buffer.byteLength(s)>255))
+        throw Error(name+'.txt needs strings of at most 255 bytes each');
+    }
+  }
+  let {all, root, sub} = records;
+  let ret = {mx: [], ...all, ...root, sub: {...all, ...sub}};
+  if (mx!=null)
+    ret.mx = conf_mx(mx, 'mx');
+  return ret;
+}
+
+function conf_mx(v, name){
+  if (v==null)
+    throw Error(name+' must be a string or a list of strings');
+  let mx = conf_list(v, name);
+  for (let m of mx){
+    if (!domain_valid(m))
+      throw Error('invalid '+name+' '+m);
+  }
+  return mx;
+}
+
 // The IPs and domains the gateway serves: exactly what the command line
 // gave (--ip --ip-nat --domain --mx --conf), no guessing.
-// conf: {ip, ip_nat, domain, mx}. ip, domain and mx: each 'a,b' or a list.
+// conf: {ip, ip_nat, domain, mx, dns}. ip, domain and mx: 'a,b' or a list.
 // ip: each one must be an address of this machine. Without ip: all the
 // public addresses of this machine.
 // ip_nat: the ips are public addresses that a NAT maps to this machine
 // (EC2, Google Cloud, Azure...): they are not on its interfaces. The ports
 // are bound on all the addresses of the machine.
-// mx: the mail servers of the domains. Without mx the domains have no MX.
+// mx: overrides dns.root.mx. dns.all gives defaults for root and sub.
 // local_ips: for tests
-// Returns {ips, bind_ips, domains, mx}. ips: answered in DNS. bind_ips: the
-// addresses to bind. Throws when it cannot be served as asked.
+// ips: answered in DNS. bind_ips: the addresses to bind.
+// Throws when it cannot be served as asked.
 export function ssl_conf_resolve(conf, local_ips){
   let domains = conf_list(conf.domain, 'domain');
   let ips = conf_list(conf.ip, 'ip');
-  let mx = conf_list(conf.mx, 'mx');
+  let dns = conf_dns(conf);
   local_ips ||= get_local_ips();
   let public_ips = local_ips.filter(ip=>!is_ip_no_route(ip));
   let found = 'the addresses of this machine: '+
@@ -306,10 +347,6 @@ export function ssl_conf_resolve(conf, local_ips){
     if (!net.isIPv4(ip))
       throw Error('invalid ip '+ip);
   }
-  for (let m of mx){
-    if (!domain_valid(m))
-      throw Error('invalid mx '+m);
-  }
   if (conf.ip_nat){
     if (!ips.length)
       throw Error('--ip-nat needs --ip IP: the public ip of this server');
@@ -321,7 +358,7 @@ export function ssl_conf_resolve(conf, local_ips){
     }
     if (!local_ips.length)
       throw Error('no address to bind found on this machine');
-    return {ips, bind_ips: local_ips, domains, mx};
+    return {ips, bind_ips: local_ips, domains, ...dns};
   }
   for (let ip of ips){
     if (local_ips.includes(ip))
@@ -339,10 +376,10 @@ export function ssl_conf_resolve(conf, local_ips){
         (nat_hint && nat_hint+' and --ip IP (the public ip)'));
     }
   }
-  return {ips, bind_ips: ips, domains, mx};
+  return {ips, bind_ips: ips, domains, ...dns};
 }
 
-// opt: {ip, ip_nat, domain, mx} as given by the command line, see
+// opt: {ip, ip_nat, domain, mx, dns} as given by the command line, see
 // ssl_conf_resolve()
 // Throws when the dns port cannot be bound.
 // Returns {sport, certs_start}. certs_start(): starts getting the
