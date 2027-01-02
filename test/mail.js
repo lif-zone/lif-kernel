@@ -201,7 +201,6 @@ describe('LIF mail', ()=>{
         {priority: 10, exchange: 'first.test'},
       ] : [{priority: 0, exchange: name}],
       resolve4: async()=>['1.2.3.4'],
-      resolve6: async()=>[],
     };
     let smtp = {createTransport: opt=>({sendMail: async msg=>{
       calls.push([opt, msg]);
@@ -230,13 +229,13 @@ describe('LIF mail', ()=>{
     assert.deepEqual(order, ['first.test', 'second.test']);
   });
 
-  it('uses implicit MX only for absent records and skips nonpublic IPs', async()=>{
+  it('uses implicit MX only for absent records and filters IPv4 via is_ip_no_route', async()=>{
     let hosts = [], lookups = [];
     let smtp = {createTransport: opt=>({sendMail: async()=>{
       hosts.push([opt.host, opt.tls.servername]);
       return {accepted: to};
     }})};
-    let t = async(mx, expected, ips=['2606:4700:4700::1111'])=>{
+    let t = async(mx, expected, ips=['192.0.2.1'])=>{
       hosts = [];
       lookups = [];
       let dns = {
@@ -247,9 +246,10 @@ describe('LIF mail', ()=>{
         },
         resolve4: async name=>{
           lookups.push(name);
-          return ['127.0.0.1', '10.0.0.1', '169.254.169.254', '192.168.0.1'];
+          return ['127.0.0.1', '10.0.0.1', '169.254.169.254', '192.168.0.1',
+            '0.0.0.0', '172.16.0.1', ...ips];
         },
-        resolve6: async()=>['::1', '::ffff:127.0.0.1', 'fc00::1', ...ips],
+        resolve6: async name=>{ lookups.push('AAAA '+name); return []; },
       };
       let tr = await mail_transport({}, smtp, dns);
       let send = sender(db, tr)(domain, 'send', {from, to, raw});

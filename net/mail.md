@@ -158,9 +158,10 @@ node net/mail_out_s.js --conf mail.conf
 Omit `relay` for direct SMTP. Allow outbound TCP port 25 and set `hostname`
 to the public name this server should use in EHLO. No SMTP login is needed.
 The service groups recipients by domain and uses [MX preference order](https://www.rfc-editor.org/rfc/rfc5321.html#section-5.1).
-A domain without MX records uses its own A or AAAA records. A
+A domain without MX records uses its own A records. A
 [null MX](https://www.rfc-editor.org/rfc/rfc7505.html) refuses delivery.
-Only public destination addresses are eligible. Nodemailer upgrades to
+Direct delivery uses IPv4 and skips addresses flagged by `is_ip_no_route()`.
+Nodemailer upgrades to
 [STARTTLS](https://nodemailer.com/smtp) when advertised. A receiver without
 STARTTLS can receive the message in plaintext.
 

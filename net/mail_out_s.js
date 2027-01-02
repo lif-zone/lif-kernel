@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import {Resolver} from 'node:dns/promises';
-import {BlockList, isIP} from 'node:net';
 import {node_is_main} from '../util/node_util.js';
+import {ip_aton, is_ip_no_route} from './ip_util.js';
 import {mail_address} from './mail.js';
 import {mail_main, mail_listen, mail_db, max_bytes, reject} from './mail_s.js';
 
@@ -63,23 +63,6 @@ export function sender(db, transport, limit=200){
 
 // MX records are controlled by the recipient. Connect to the checked IP
 // without a second DNS lookup, keeping the MX name for STARTTLS.
-const blocked = new BlockList();
-for (let cidr of ['0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8',
-  '169.254.0.0/16', '172.16.0.0/12', '192.0.0.0/24', '192.0.2.0/24',
-  '192.88.99.0/24', '192.168.0.0/16', '198.18.0.0/15', '198.51.100.0/24',
-  '203.0.113.0/24', '224.0.0.0/3', '2001::/23', '2001:db8::/32',
-  '2002::/16', '3fff::/20'])
-{
-  let [ip, bits] = cidr.split('/');
-  blocked.addSubnet(ip, +bits, 'ipv'+isIP(ip));
-}
-
-function public_ip(ip){
-  let v = isIP(ip);
-  return (v==4 || v==6 && /^[23][a-f0-9]{3}:/i.test(ip)) &&
-    !blocked.check(ip, 'ipv'+v);
-}
-
 async function* targets(dns, domain, signal){
   let mx;
   try { mx = await dns.resolveMx(domain); }
@@ -98,10 +81,12 @@ async function* targets(dns, domain, signal){
     let servername = exchange.replace(/\.$/, '');
     if (!servername)
       continue;
-    let ips = await Promise.all([dns.resolve4(servername).catch(()=>[]),
-      dns.resolve6(servername).catch(()=>[])]);
-    for (let host of ips.flat().filter(public_ip))
-      yield {host, servername};
+    let ips = await dns.resolve4(servername).catch(()=>[]);
+    for (let host of ips){
+      let ip = ip_aton(host);
+      if (ip!=null && !is_ip_no_route(ip))
+        yield {host, servername};
+    }
   }
 }
 
