@@ -9,6 +9,7 @@
 [NodeJS](#lif-provides-nodejs-networking) +
 [app serving](#lif-replaces-app-serving) +
 [dns](#lif-is-a-dns-server) +
+[mail](net/mail.md) +
 [https](#lif-is-an-https-server) +
 [bitcoin/inscriptions/ipfs/bittorrent](#lif-fetches-bitcoininscriptionsipfsbittorrent)
 

@@ -305,8 +305,8 @@ export class _Lifnet extends EventEmitter {
         trunk.close();
     }
   }
-  connect(rg_id, method, params){
-    let sock = new rpc_sock({D: 1, pre: 'rg'+rg_id+':'+method});
+  connect(rg_id, method, params, D=1){
+    let sock = new rpc_sock({D, pre: 'rg'+rg_id+':'+method});
     this.base_methods(sock);
     let wait = (async()=>{
       let trunk = rg_id==this.rg_id ? this.trunk_t.loopback
@@ -492,7 +492,7 @@ export class Lifnet extends EventEmitter {
     }
     rg_addr.sort((a, b)=>(a.error_tm||0) - (b.error_tm||0));
     for (let _rg of rg_addr){
-      let {sock: _sock, wait} = this._.connect(_rg.id, topic, params);
+      let {sock: _sock, wait} = this._.connect(_rg.id, topic, params, opt.D);
       // opt.sock_init(sock): set the sock methods before the connect, for
       // a server that sends right after the connect
       opt.sock_init?.(_sock);

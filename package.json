@@ -19,6 +19,7 @@
     ],
     "webapp": "./hi.js",
     "dependencies": {
+      "lif-wallet": "github:lif-zone/lif-wallet#main",
       "events": "./compat/events.js",
       "crypto": "./compat/crypto.js",
       "buffer": "6.0.3"
@@ -118,6 +119,11 @@
     "net/ip_util.js",
     "net/lifcoin_s.js",
     "net/lifnet.js",
+    "net/mail.js",
+    "net/mail.md",
+    "net/mail_s.js",
+    "net/mail_in_s.js",
+    "net/mail_out_s.js",
     "net/tcpip_s.js",
     "net/tcpip.js",
     "net/tcpip_tls.js",
@@ -160,6 +166,7 @@
     "./tmp": "./tmp.js",
     "./web/server_lib.js": "./web/server_lib.js",
     "./lifnet": "./net/lifnet.js",
+    "./mail": "./net/mail.js",
     "./tcpip": "./net/tcpip.js",
     "./test/test_lib.js": "./test/test_lib.js"
   },
@@ -181,8 +188,24 @@
     "gateway": "node ./web/gateway.js",
     "serve-lifcoin": "node ./net/lifcoin_s.js",
     "lint": "eslint",
-    "test": "mocha --reporter spec test/http.js test/indexeddb.js test/reg.js test/glob.js test/lif_url.js test/dns.js test/kernel_init.js test/browser.js",
-    "test-ci": "mocha --reporter mocha-multi-reporters --reporter-options configFile=test/mocharc.json test/http.js test/indexeddb.js test/reg.js test/glob.js test/lif_url.js test/dns.js test/kernel_init.js test/browser.js"
+    "test": "mocha --reporter spec test/http.js test/indexeddb.js test/reg.js test/glob.js test/lif_url.js test/dns.js test/kernel_init.js test/mail.js test/browser.js",
+    "test-ci": "mocha --reporter mocha-multi-reporters --reporter-options configFile=test/mocharc.json test/http.js test/indexeddb.js test/reg.js test/glob.js test/lif_url.js test/dns.js test/kernel_init.js test/mail.js test/browser.js"
+  },
+  "peerDependencies": {
+    "lif-wallet": "*",
+    "nodemailer": "*",
+    "smtp-server": "*"
+  },
+  "peerDependenciesMeta": {
+    "lif-wallet": {
+      "optional": true
+    },
+    "nodemailer": {
+      "optional": true
+    },
+    "smtp-server": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

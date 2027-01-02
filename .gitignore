@@ -1,3 +1,9 @@
 node_modules/**
 test/results.xml
 *.swp
+
+# Local mail server credentials and data
+/mail.key
+/mail-in.sqlite*
+/mail-out.sqlite*
+/mail.conf
