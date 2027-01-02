@@ -1,10 +1,10 @@
 // LIF Mail. No boot or DOM dependency for calling the service.
+import {lif_url_parse} from '../util.js';
 import {lifnet} from './lifnet.js';
 
 const utf8 = new TextEncoder();
 const sign_alg = {name: 'ECDSA', hash: 'SHA-256'};
 const sign_key = {name: 'ECDSA', namedCurve: 'P-256'};
-const exchange = {name: 'ECDH', namedCurve: 'P-256'};
 const session_key = 'lif.mail.login';
 
 export function b64(bytes){
@@ -50,55 +50,27 @@ export async function verify_page(pub, body, signature){
   return crypto.subtle.verify(sign_alg, key, unb64(signature), utf8.encode(body));
 }
 
-// LIF topics are public. Pin the service key and use a fresh key pair for
-// each exchange. Bind both messages to the topic and their direction.
-export async function mail_key(){
-  let pair = await crypto.subtle.generateKey(exchange, true, ['deriveKey']);
-  return {priv: await crypto.subtle.exportKey('jwk', pair.privateKey),
-    pub: b64(await crypto.subtle.exportKey('raw', pair.publicKey))};
-}
-export async function mail_cipher(priv, pub){
-  let key = await crypto.subtle.importKey('jwk', priv, exchange, false,
-    ['deriveKey']);
-  let peer = await crypto.subtle.importKey('raw', unb64(pub), exchange, false, []);
-  return crypto.subtle.deriveKey({name: 'ECDH', public: peer}, key,
-    {name: 'AES-GCM', length: 256}, false, ['encrypt', 'decrypt']);
-}
-export async function seal(key, label, data){
-  let iv = crypto.getRandomValues(new Uint8Array(12));
-  let buf = await crypto.subtle.encrypt({name: 'AES-GCM', iv,
-    additionalData: utf8.encode(label)}, key, utf8.encode(JSON.stringify(data)));
-  return {iv: b64(iv), data: b64(buf)};
-}
-export async function unseal(key, label, packet){
-  let buf = await crypto.subtle.decrypt({name: 'AES-GCM', iv: unb64(packet.iv),
-    additionalData: utf8.encode(label)}, key, unb64(packet.data));
-  return JSON.parse(new TextDecoder().decode(buf));
-}
-
 export function mail_client(session, net=lifnet){
-  let {address, name, server, pub, priv, login} = session;
+  let {address, name, pub, priv, login} = session;
   let {domain} = mail_address(address);
   async function call(topic, op, args){
-    let pair = await mail_key(), key = await mail_cipher(pair.priv, server);
-    let body = JSON.stringify({topic, op, args, domain, server,
-      client: pair.pub, time: Date.now(), nonce: crypto.randomUUID()});
+    let body = JSON.stringify({topic, op, args, domain,
+      time: Date.now(), nonce: crypto.randomUUID()});
     let signing = await crypto.subtle.importKey('jwk', priv, sign_key,
       false, ['sign']);
     let signature = b64(await crypto.subtle.sign(sign_alg, signing,
       utf8.encode(body)));
-    let packet = await seal(key, topic, {login, pub, body, signature});
     let {sock, ret, error} = await net.connect(topic,
-      {server, client: pair.pub, ...packet}, {timeout: 90000, D: 0});
+      {login, pub, body, signature}, {timeout: 90000, D: 0});
     sock?.close();
     if (error)
       throw Error(error);
-    let res = await unseal(key, topic+'/reply', ret.result);
+    let res = ret.result;
     if (res.error)
       throw Object.assign(Error(res.error), {code: res.code});
     return res.value;
   }
-  return {address, name, domain, server, owner: login.address,
+  return {address, name, domain, owner: login.address,
     list: after=>call('mail/in', 'list', {after}),
     async read(id){
       let message = await call('mail/in', 'read', {id});
@@ -109,13 +81,22 @@ export function mail_client(session, net=lifnet){
     send: (raw, to)=>call('mail/out', 'send', {from: address, to, raw})};
 }
 
-export async function mail_login({address, server, name, wallet_url}){
+// An email address must not redirect a login to an arbitrary site.
+export function mail_wallet(domain){
+  let u = lif_url_parse('https://'+domain);
+  if (!u?.is_lif)
+    return;
+  u.sub = 'wallet';
+  return u.origin;
+}
+
+export async function mail_login({address, name, wallet_url}){
   let {wallet_request} = await import('lif-wallet/login.js');
   let {domain} = mail_address(address);
   name ||= domain.split('.')[0];
   let pair = await page_key();
-  await crypto.subtle.importKey('raw', unb64(server), exchange, false, []);
-  sessionStorage.setItem(session_key, JSON.stringify({address, server, name, ...pair}));
+  sessionStorage.setItem(session_key, JSON.stringify({address, name, ...pair}));
+  wallet_url ||= mail_wallet(domain);
   wallet_request({method: 'login', wallet_url, params: {name, key: pair.pub,
     text: login_text(domain), expires: new Date(Date.now()+86400000).toISOString()}});
 }

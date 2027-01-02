@@ -1,9 +1,9 @@
 // Shared configuration and authorization of mail/in and mail/out.
-import {readFileSync, writeFileSync} from 'node:fs';
+import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import {lifnet} from './lifnet.js';
 import {lif_roots} from '../util.js';
-import {mail_address, mail_key, mail_cipher, seal, unseal, login_text, verify_page} from './mail.js';
+import {mail_address, login_text, verify_page} from './mail.js';
 
 export const max_bytes = 25*1024*1024;
 const name_re = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -11,22 +11,12 @@ const domain_re = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 
 export async function mail_main(run){
   let [option, file, ...rest] = process.argv.slice(2);
-  if (!file || rest.length || !['--conf', '--keygen'].includes(option))
-    throw Error('Expected --conf FILE or --keygen KEY_FILE');
-  if (option=='--keygen'){
-    let keys = await mail_key();
-    writeFileSync(file, JSON.stringify(keys)+'\n', {flag: 'wx', mode: 0o600});
-    console.log('Mail server public key: '+keys.pub);
-    return;
-  }
+  if (!file || rest.length || option!='--conf')
+    throw Error('Expected --conf FILE');
   let conf = JSON.parse(readFileSync(file, 'utf8'));
-  conf.keys = JSON.parse(readFileSync(conf.key_file, 'utf8'));
-  if (!conf.keys?.priv?.d || !conf.keys.pub)
-    throw Error('Missing mail server keys');
   process.umask(0o077);
   lifnet.set_opt({client_name: 'mail', uplink: conf.uplink});
   await run(conf);
-  console.log('Mail server public key: '+conf.keys.pub);
 }
 
 // A gateway serves the root and each LIF name directly below it.
@@ -108,32 +98,28 @@ async function kv_owner(conf, name){
 
 export async function mail_handler(topic, conf, db, handle){
   let {login_verify, login_parse} = await import('lif-wallet/login.js');
-  let {owner} = domain_policy(conf), {priv, pub: server} = conf.keys;
+  let {owner} = domain_policy(conf);
   let origins = conf.origins ?? ['https://mail.pub.site'];
   if (!Array.isArray(origins) || !origins.length)
     throw Error('Missing mail client origins');
   let prune = db.prepare('DELETE FROM requests WHERE ts<?');
   let insert = db.prepare('INSERT OR IGNORE INTO requests VALUES(?,?)');
   return async({msg: {params: p}})=>{
-    if (p?.server!==server)
-      return {error: 'Different mail server', code: 'ELIF_SERVER'};
-    let key, req;
+    let req;
     try {
-      if (typeof p.client!='string' || p.client.length>100 ||
-        typeof p.data!='string' || p.data.length>max_bytes*2)
+      let {login, pub, body, signature} = p;
+      if (typeof body!='string' || body.length>max_bytes*2 ||
+        typeof pub!='string' || pub.length>100)
       {
-        throw Error('Invalid packet');
+        throw Error('Invalid mail request');
       }
-      key = await mail_cipher(priv, p.client);
-      let {login, pub, body, signature} = await unseal(key, topic, p);
       req = JSON.parse(body);
       let name = owner(req.domain);
       let parsed = login_parse(login.message);
       if (!name || !parsed || !origins.includes(parsed.origin) ||
         parsed.text!==login_text(req.domain) || parsed.key!==pub ||
         typeof login.address!='string' || parsed.address!==login.address ||
-        typeof body!='string' || typeof pub!='string' ||
-        req.server!==server || req.client!==p.client || req.topic!==topic ||
+        req.topic!==topic ||
         !Number.isSafeInteger(req.time) || Math.abs(Date.now()-req.time)>60000 ||
         typeof req.nonce!='string' || req.nonce.length!=36 ||
         login_verify(login, {origin: parsed.origin, name, key: pub}).error ||
@@ -146,18 +132,16 @@ export async function mail_handler(topic, conf, db, handle){
       if (!insert.run(req.nonce, req.time).changes)
         throw Error('Replay');
     } catch(err){
-      if (!key)
-        return {error: 'Invalid mail request', code: 'DENIED'};
-      return seal(key, topic+'/reply', {error: 'Mail access denied. Check the domain, wallet login and KV owner.'});
+      return {result: {error: 'Mail access denied. Check the domain, wallet login and KV owner.'}};
     }
     try {
       let value = await handle(req.domain, req.op, req.args||{});
-      return await seal(key, topic+'/reply', {value});
+      return {result: {value}};
     } catch(err){
       if (!err.public)
         console.error(topic, err.code || 'operation failed');
-      return seal(key, topic+'/reply', {error: err.public || 'Mail service failed',
-        code: err.public ? err.code : undefined});
+      return {result: {error: err.public || 'Mail service failed',
+        code: err.public ? err.code : undefined}};
     }
   };
 }

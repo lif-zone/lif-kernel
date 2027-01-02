@@ -3,7 +3,7 @@
 `mail/in` accepts SMTP on TCP port 25 and queues incoming messages in SQLite.
 `mail/out` delivers directly to recipient mail servers by default. An
 authenticated SMTP relay is optional. Both services listen on LIF.
-The browser uses the service public key and the owner's LIF Wallet.
+The domain owner signs in with LIF Wallet.
 
 The mailbox belongs to a whole domain. For `office.pub.site`, the owner of
 `dns/office` can read every recipient and send from any address on that
@@ -21,17 +21,17 @@ erase the only copy. Use one regular browser profile and back it up.
 ## Run the services
 
 Use Node 22.22 or newer. From a lif-kernel checkout, install the optional
-mail dependencies and create a service key once.
+mail dependencies.
 
 ```sh
 npm install --no-save --package-lock=false smtp-server nodemailer github:lif-zone/lif-wallet
-node net/mail_in_s.js --keygen mail.key
 ```
 
-Keep the file private. Configure both services with the same key file.
-Give clients only the printed public key through a trusted channel. Each
-request and response is encrypted over LIF. The server and its operator
-can read queued mail. Protect the SQLite files, their WAL files and backups.
+The mail protocol authenticates clients with signatures. It currently
+sends message contents and attachments without application-layer encryption
+and does not authenticate topic publishers. Use trusted LIF infrastructure
+for testing. Protect the SQLite files, their WAL files and backups.
+Deploy matching client and server revisions together.
 
 Example `mail.conf` for one gateway, with paths relative to the working directory.
 
@@ -39,7 +39,6 @@ Example `mail.conf` for one gateway, with paths relative to the working director
 {
   "domains": ["pub.site"],
   "root_forward": "pub-site-owner",
-  "key_file": "mail.key",
   "db": "mail-in.sqlite",
   "out_db": "mail-out.sqlite",
   "hostname": "mx.example.org",
@@ -210,17 +209,18 @@ npm run dev
 ```
 
 For development add the exact Vite origin (e.g. `http://email.puter.localhost:5173`)
-to `origins` in both configs. Open `/?mail=lif` or choose **LIF Mail** in the
-app. On LIF, publish the updated kernel and Puter Apps and open
-[Mail](https://mail.pub.site/?mail=lif). You can prefill the public key
-in the webapp's `lif.args.mailKey`. Enter your full email address.
-For `me@my-domain.pub.site`, LIF Wallet verifies the name `my-domain`.
-The part before `@` is your choice. For a gateway root, select **Use a
-different LIF name** and enter the name assigned by the operator.
+to `origins` in both configs. In Vite open `/?mail=lif`. The LIF launcher
+opens the wallet sign-in flow by default on [Puter Mail](https://mail.pub.site/).
+
+Enter your email address and choose **Sign in**. The part before `@` is
+your choice. For `me@my-domain.lif.net`, the browser opens `wallet.lif.net`
+to verify `my-domain`. A `pub.site` address opens `wallet.pub.site`.
+For mapped root addresses, set the same `roots` mapping in the webapp's
+`lif.args.roots` as on the server.
 
 ## Client API
 
-Import `lif-kernel/mail` under either loader. `mail_login({address, server})`
+Import `lif-kernel/mail` under either loader. `mail_login({address})`
 redirects to the wallet. `await mail_resume()` returns the client after approval.
 
 * `await client.list(after)` returns `{items, cursor}` in delivery order, up
@@ -233,8 +233,8 @@ redirects to the wallet. `await mail_resume()` returns the client after approval
   failed after download. Puter tracks whether the user opened the mail separately.
 * `await client.delete(id)` removes a downloaded delivery. Puter waits for
   the local transaction to commit first. A lost response can cause a retry.
-  The browser identifies a retry by the service public key and opaque
-  delivery ID. Puter generates its own UUIDv7 filename locally.
+  The browser identifies a retry by the delivery ID and timestamp
+  within the domain mailbox. Puter generates its own UUIDv7 filename locally.
 * `await client.send(raw, recipients)` takes a CRLF MIME message with a single
   bare From address matching the chosen sender. The service returns accepted
   and rejected recipients. The outgoing service stores quota counts only,

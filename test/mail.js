@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {Readable} from 'node:stream';
 import {Lifnet} from '../net/lifnet.js';
-import {mail_key, page_key, login_text, mail_client, mail_cipher, unseal}
+import {page_key, login_text, mail_client, mail_wallet}
   from 'lif-kernel/mail';
 import {mail_db, mail_handler, domain_policy} from '../net/mail_s.js';
 import {mailbox, smtp_options} from '../net/mail_in_s.js';
@@ -26,6 +26,15 @@ describe('LIF mail', ()=>{
     box = mailbox(db);
   });
   afterEach(()=>db.close());
+
+  it('routes sign-in to the wallet of the email gateway', ()=>{
+    let t = (domain, wallet)=>assert.equal(mail_wallet(domain), wallet);
+    t('my-domain.lif.net', 'https://wallet.lif.net');
+    t('me.pub.site', 'https://wallet.pub.site');
+    t('office.bright.life', 'https://wallet.bright.life');
+    t('lif.net', 'https://wallet.lif.net');
+    t('my-domain.lif.net.example.org');
+  });
 
   it('maps allowed domains to LIF names', ()=>{
     let t = (d, expected)=>assert.equal(owner(d), expected);
@@ -303,8 +312,8 @@ describe('LIF mail', ()=>{
     let network = {bech32: 'lif'};
     let {address} = bitcoin.payments.p2wpkh({network,
       pubkey: ecc.pointFromScalar(privateKey)});
-    let pair = await page_key(), keys = await mail_key();
-    let conf = {domains: ['*'], roots: {'example.org': 'office'}, keys};
+    let pair = await page_key();
+    let conf = {domains: ['*'], roots: {'example.org': 'office'}};
     let sign = fields=>{
       let message = login_message({origin: 'https://mail.pub.site', address,
         name: 'office', key: pair.pub, text: login_text(domain),
@@ -312,7 +321,7 @@ describe('LIF mail', ()=>{
         expires: new Date(Date.now()+60000).toISOString(), ...fields});
       return {message, address, signature: sign_message(message, {privateKey}, network)};
     };
-    let session = {...pair, server: keys.pub, address: from, login: sign()};
+    let session = {...pair, address: from, login: sign()};
     let net = new Lifnet(), sent = [], last, owner = address;
     net.inited = true;
     net._.status = 'online'; // Lifnet loopback only.
@@ -340,10 +349,14 @@ describe('LIF mail', ()=>{
       await client.send(raw, to);
       assert.deepEqual(sent[0].envelope, {from, to});
       assert.equal(sent[0].raw.toString(), raw);
-      assert(!JSON.stringify(last.msg.params).includes(domain));
-      let key = await mail_cipher(keys.priv, last.msg.params.client);
-      let replay = await unseal(key, 'mail/out/reply', await send(last));
-      assert.match(replay.error, /denied/);
+      let {body} = last.msg.params;
+      assert.equal(JSON.parse(body).args.raw, raw);
+      assert.match((await send(last)).result.error, /denied/);
+      let altered = JSON.parse(body);
+      altered.nonce = crypto.randomUUID();
+      altered.args.to = ['changed@example.org'];
+      let params = {...last.msg.params, body: JSON.stringify(altered)};
+      assert.match((await send({msg: {params}})).result.error, /denied/);
       let t = overrides=>assert.rejects(mail_client({...session, ...overrides},
         net).list(), /denied/);
       await t({address: 'admin@other.pub.site'});
@@ -381,7 +394,7 @@ describe('LIF mail', ()=>{
       assert.equal(sent.length, 3);
 
       let name = 'pub-site-owner', dest = name+'.pub.site';
-      let cfg = {keys, domains: ['pub.site'], root_forward: 'pub-site-owner'};
+      let cfg = {domains: ['pub.site'], root_forward: 'pub-site-owner'};
       incoming = await mail_handler('mail/in', cfg, db, box.handle);
       await smtp_data(smtp_options(cfg, box.receive), ['admin@pub.site']);
       assert.equal(domain_policy(cfg).owner(dest), name);
