@@ -431,7 +431,7 @@ function port_error(port, err){
     other+' '+cmd+')');
 }
 
-// ssl: {ip, ip_nat, domain, mx, dns} from the command line or JSON file
+// ssl: one domain group or {domains: [group, ...]}
 // Throws when a port cannot be bound.
 async function server_init({port, ssl}){
   let certs_start;
@@ -484,7 +484,7 @@ async function start_web(){
   await server_init({port: g_opt.port, ssl: g_opt.ssl});
 }
 
-// The JSON file of --conf. See ssl_conf_resolve().
+// The JSON file of --conf. See ssl_domains_resolve().
 function conf_read(file){
   let conf;
   try {
@@ -494,10 +494,6 @@ function conf_read(file){
   }
   if (!conf || typeof conf!='object' || Array.isArray(conf))
     throw Error('conf '+file+' must be a json object');
-  for (let k in conf){
-    if (!str.is(k, 'ip', 'domain', 'ip_nat', 'mx', 'dns'))
-      throw Error('conf '+file+': invalid key '+k);
-  }
   return conf;
 }
 
@@ -529,6 +525,7 @@ export function usage(){
   console.error('    to this server (EC2, Google Cloud, Azure...)');
   console.error('  --mx: the mail server of the domains. default: no MX');
   console.error('  --conf: JSON file with domain, ip, ip_nat, mx, dns');
+  console.error('    or "domains" with an array of these configurations');
   console.error('    dns.root, dns.sub and dns.all accept mx and txt records');
 }
 
@@ -631,11 +628,9 @@ async function _run(opt){
       throw 'missing value of --'+k;
     ssl[k] = conf_cli[k];
   }
-  if (!ssl.domain && (ssl.ip || ssl.ip_nat || ssl.mx))
+  if (!conf_file && !ssl.domain && (ssl.ip || ssl.ip_nat || ssl.mx))
     throw '--ip, --ip-nat and --mx need --domain DOMAIN';
-  if (conf_file && !ssl.domain)
-    throw 'conf '+conf_file+': missing domain';
-  g_opt.ssl = ssl.domain ? ssl : null;
+  g_opt.ssl = conf_file || ssl.domain ? ssl : null;
   if (!g_opt.web && !g_opt.lifnet_trunk){
     g_opt.web = true;
     g_opt.lifnet_trunk  = true;

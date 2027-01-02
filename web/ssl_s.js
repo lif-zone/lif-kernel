@@ -4,7 +4,7 @@ import os from 'os';
 import tls from 'tls';
 import net from 'net';
 import '../compat/browser_env.js';
-import {esleep} from '../util.js';
+import {esleep, O} from '../util.js';
 import x509 from '@peculiar/x509';
 import {E as dns_s, domain_lookup, start as dns_s_start, set_domains,
   set_txt, rm_txt, domain_parent} from './dns_s.js';
@@ -265,20 +265,21 @@ function conf_list(v, name){
 const domain_valid = d=>d.length<=253 &&
   /^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(d);
 
+function conf_check(v, name, keys){
+  if (!v || typeof v!='object' || Array.isArray(v))
+    throw Error(name+' must be an object');
+  for (let k in v){
+    if (!keys.includes(k))
+      throw Error('invalid key '+name+'.'+k);
+  }
+}
+
 function conf_dns({dns={}, mx}){
-  let check = (v, name, keys)=>{
-    if (!v || typeof v!='object' || Array.isArray(v))
-      throw Error(name+' must be an object');
-    for (let k in v){
-      if (!keys.includes(k))
-        throw Error('invalid key '+name+'.'+k);
-    }
-  };
-  check(dns, 'dns', ['all', 'root', 'sub']);
+  conf_check(dns, 'dns', ['all', 'root', 'sub']);
   let records = {};
   for (let scope in dns){
     let v = dns[scope], name = 'dns.'+scope;
-    check(v, name, ['mx', 'txt']);
+    conf_check(v, name, ['mx', 'txt']);
     let r = records[scope] = {};
     if (v.mx!==undefined)
       r.mx = conf_mx(v.mx, name+'.mx');
@@ -379,27 +380,43 @@ export function ssl_conf_resolve(conf, local_ips){
   return {ips, bind_ips: ips, domains, ...dns};
 }
 
-// opt: {ip, ip_nat, domain, mx, dns} as given by the command line, see
-// ssl_conf_resolve()
+// Each group advertises its own IPs. Bind each local address once.
+export function ssl_domains_resolve(conf, local_ips){
+  let groups = [conf], domains = O(), bind_ips = new Set();
+  if ('domains' in conf){
+    conf_check(conf, 'conf', ['domains']);
+    groups = conf.domains;
+    if (!Array.isArray(groups) || !groups.length)
+      throw Error('domains must be a non-empty array');
+  }
+  for (let [i, group] of groups.entries()){
+    let name = conf.domains ? 'domains['+i+']' : 'conf';
+    conf_check(group, name, ['ip', 'domain', 'ip_nat', 'mx', 'dns']);
+    local_ips ||= get_local_ips();
+    let resolved = ssl_conf_resolve(group, local_ips);
+    hosts_domains(resolved, domains);
+    for (let ip of resolved.bind_ips)
+      bind_ips.add(ip);
+  }
+  return {domains, bind_ips: [...bind_ips]};
+}
+
 // Throws when the dns port cannot be bound.
 // Returns {sport, certs_start}. certs_start(): starts getting the
 // certificates: called once all the ports are bound.
 export async function do_ssl(opt){
-  let conf = ssl_conf_resolve(opt||{});
+  let {domains, bind_ips} = ssl_domains_resolve(opt||{});
   let dns_s_opt = {ips: []};
   let sport = opt?.sport||443;
-  for (let ip of conf.bind_ips)
+  for (let ip of bind_ips)
     dns_s_opt.ips.push({address: ip, port: 53});
   await dns_s_start(dns_s_opt);
   console.log('service DNS port 53');
   acme_init({set_txt, rm_txt});
   acme_account_key = await get_acme_account_key();
   acme_cert_key = await get_acme_cert_key();
-  let domains = hosts_domains(conf);
   set_domains(domains);
-  console.log('dns+ssl serving ip '+conf.ips.join(', ')+
-    (opt?.ip_nat ? ' (nat, bound on '+conf.bind_ips.join(', ')+')' : '')+
-    ' %O', domains);
+  console.log('dns+ssl bound on '+bind_ips.join(', ')+' %O', domains);
   console.log('SSL: auto '+ssl_dir);
   // background: dont wait
   return {sport, certs_start: ()=>{ acme_check_if_need_ssl(); }};

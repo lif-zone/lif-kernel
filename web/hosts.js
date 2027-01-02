@@ -1,11 +1,11 @@
 // LICENSE_CODE ZON JPL JEM GPL
 
-// The domains table of the DNS server: every domain is served on all the
-// ips, with ns1 and ns2 as its name servers.
+// Each domain uses its group's IPs, with ns1 and ns2 as its name servers.
 // mx and txt apply to the root, sub to its subdomains. See ssl_s.js.
-export function hosts_domains({ips, domains, mx, txt, sub}){
-  let ret = {};
+export function hosts_domains({ips, domains, mx, txt, sub}, ret={}){
   for (let d of domains){
+    if (ret[d])
+      throw Error('duplicate domain '+d);
     ret[d] = {
       ssl: true,
       soa: {name: d, primary: 'ns1.'+d, admin: 'admin.'+d},

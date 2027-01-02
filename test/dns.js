@@ -1,15 +1,14 @@
 import assert from 'node:assert/strict';
 import dns2 from 'dns2';
-import {ssl_conf_resolve} from '../web/ssl_s.js';
-import {hosts_domains} from '../web/hosts.js';
+import {ssl_domains_resolve} from '../web/ssl_s.js';
 import {E, dns_server_handler, set_domains, set_txt, rm_txt, start, stop}
   from '../web/dns_s.js';
 
 const {Packet} = dns2;
 const root = 'pub.site', sub = 'app.pub.site', mail = 'mx.example.org';
+const ip = '60.1.2.3', ip2 = '60.1.2.4';
 function setup(dns, mx){
-  let conf = ssl_conf_resolve({domain: root, dns, mx}, ['60.1.2.3']);
-  set_domains(hosts_domains(conf));
+  set_domains(ssl_domains_resolve({domain: root, dns, mx}, [ip]).domains);
 }
 function query(name, type){
   let req = new Packet(), answers;
@@ -26,7 +25,42 @@ describe('Gateway DNS', ()=>{
     set_domains(saved);
   });
   let t = (name, type, expected)=>assert.deepEqual(query(name, type)
-    .map(r=>r.exchange || r.data.join('')), expected);
+    .map(r=>r.address || r.exchange || r.data.join('')), expected);
+  it('serves independent groups on shared addresses', ()=>{
+    let {domains, bind_ips} = ssl_domains_resolve({domains: [
+      {domain: [root, 'bright.life'], ip, dns: {root: {mx: mail}}},
+      {domain: 'lif.net', ip: [ip, ip2], dns: {all: {txt: 'other'}}},
+    ]}, [ip, ip2]);
+    assert.deepEqual(bind_ips, [ip, ip2]);
+    set_domains(domains);
+    t(root, 'MX', [mail]);
+    t('bright.life', 'MX', [mail]);
+    t('lif.net', 'MX', []);
+    t('app.lif.net', 'TXT', ['other']);
+    t(sub, 'TXT', []);
+    t(root, 'A', [ip]);
+    t('lif.net', 'A', [ip, ip2]);
+  });
+  it('binds shared NAT addresses once and advertises each public IP', ()=>{
+    let local = ['10.0.0.1'];
+    let {domains, bind_ips} = ssl_domains_resolve({domains: [
+      {domain: root, ip, ip_nat: true}, {domain: 'lif.net', ip: ip2, ip_nat: true},
+    ]}, local);
+    assert.deepEqual(bind_ips, local);
+    set_domains(domains);
+    t(sub, 'A', [ip]);
+    t('lif.net', 'A', [ip2]);
+  });
+  it('rejects invalid groups and duplicate domains', ()=>{
+    let t = (conf, err)=>assert.throws(()=>ssl_domains_resolve(conf, [ip]), err);
+    t({domains: []}, /non-empty array/);
+    t({domains: {}}, /non-empty array/);
+    t({domain: root, domains: [{domain: 'lif.net'}]}, /invalid key conf.domain/);
+    t({domains: [null]}, /must be an object/);
+    t({domains: [{domain: root, bad: true}]}, /invalid key/);
+    t({domains: [{domain: root}, {domain: 'lif.net,PUB.SITE'}]},
+      /duplicate domain pub.site/);
+  });
   it('keeps the defaults and the original mx option', ()=>{
     setup();
     t(root, 'MX', []);

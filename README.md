@@ -453,7 +453,29 @@ Each `mx` or `txt` takes a string or a list of strings. MX hosts have
 priority 10. Each TXT string is a separate record of up to 255 bytes.
 The top-level `mx` setting overrides `dns.root.mx`. Command-line options
 (`--domain`, `--ip`, `--ip-nat`, `--mx`) override the matching JSON keys
-(`domain`, `ip`, `ip_nat`, `mx`).
+(`domain`, `ip`, `ip_nat`, `mx`) in a single configuration.
+
+To serve groups of domains with different settings, put each configuration
+in the `domains` array.
+
+```json
+{
+  "domains": [
+    {
+      "domain": ["pub.site", "bright.life"],
+      "dns": {"root": {"mx": "mx.mail-service.com"}}
+    },
+    {
+      "domain": "lif.net",
+      "dns": {"root": {"mx": "mx.other-mail.org"}}
+    }
+  ]
+}
+```
+
+Each group accepts `domain`, `ip`, `ip_nat`, `mx` and `dns`. With `domains`,
+set these options inside each group. Each domain can belong to one group.
+Groups can share IP addresses.
 
 ## LIF sites
 
