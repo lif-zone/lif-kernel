@@ -473,9 +473,59 @@ in the `domains` array.
 }
 ```
 
-Each group accepts `domain`, `ip`, `ip_nat`, `mx` and `dns`. With `domains`,
-set these options inside each group. Each domain can belong to one group.
-Groups can share IP addresses.
+Each group accepts `domain`, `ip`, `ip_nat`, `mx`, `dns` and `hosts`.
+Only `hosts` can also be set alongside `domains`. Each domain can belong
+to one group. Groups can share IP addresses.
+
+### Choose the webapp for a host
+
+Use `hosts` in `--conf` to override the root (`""`) or specific subdomains.
+Each domain group can have its own `hosts` table.
+
+```json
+{
+  "domain": "pub.site",
+  "hosts": {
+    "": {"redirect": "start"},
+    "start": "github:lif-zone/lif-start",
+    "demo": {"webapp": "github:lif-zone/lif-basic"},
+    "pdf": {"webapp": {"lif": {"webapp": "github:lif-zone/puter", "args": {"app": "pdf"}}}}
+  }
+}
+```
+
+To run an app at the root, use `"": {"webapp": "github:lif-zone/lif-basic"}`.
+An app boots directly. A redirect runs in the browser and carries the path,
+query and fragment to the target.
+
+To share defaults across groups, put `hosts` alongside `domains`.
+
+```json
+{
+  "hosts": {
+    "": {"redirect": "start"},
+    "demo": "github:lif-zone/lif-basic"
+  },
+  "domains": [
+    {"domain": "pub.site", "hosts": {"": {"redirect": "demo"}}},
+    {"domain": "lif.net"}
+  ]
+}
+```
+
+Here `pub.site` redirects to `demo.pub.site` and `lif.net` to `start.lif.net`.
+Both use the shared `demo` app.
+
+LIF checks the selected group's `hosts`, then global `hosts`, then
+[hosts.js](hosts.js), then KV for remaining subdomains. Each table tries
+`demo--edit` and then `demo` before moving to the next table.
+The default gateway root still handles `?webapp=` and redirects to `start`.
+
+For local testing, omit `domain` and keep only `hosts`. Run
+`npx lif-serve --conf gw.conf` or `npx lif-gateway --conf gw.conf`.
+The overrides apply to `localhost`, `127.0.0.1` and `*.localhost`.
+With `lif-serve`, the local project remains the default on the root and
+its package hostname.
 
 ## LIF sites
 

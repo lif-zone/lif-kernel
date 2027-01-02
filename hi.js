@@ -92,6 +92,9 @@ function redirect_url(redirect){
 
 async function webapp_resolve(){
   let v, u = lif_url_parse();
+  // --conf takes precedence over hosts.js and KV. Apps boot directly.
+  if (v=$lif.boot.pkg.lif?.redirect)
+    return {redirect: redirect_url(v)};
   if (u.sub){
     if (v = hosts[u.sub] || hosts[u.name])
       return {webapp: v};

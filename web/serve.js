@@ -30,15 +30,6 @@ catch(err){
   process.exit(1);
 }
 map['/.lif.lif-kernel'] = dirname+'/..';
-let conf = {
-  // or a cdn: 'https://unpkg.com/lif-kernel@latest'
-  lif_kernel_base: '/.lif.lif-kernel',
-  boot_pkg: {lif: {
-    webapp: 'local:/'+pkg.name+'//',
-    temp: false, // loading directly the final app
-  }},
-};
-map['/index.html'] = {path: dirname+'/../index.html', tr: {__CONF__: conf}};
 map['/'+pkg.name] = '.';
 // as the gateway. --peer local: only the gateway of this machine
 let peers = [

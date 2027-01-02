@@ -9,10 +9,10 @@ import {ext2mime} from '../mime_db.js';
 import '../compat/browser_env.js';
 import {esleep, ewait, assert_eq, assert_obj, path_starts, path_join, path_dots,
   qs_enc, OE, path_file, path_is_dir, str, version as util_version, OA,
-  url_http_to_ws,
+  url_http_to_ws, lif_url_parse, O,
 } from '../util.js';
 import {rpc_websocket, rpc_sock_pipe, websocket_pipe} from '../rpc.js';
-import {sni_cb, do_ssl} from './ssl_s.js';
+import {sni_cb, do_ssl, ssl_domains_resolve} from './ssl_s.js';
 import {bind_error} from './dns_s.js';
 import {WebSocketServer} from 'ws';
 import {ws_trunk_accept, rpc_methods_lifnet_trunk, trunk_peer_add,
@@ -189,8 +189,8 @@ function tr_file_get(_path, tr, e, url){
     _tr.__CONF__ = {..._tr.__CONF__, kernel_etag: etag};
   for (let [search, replace] of OE(_tr)){
     if (typeof replace!='string')
-      replace = JSON.stringify(replace);
-    body = body.replaceAll(search, replace);
+      replace = JSON.stringify(replace).replaceAll('<', '\\u003c');
+    body = body.replaceAll(search, ()=>replace);
   }
   c.body = body;
   c.body_etag = etag_get(body);
@@ -257,12 +257,57 @@ export const gateway = {
   },
 };
 
+// A configured app boots directly. hi.js handles redirects in the browser.
+function site_pkg(v){
+  if (v?.redirect!==undefined){
+    if (typeof v.redirect!='string' || !v.redirect || v.webapp!==undefined)
+      throw Error('invalid hosts redirect');
+    return {lif: {...gateway_conf.boot_pkg.lif, redirect: v.redirect}};
+  }
+  let pkg = v?.webapp ?? v;
+  if (typeof pkg=='string')
+    pkg = {lif: {webapp: pkg}};
+  let app = pkg?.lif?.webapp || pkg?.webapp;
+  if (typeof app!='string' || !app)
+    throw Error('invalid hosts webapp');
+  return pkg;
+}
+
+function site_make(base, boot_pkg){
+  let index = base.map['/index.html'];
+  let tr = {__CONF__: {...gateway_conf, boot_pkg}};
+  let map = {...base.map, '/index.html': {path: index.path||index, tr}};
+  return {root: base.root, map};
+}
+
+function site_add(opt, domain, hosts){
+  if (!hosts || typeof hosts!='object' || Array.isArray(hosts))
+    throw Error('hosts must be an object');
+  let sites = opt.sites[domain] ||= O();
+  for (let [name, v] of OE(hosts)){
+    let pkg = site_pkg(v), app = pkg.lif?.webapp || pkg.webapp;
+    let base = opt.is_gateway || app.startsWith('local:') ? opt : gateway;
+    sites[name.toLowerCase()] = site_make(base, pkg);
+  }
+}
+
 function site_opt(host, opt){
-  if (opt.is_gateway || !host)
+  if (!host)
     return opt;
   let name = host.toLowerCase().replace(/\.?(:\d+)?$/, '');
-  if (name.endsWith('.localhost') && name!=opt.local_name+'.localhost')
-    return gateway;
+  let u = lif_url_parse('http://'+name);
+  if (!u)
+    return opt;
+  // Try both names in the domain's table before the global table.
+  let match = sites=>sites?.[u.sub] || u.name && sites?.[u.name];
+  let sites = opt.sites[u.root], shared = opt.sites[''];
+  let site = match(sites) || match(shared);
+  if (site)
+    return site;
+  if (u.root=='localhost' && u.name==opt.local_name)
+    return opt;
+  if (u.sub && (u.root=='localhost' || sites || shared))
+    return opt.is_gateway ? opt : gateway;
   return opt;
 }
 
@@ -308,7 +353,7 @@ function test_server(){
     '/': './',
   };
   let root = '/ROOT/os';
-  let local = {local_name: 'puter-com', root, map};
+  let local = {local_name: 'puter-com', root, map, sites: O()};
   let t = (uri, path, opt=local)=>assert_obj(path, map_uri({uri, opt}));
   t('/', '/ROOT/os/index.html');
   t('/util.js', '/ROOT/os/util.js');
@@ -331,6 +376,26 @@ function test_server(){
   t('Puter-Com.localhost:4321', local);
   t('wallet.localhost:3000', gateway);
   t('wallet.localhost', gateway);
+  let pkg = {lif: {webapp: 'github:lif-zone/puter', args: {app: 'pdf'}}};
+  site_add(local, 'localhost', {'': {redirect: 'docs'}, start: 'npm:demo',
+    docs: {webapp: pkg}, 'docs--alt': {webapp: 'npm:alt'}});
+  t = (host, v)=>assert_obj(v, site_opt(host, local)
+    .map['/index.html'].tr.__CONF__.boot_pkg);
+  t('localhost:3000', {lif: {...gateway_conf.boot_pkg.lif, redirect: 'docs'}});
+  t('START.localhost', {lif: {webapp: 'npm:demo'}});
+  t('docs--pdf.localhost', pkg);
+  t('docs--alt.localhost', {lif: {webapp: 'npm:alt'}});
+  t('unknown.localhost', gateway_conf.boot_pkg);
+  site_add(local, '', {'': 'npm:home', docs: 'npm:shared',
+    'docs--pdf': 'npm:other', start: 'npm:global'});
+  site_add(local, 'pub.site', {docs: {webapp: pkg}});
+  site_add(local, 'lif.net', {});
+  t('docs--pdf.pub.site', pkg);
+  t('docs--pdf.lif.net', {lif: {webapp: 'npm:other'}});
+  t('docs--edit.bright.life', {lif: {webapp: 'npm:shared'}});
+  t('pub.site', {lif: {webapp: 'npm:home'}});
+  t('start.pub.site', {lif: {webapp: 'npm:global'}});
+  t('unknown.pub.site', gateway_conf.boot_pkg);
 }
 test_server();
 
@@ -439,7 +504,10 @@ async function server_init({port, ssl}){
     // production: ssl 433 and http 80 redirect to https
     sserver = https.createServer({SNICallback: sni_cb}, http_listener);
     let sport;
-    ({sport, certs_start} = await do_ssl(ssl));
+    let resolved = ssl_domains_resolve(ssl);
+    for (let [domain, hosts] of OE(resolved.hosts))
+      site_add(g_opt, domain, hosts);
+    ({sport, certs_start} = await do_ssl(ssl, resolved));
     await server_listen(sserver, 'https', sport);
     console.log(`Serving SSL ${g_opt.root} on https://DOMAIN:${sport}`);
     sserver.on('upgrade', ws_upgrade_accept);
@@ -479,8 +547,14 @@ function map_defaults(map){
 
 async function start_web(){
   map_defaults(g_opt.map);
-  if (!g_opt.is_gateway)
+  g_opt.sites = O();
+  if (!g_opt.is_gateway){
     map_defaults(gateway.map);
+    let pkg = {lif: {webapp: 'local:/'+g_opt.pkg_name+'//', temp: false}};
+    g_opt.map = site_make(g_opt, pkg).map;
+  }
+  if (g_opt.hosts!==undefined)
+    site_add(g_opt, '', g_opt.hosts);
   await server_init({port: g_opt.port, ssl: g_opt.ssl});
 }
 
@@ -524,9 +598,10 @@ export function usage(){
   console.error('  --ip-nat: the --ip is a public address that a NAT maps');
   console.error('    to this server (EC2, Google Cloud, Azure...)');
   console.error('  --mx: the mail server of the domains. default: no MX');
-  console.error('  --conf: JSON file with domain, ip, ip_nat, mx, dns');
-  console.error('    or "domains" with an array of these configurations');
+  console.error('  --conf: JSON file with domain, ip, ip_nat, mx, dns, hosts');
+  console.error('    or a "domains" array and optional global "hosts"');
   console.error('    dns.root, dns.sub and dns.all accept mx and txt records');
+  console.error('    hosts maps subdomains ("" for root) to webapp or redirect');
 }
 
 // a failure at startup: one line, and exit. An argument that is not known
@@ -630,7 +705,10 @@ async function _run(opt){
   }
   if (!conf_file && !ssl.domain && (ssl.ip || ssl.ip_nat || ssl.mx))
     throw '--ip, --ip-nat and --mx need --domain DOMAIN';
-  g_opt.ssl = conf_file || ssl.domain ? ssl : null;
+  if (conf_file && Object.keys(ssl).length==1 && 'hosts' in ssl)
+    g_opt.hosts = ssl.hosts;
+  else
+    g_opt.ssl = conf_file || ssl.domain ? ssl : null;
   if (!g_opt.web && !g_opt.lifnet_trunk){
     g_opt.web = true;
     g_opt.lifnet_trunk  = true;

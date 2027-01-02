@@ -382,30 +382,36 @@ export function ssl_conf_resolve(conf, local_ips){
 
 // Each group advertises its own IPs. Bind each local address once.
 export function ssl_domains_resolve(conf, local_ips){
-  let groups = [conf], domains = O(), bind_ips = new Set();
+  let groups = [conf], domains = O(), hosts = O(), bind_ips = new Set();
   if ('domains' in conf){
-    conf_check(conf, 'conf', ['domains']);
+    conf_check(conf, 'conf', ['domains', 'hosts']);
+    if (conf.hosts!==undefined)
+      hosts[''] = conf.hosts;
     groups = conf.domains;
     if (!Array.isArray(groups) || !groups.length)
       throw Error('domains must be a non-empty array');
   }
   for (let [i, group] of groups.entries()){
     let name = conf.domains ? 'domains['+i+']' : 'conf';
-    conf_check(group, name, ['ip', 'domain', 'ip_nat', 'mx', 'dns']);
+    conf_check(group, name, ['ip', 'domain', 'ip_nat', 'mx', 'dns', 'hosts']);
     local_ips ||= get_local_ips();
     let resolved = ssl_conf_resolve(group, local_ips);
     hosts_domains(resolved, domains);
+    if (group.hosts!==undefined){
+      for (let d of resolved.domains)
+        hosts[d] = group.hosts;
+    }
     for (let ip of resolved.bind_ips)
       bind_ips.add(ip);
   }
-  return {domains, bind_ips: [...bind_ips]};
+  return {domains, hosts, bind_ips: [...bind_ips]};
 }
 
 // Throws when the dns port cannot be bound.
 // Returns {sport, certs_start}. certs_start(): starts getting the
 // certificates: called once all the ports are bound.
-export async function do_ssl(opt){
-  let {domains, bind_ips} = ssl_domains_resolve(opt||{});
+export async function do_ssl(opt, resolved=ssl_domains_resolve(opt||{})){
+  let {domains, bind_ips} = resolved;
   let dns_s_opt = {ips: []};
   let sport = opt?.sport||443;
   for (let ip of bind_ips)

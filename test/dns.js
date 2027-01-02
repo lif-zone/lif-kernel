@@ -41,6 +41,18 @@ describe('Gateway DNS', ()=>{
     t(root, 'A', [ip]);
     t('lif.net', 'A', [ip, ip2]);
   });
+  it('keeps host overrides within each domain group', ()=>{
+    let hosts = {'': {redirect: 'docs'}, docs: 'npm:demo'};
+    let shared = {start: 'npm:shared'};
+    let conf = ssl_domains_resolve({hosts: shared, domains: [
+      {domain: [root, 'bright.life'], hosts}, {domain: 'lif.net'},
+    ]}, [ip]);
+    let t = (domain, expected)=>assert.equal(conf.hosts[domain], expected);
+    t('', shared);
+    t(root, hosts);
+    t('bright.life', hosts);
+    t('lif.net', undefined);
+  });
   it('binds shared NAT addresses once and advertises each public IP', ()=>{
     let local = ['10.0.0.1'];
     let {domains, bind_ips} = ssl_domains_resolve({domains: [
