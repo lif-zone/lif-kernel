@@ -213,10 +213,10 @@ For development add the exact Vite origin (e.g. `http://email.puter.localhost:51
 to `origins` in both configs. Open `/?mail=lif` or choose **LIF Mail** in the
 app. On LIF, publish the updated kernel and Puter Apps and open
 [Mail](https://mail.pub.site/?mail=lif). You can prefill the public key
-in the webapp's `lif.args.mailKey`. Enter a sender such as
-`admin@office.pub.site`, leave the LIF name blank for `office`, and
-approve the domain login in LIF Wallet. For a gateway root enter the mapped
-LIF name.
+in the webapp's `lif.args.mailKey`. Enter your full email address.
+For `me@my-domain.pub.site`, LIF Wallet verifies the name `my-domain`.
+The part before `@` is your choice. For a gateway root, select **Use a
+different LIF name** and enter the name assigned by the operator.
 
 ## Client API
 
