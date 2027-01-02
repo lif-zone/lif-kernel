@@ -160,8 +160,7 @@ to the public name this server should use in EHLO. No SMTP login is needed.
 The service groups recipients by domain and uses [MX preference order](https://www.rfc-editor.org/rfc/rfc5321.html#section-5.1).
 A domain without MX records uses its own A records. A
 [null MX](https://www.rfc-editor.org/rfc/rfc7505.html) refuses delivery.
-Direct delivery uses IPv4 and skips addresses flagged by `is_ip_no_route()`.
-Nodemailer upgrades to
+Direct delivery currently supports IPv4 only. Nodemailer upgrades to
 [STARTTLS](https://nodemailer.com/smtp) when advertised. A receiver without
 STARTTLS can receive the message in plaintext.
 
