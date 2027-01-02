@@ -268,6 +268,11 @@ the image rule in the
   LIF does not read `.env` files.
 - `import data from './file.json'`: the data is the default export.
 - The `public` directory: `"web_exports": {"./*": "./public/*"}`.
+- When a launcher selects an app at runtime, it can set exports for that
+  page before loading the app. For example,
+  `await $lif.boot.web_exports_set({'./icons/*': './src/mail/public/icons/*'})`.
+  Each call replaces the page's mappings. Unmatched paths still use the
+  package's `web_exports`.
 - The `@/` alias of `src`: `"@": "./src"` in `lif.dependencies`.
 - `.vue` files (Vue 3), compiled when they are imported, by an add-on
   (`vue.js`) that is loaded only for an app with `.vue` files. The props of

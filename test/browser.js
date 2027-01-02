@@ -32,4 +32,29 @@ describe('browser', function(){
     this.timeout(30000);
     await browser_test({browser, url: url_base+'/', search: 'Hola Life!'});
   });
+  it('keeps web_exports separate for two pages on the same origin',
+    async function(){
+      this.timeout(30000);
+      let pages = [];
+      try {
+        for (let file of ['style.css', 'package.json']){
+          let page = await browser.newPage();
+          pages.push(page);
+          await page.goto(url_base+'/');
+          await page.waitForFunction(()=>document.body.innerText.includes('Hola Life!'));
+          await page.evaluate(name=>globalThis.$lif.boot.web_exports_set({
+            './assets/icon': './'+name,
+          }), file);
+        }
+        let t = async(i, file)=>{
+          let url = await pages[i].evaluate(async()=>
+            (await fetch('/assets/icon')).url);
+          assert.ok(url.endsWith('/'+file), url);
+        };
+        await t(0, 'style.css');
+        await t(1, 'package.json');
+      } finally {
+        await Promise.all(pages.map(page=>page.close()));
+      }
+    });
 });

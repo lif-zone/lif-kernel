@@ -1133,6 +1133,11 @@ async function kernel_stats(){
   return await kernel_chan.call('kernel_stats');
 }
 
+// Override package web_exports for this page only.
+function web_exports_set(exports){
+  return kernel_chan.call('web_exports_set', exports);
+}
+
 function run_html_text(html){
   document.open();
   document.write(html);
@@ -1339,7 +1344,7 @@ lif.boot = {
 };
 if (!is_worker){
   mainthread_setup();
-  OA(lif.boot, {boot_kernel, boot_app});
+  OA(lif.boot, {boot_kernel, boot_app, web_exports_set});
 } else {
   OA(lif.boot, {_importScripts});
   init_worker();

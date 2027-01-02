@@ -69,6 +69,7 @@ async function storage_delete(prev){
   // close what we hold: an open connection blocks the delete
   await db_close();
   app_db_close();
+  web_exports_t = O();
   cache_store.cache = null;
   cache_store.inited = 0;
   try {
@@ -1272,9 +1273,34 @@ async function app_pkg_save(boot_pkg){
 async function app_pkg_load(){
   try {
     let db = await app_db_open();
-    return await db.get('app_pkg', 'boot_pkg');
+    let [pkg, pages] = await Promise.all([db.get('app_pkg', 'boot_pkg'),
+      db.get('app_pkg', 'web_exports')]);
+    OA(web_exports_t, pages);
+    return pkg;
   } catch(err){
     cerror('failed loading app_pkg', err);
+  }
+}
+
+// Two pages of the same origin can serve different apps. Keep their
+// exports across worker restarts, dropping closed pages on the next set.
+let web_exports_t = O();
+async function web_exports_set(client, exports){
+  await app_restore_wait;
+  let ids = Object.keys(web_exports_t);
+  if (ids.length){
+    let pages = await globalThis.clients.matchAll({type: 'window'});
+    for (let id of ids){
+      if (!pages.some(page=>page.id==id))
+        delete web_exports_t[id];
+    }
+  }
+  web_exports_t[client] = {web_exports: exports};
+  try {
+    let db = await app_db_open();
+    await db.put('app_pkg', web_exports_t, 'web_exports');
+  } catch(err){
+    cerror('failed saving web_exports', err);
   }
 }
 
@@ -1585,10 +1611,12 @@ async function _kernel_fetch(event){
   if (path_starts(url, lif_kernel_base))
     return await fetch_pass(request, 'lif-kernel');
   // local requests
-  let _path;
-  if (!lpm_pkg_app || !lpm_pkg_app.pkg)
+  let page = web_exports_t[event.clientId], pkg = lpm_pkg_app?.pkg;
+  let _path = page && pkg_web_exports_lookup(page, '.'+path) ||
+    pkg && pkg_web_exports_lookup(pkg, '.'+path);
+  if (!pkg)
     console.info('req before lpm_pkg_app init '+path);
-  else if (_path = pkg_web_exports_lookup(lpm_pkg_app.pkg, '.'+path)){
+  if (_path){
     if (_path.startsWith('./')){
       _path = '/.lif/'+lpm_app.lmod+_path.slice(1);
       D && clog('redirect '+path+' -> '+_path);
@@ -1667,6 +1695,7 @@ function boot_chan_accept(event){
   chan.method('version', ()=>({version: lif_version,
     instance: kernel_instance}));
   chan.method('app_pkg', async(arg)=>await do_app_pkg(arg));
+  chan.method('web_exports_set', arg=>web_exports_set(event.source.id, arg));
   chan.method('kernel_stats', ()=>do_kernel_stats());
   chan.accept(event);
   return true;
